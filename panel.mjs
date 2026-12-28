@@ -960,7 +960,15 @@ async function deliverText(cfg,row,invoke){
    return {state:'done',result:'Telegram подтвердил отправку. Сообщение № '+ack.message_id+'.'+body}
  }catch{return {state:'uncertain',result:actionUnavailable+body}}
 }
-async function finishAction(store,id,ticket,outcome){
+// Serialize receipt commits per store. The external action has already run;
+// never include it in a transaction retry or replay it on a storage failure.
+function finishAction(store,id,ticket,outcome){
+ const state=dispatchState(store)
+ const saved=(state.receipts??Promise.resolve()).then(()=>recordAction(store,id,ticket,outcome))
+ state.receipts=saved.catch(()=>{})
+ return saved
+}
+async function recordAction(store,id,ticket,outcome){
  let ok=false
  const saved=await mutate(store,'orders',doc=>{
    ok=false
@@ -1331,7 +1339,7 @@ export async function serve(req,context,store,config){
          check(shape(t,['login','dashboard','sidebar'])&&['login','dashboard','sidebar'].every(k=>typeof t[k]==='string'))
          check(['dashboard','sidebar'].every(k=>['<script>','</script>','__PANEL_USER__','__PANEL_RESOURCES__','__PANEL_SNAPSHOT__'].every(x=>t[k].split(x).length===2)))
          // Only the reviewed bundle is installable with this release.
-         check(revision(t)==='3f0c5567bbe5eec601f5283d7d6ebf0ebf2a27cc29c6171ab2d383dc14fabc26',403)
+         check(revision(t)==='cd5e6420b6a999eb8ab6f6561bbe3ac1ea219934a518d081ae891b19815c8d9d',403)
          const saved=await mutate(store,'templates',current=>{
            check(current&&revision(current)===body.expected&&current.login===t.login,409)
            return t
@@ -1587,6 +1595,8 @@ function researchList(d,user){
  return {rows:(d?.rows||[]).filter(r=>r.owner===user.id).map(r=>({
    id:r.id,agent:r.agent,text:r.text,created:r.created,result:r.result||'',
    state:r.state==='sending'&&Date.now()-r.sentAt>120000?'uncertain':r.state,
+   stage:r.state==='working'?r.voiceStage:undefined,
+   searchAt:r.searchAt,sentAt:r.sentAt,finishedAt:r.finishedAt,
    receipt:r.receipt||''
  }))}
 }
@@ -1611,7 +1621,7 @@ async function researchOwner(store,user,b){
      check(item,404)
      if(item.state==='cancelled')return
      check(researchOpen(item),409)
-     item.state='cancelled';delete item.lease
+     item.state='cancelled';item.finishedAt=Date.now();delete item.lease
      return d
    }
    const text=b.text.trim(),now=Date.now()
@@ -1675,9 +1685,9 @@ async function researchWorker(store,b){
      for(const r of [...d.rows].reverse()){
        if(!researchOpen(r)||r.state==='working'&&r.until>Date.now())continue
        if(r.voiceStage==='speech'||r.owner!==owner.id||r.tries>=4||Date.now()-r.created>48*3600000){
-         r.state='expired';delete r.lease;changed=true;continue
+         r.state='expired';r.finishedAt=Date.now();delete r.lease;changed=true;continue
        }
-       delete r.voiceStage;r.tries++;r.lease=token(24);r.until=Date.now()+25*60000;r.state='working'
+       delete r.voiceStage;r.tries++;r.searchAt=Date.now();r.lease=token(24);r.until=Date.now()+25*60000;r.state='working'
        job={id:r.id,agent:r.agent,text:r.text,lease:r.lease,until:r.until}
        return d
      }
@@ -1711,7 +1721,7 @@ async function researchWorker(store,b){
    const r=d.rows.find(x=>x.id===b.id)
    check(r?.state==='sending',409)
    r.state=outcome.state==='done'?'done':outcome.state==='uncertain'?'uncertain':'undelivered'
-   r.receipt=outcome.result
+   r.receipt=outcome.result;r.finishedAt=Date.now()
    return d
  })
  researchSignal(final)
@@ -1728,7 +1738,7 @@ const researchHTML=String.raw`<!doctype html>
 @media(max-width:480px){main{padding:12px}section{padding:15px}header>div{padding:14px}header strong{font-size:15px}header a{font-size:13px}.row{gap:6px}.status{font-size:11px}}
 </style></head>
 <body><header><div><strong>СпецТяжСервис</strong><a href="/sidebar#agentDirectory">Все агенты ↗</a></div></header>
-<main><h1>Интернет-поручения</h1>
+<main><a href="/#watch" style="display:inline-block;padding:10px 0;font-weight:650">Смотреть работу агентов ↗</a><h1>Интернет-поручения</h1>
 <p>Агенты изучат открытые источники. Отчёт появится здесь и в вашем личном Telegram.</p>
 <section><form id="form">
 <label for="who">Исполнитель</label><select id="who"><option value="-1">Выбрать автоматически</option><option value="-2">Все 11 агентов · общий отчёт</option></select>
@@ -1999,7 +2009,7 @@ async function directVoiceCallback(req,store,stage){
    const next=await mutate(store,researchKey,d=>{
      const r=d.rows.find(x=>x.id===job.id)
      check(r?.state==='working'&&r.source==='cabinet'&&r.voiceStage==='start'&&equal(r.lease,ticket)&&r.until>Date.now(),409)
-     r.voiceStage='search';r.until=Date.now()+600000
+     r.voiceStage='search';r.searchAt=Date.now();r.until=Date.now()+600000
      return d
    })
    return {ok:true,prompt:directVoicePrompt(next.rows.find(x=>x.id===job.id))}
@@ -2013,7 +2023,7 @@ async function directVoiceCallback(req,store,stage){
    const next=await mutate(store,researchKey,d=>{
      const r=d.rows.find(x=>x.id===job.id)
      check(r?.state==='working'&&r.voiceStage==='speech'&&equal(r.lease,ticket)&&r.until>Date.now(),409)
-     r.text=text;r.agent=directVoiceRole(text);r.voiceStage='search';r.until=Date.now()+600000
+     r.text=text;r.agent=directVoiceRole(text);r.voiceStage='search';r.searchAt=Date.now();r.until=Date.now()+600000
      return d
    })
    researchSignal(next)
