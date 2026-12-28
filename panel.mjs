@@ -71,7 +71,7 @@ function checkResources(r){
 const metricKeys='companies today noEmail drafts platform chassis paint tenders leads potential ads photos suppliers purchaseLines repeat purchases unpaid lowStock produced payouts stock orders ready active waiting empty other'.split(' ')
 const count=n=>Number.isSafeInteger(n)&&n>=0
 function checkSnapshot(v){
- check(shape(v,['at','via','values','catalog','services','agents','model','fast','rerun']) && v.via==='drive' && count(v.at)&&v.at>0&&v.at<=ts()+300)
+ check(shape(v,['at','via','values','catalog','services','agents','specialists','model','fast','rerun']) && v.via==='drive' && count(v.at)&&v.at>0&&v.at<=ts()+300)
  check(shape(v.values,[...metricKeys,'telegram','avito'])&&metricKeys.every(k=>Number.isFinite(v.values[k])))
  check(['avito','telegram'].every(k=>v.values[k]==null||count(v.values[k])))
  check(shape(v.catalog,['docs','sites','docsAt','sitesAt','docsError','sitesError'])&&linksOK(v.catalog.docs)&&linksOK(v.catalog.sites))
@@ -80,6 +80,14 @@ function checkSnapshot(v){
  check([sites.ok,sites.total,tg.total].every(x=>x==null||count(x)))
  if(sites.items)check(Array.isArray(sites.items)&&sites.items.every(r=>typeof r.name==='string'&&(r.code==null||count(r.code))&&typeof r.ok==='boolean'))
  check(Array.isArray(v.agents)&&v.agents.length===6&&v.agents.every(a=>obj(a)&&(!a.action||(typeof a.action==='string'&&typeof a.reason==='string'&&count(a.process)&&a.process<56&&a.process%10<7))))
+ if(Object.hasOwn(v,'specialists')){
+   check(Array.isArray(v.specialists)&&v.specialists.length===5&&v.specialists.every(a=>{
+     if(a?.error===true)return shape(a,['error'])
+     return shape(a,['title','reason','action','process','at'])&&
+       [a.title,a.reason,a.action].every(s=>typeof s==='string'&&s.trim()&&s.length<=150)&&
+       count(a.at)&&a.at>0&&a.at<=ts()+300&&count(a.process)&&a.process%10<[7,7,6,7,7,6][Math.floor(a.process/10)]
+   }))
+ }
  check(typeof v.model==='string'&&v.fast===false&&count(v.rerun))
 }
 const view=(row,now)=>({...row.snapshot,now,board:publicBoard(row.board),version:row.version})
@@ -113,6 +121,27 @@ export async function serve(req,context,store,config){
      check(key&&equal(digest(key),path==='/api/setup'?config.setupHash:config.syncHash),403)
      const body=await readBody(req,1900000)
      if(path==='/api/setup'){
+       if(body.mode==='revision'||body.mode==='templates'){
+         check(await store.get('auth'),409)
+         const revision=t=>digest(JSON.stringify(t))
+         if(body.mode==='revision'){
+           check(shape(body,['mode']))
+           const current=await store.get('templates')
+           check(current,409)
+           return json({revision:revision(current)})
+         }
+         check(shape(body,['mode','expected','templates']))
+         const t=body.templates
+         check(shape(t,['login','dashboard','sidebar'])&&['login','dashboard','sidebar'].every(k=>typeof t[k]==='string'))
+         check(['dashboard','sidebar'].every(k=>['<script>','</script>','__PANEL_USER__','__PANEL_RESOURCES__','__PANEL_SNAPSHOT__'].every(x=>t[k].split(x).length===2)))
+         // Only the reviewed bundle is installable with this release.
+         check(revision(t)==='e5ce5b467839c710479dd5bf1104418659a64685f24e8cb9c5f1c18e8badaf0a',403)
+         const saved=await mutate(store,'templates',current=>{
+           check(current&&revision(current)===body.expected&&current.login===t.login,409)
+           return t
+         })
+         return json({revision:revision(saved)})
+       }
        check(passwordOK(body.password))
        checkResources(body.resources)
        const admin=await userSecret('admin',body.password,'owner')
