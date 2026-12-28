@@ -2,6 +2,181 @@ import {createHash,randomBytes,scrypt as derive,timingSafeEqual} from 'node:cryp
 import {promisify,isDeepStrictEqual} from 'node:util'
 import {applyBoard,validateBoard,publicBoard} from './board.mjs'
 
+export async function countListings(client, secret, request = fetch) {
+  // Keep the entire operation, including streamed bodies, on a single deadline.
+  const controller = new AbortController()
+  const { signal } = controller
+  const errors = new Map(['auth', 'access', 'limit', 'network', 'format']
+    .map(code => [code, Object.assign(new Error(code), { code })]))
+  const reject = code => { throw errors.get(code) }
+  const requireValid = condition => { if (!condition) reject('format') }
+  const object = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+  let remaining = 8 * 1024 * 1024
+
+  async function read(url, options, maxBytes) {
+    signal.throwIfAborted()
+    const response = await request(url, {
+      ...options, signal, redirect: 'error', cache: 'no-store', credentials: 'omit'
+    })
+    const { status, body } = response
+    if (response.redirected) reject('network')
+    if (status === 401 || (status === 400 && options.method === 'POST')) reject('auth')
+    if (status === 403) reject('access')
+    if (status === 429) reject('limit')
+    if (status !== 200) reject('network')
+    if (Number(response.headers.get('content-length')) > Math.min(remaining, maxBytes)) reject('limit')
+    requireValid(body)
+    const reader = body.getReader()
+    const chunks = []
+    for (;;) {
+      signal.throwIfAborted()
+      const { done, value } = await reader.read()
+      if (done) break
+      maxBytes -= value.byteLength
+      remaining -= value.byteLength
+      if (maxBytes < 0 || remaining < 0) {
+        reader.cancel().catch(() => {})
+        reject('limit')
+      }
+      chunks.push(value)
+    }
+    let data
+    try {
+      data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)))
+    } catch { reject('format') }
+    requireValid(object(data))
+    if ('error' in data || 'errors' in data || 'code' in data || data.success === false)
+      reject(options.method === 'POST' ? 'auth' : 'format')
+    return data
+  }
+
+  async function run() {
+    for (const value of [client, secret]) {
+      if (typeof value !== 'string' || value.length > 1024 || !value.trim()) reject('auth')
+    }
+    const auth = await read('https://api.avito.ru/token/', {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'client_credentials', client_id: client.trim(), client_secret: secret.trim()
+      }).toString()
+    }, 16 * 1024)
+    const token = auth.access_token
+    if (typeof token !== 'string' || token.length > 8192 || !/^[a-zA-Z0-9._~+\/-]+=*$/.test(token) ||
+        ('token_type' in auth && !/^bearer$/i.test(auth.token_type)) ||
+        ('expires_in' in auth && !(Number(auth.expires_in) > 0))) reject('auth')
+
+    const seen = new Set()
+    let pageSize
+    for (let page = 1; page <= 25; ++page) {
+      const result = await read('https://api.avito.ru/core/v1/items?status=active&per_page=99&page=' + page, {
+        method: 'GET', headers: { Accept: 'application/json', Authorization: 'Bearer ' + token }
+      }, 2 * 1024 * 1024)
+      const { resources, meta = {} } = result
+      requireValid(Array.isArray(resources) && object(meta))
+      requireValid(!('page' in meta) || meta.page === page)
+      const size = 'per_page' in meta ? meta.per_page : 99
+      requireValid(Number.isInteger(size) && size > 0 && size <= 99 && resources.length <= size)
+      pageSize ??= size
+      requireValid(size === pageSize)
+      for (const item of resources) {
+        requireValid(object(item) && (!('status' in item) || item.status === 'active'))
+        const id = item.id
+        requireValid((Number.isSafeInteger(id) && id > 0) ||
+          (typeof id === 'string' && /^[1-9][0-9]{0,19}$/.test(id)))
+        requireValid(!seen.has(String(id)))
+        seen.add(String(id))
+      }
+      // Only trust a filtered total consistent with the returned page.
+      if ('total_count' in meta || 'total' in meta) {
+        const total = 'total_count' in meta ? meta.total_count : meta.total
+        requireValid(Number.isSafeInteger(total) && total >= seen.size)
+        requireValid(!('total' in meta) || meta.total === total)
+        requireValid(resources.length === size || seen.size === total)
+        return total
+      }
+      if (resources.length < size) {
+        // A bare empty list cannot distinguish a valid zero from a malformed reply.
+        requireValid(seen.size > 0 || (meta.page === 1 && meta.per_page === size))
+        return seen.size
+      }
+    }
+    reject('limit')
+  }
+
+  let timer
+  const deadline = new Promise((_, fail) => {
+    timer = setTimeout(() => fail(errors.get('network')), 15000)
+  })
+  try {
+    return await Promise.race([run(), deadline])
+  } catch (error) {
+    // Unknown transport and parser errors can contain credentials or response data.
+    if ([...errors.values()].includes(error)) throw error
+    reject('network')
+  } finally {
+    clearTimeout(timer)
+    controller.abort()
+  }
+}
+
+// The encrypted store is separate from dashboard snapshots and user accounts.
+// Only an owner can set/replace credentials. All readers see counts at most.
+const sourceLock=new WeakSet()
+const listIssues=['auth','access','limit','network','format']
+function publicSource(x){
+ return x?.client?{connected:true,total:x.total,at:x.at,issue:x.issue||null}:{connected:false}
+}
+async function publishSource(store,x){
+ const value=x?.client&&!x.issue?x.total:null
+ const saved=await mutate(store,'panel',p=>{
+   if(!p?.snapshot?.program)return
+   const s=p.snapshot
+   const before=s.values.avito??null
+   if(x?.client)s.services.avito=publicSource(x)
+   else delete s.services.avito
+   s.values.avito=value
+   if(before!==value){
+     const only=p.activity&&!inProgress(p.activity)?6:null
+     p.activity=queueWork(s,p.activity,only)
+   }
+   p.version=token(18)
+   return p
+ })
+ if(saved?.activity){resumeWork(store,saved.activity);wakeReaders(store)}
+}
+async function listings(store,mode,input={},verify=async()=>true){
+ if(mode==='status')return publicSource(await store.get('listingSource'))
+ check(!sourceLock.has(store),409)
+ sourceLock.add(store)
+ try{
+   const prev=await store.getWithMetadata('listingSource',{type:'json'})
+   const old=prev?.data
+   const setup=mode==='connect'
+   if(!setup&&!old?.client)return {connected:false}
+   if(mode==='auto'&&old.checked>ts()-300)return publicSource(old)
+   if(mode==='refresh'&&old.checked>ts()-20)return publicSource(old)
+   let x={}
+   if(mode!=='clear'){
+     const {client,secret}=setup?input:old
+     check([client,secret].every(s=>typeof s==='string'&&/^[!-~]{1,512}$/.test(s)))
+     try{
+       const total=await countListings(client,secret)
+       x={client,secret,total,at:ts(),checked:ts()}
+     }catch(e){
+       const issue=listIssues.includes(e.code)?e.code:'network'
+       if(setup)return {...publicSource(old),rejected:issue}
+       x={...old,checked:ts(),issue}
+     }
+   }
+   check(await verify(),401)
+   const ack=await store.setJSON('listingSource',x,prev?{onlyIfMatch:prev.etag}:{onlyIfNew:true})
+   check(ack.modified,409)
+   if(mode!=='auto')await publishSource(store,x)
+   return publicSource(x)
+ }finally{sourceLock.delete(store)}
+}
+
 const scrypt=promisify(derive)
 const token=(n=32)=>randomBytes(n).toString('base64url')
 const digest=s=>createHash('sha256').update(s).digest('hex')
@@ -75,7 +250,19 @@ function checkSnapshot(v){
  check(shape(v.values,[...metricKeys,'telegram','avito'])&&metricKeys.every(k=>Number.isFinite(v.values[k])))
  check(['avito','telegram'].every(k=>v.values[k]==null||count(v.values[k])))
  check(shape(v.catalog,['docs','sites','docsAt','sitesAt','docsError','sitesError'])&&linksOK(v.catalog.docs)&&linksOK(v.catalog.sites))
- check(shape(v.services,['sites','telegram']))
+ check(shape(v.services,['sites','telegram','audit','avito']))
+ if(v.services.avito){
+   const a=v.services.avito
+   check(shape(a,['connected','total','at','issue'])&&a.connected===true&&count(a.total)&&count(a.at)&&a.at>0&&a.at<=ts()+300)
+   check(a.issue==null?v.values.avito===a.total:listIssues.includes(a.issue)&&v.values.avito==null)
+ }
+ if(v.services.audit){
+   const a=v.services.audit
+   check(shape(a,['month','confirmed','missingDates','planOnly'])&&count(a.month)&&count(a.confirmed)&&a.confirmed<=4998)
+   check([a.missingDates,a.planOnly].every(arr=>Array.isArray(arr)&&arr.length<=4998&&arr.every((n,i)=>count(n)&&n>=3&&n<=5000&&(!i||n>arr[i-1]))))
+   const missing=new Set(a.missingDates)
+   check(a.planOnly.every(n=>missing.has(n)))
+ }
  const sites=v.services.sites||{}, tg=v.services.telegram||{}
  check([sites.ok,sites.total,tg.total].every(x=>x==null||count(x)))
  if(sites.items)check(Array.isArray(sites.items)&&sites.items.every(r=>typeof r.name==='string'&&(r.code==null||count(r.code))&&typeof r.ok==='boolean'))
@@ -93,14 +280,18 @@ function checkSnapshot(v){
 }
 // The service accepts only a bounded numeric program. No expressions, URLs,
 // user-provided instructions, credentials or external calls enter a job.
-const groupNames=[...metricKeys,'duplicateOrders','duplicateTenders']
+const subsets={stockPending:'stock',shortageRows:'stock',productionPending:'ready'}
+const groupNames=[...metricKeys,'duplicateOrders','duplicateTenders',...Object.keys(subsets)]
 const fields=[...metricKeys,'avito','telegram']
 const cursor=()=>token(12)
 function checkProgram(p,values){
  check(shape(p,['jobs','refs'])&&shape(p.refs,groupNames)&&Array.isArray(p.jobs)&&p.jobs.length===11)
  for(const [key,arr] of Object.entries(p.refs)){
    check(Array.isArray(arr)&&arr.length<=4999&&arr.every((n,i)=>count(n)&&n>=2&&n<=5000&&(!i||n>arr[i-1])))
-   if(!key.startsWith('duplicate'))check(arr.length===values[key])
+   if(Object.hasOwn(subsets,key)){
+     const parent=new Set(p.refs[subsets[key]])
+     check(arr.every(n=>parent.has(n)))
+   }else if(!key.startsWith('duplicate'))check(arr.length===values[key])
  }
  for(const j of p.jobs){
    check(shape(j,['ops','lists','focus'])&&Array.isArray(j.ops)&&j.ops.length>=1&&j.ops.length<=5)
@@ -262,7 +453,7 @@ export async function serve(req,context,store,config){
          check(shape(t,['login','dashboard','sidebar'])&&['login','dashboard','sidebar'].every(k=>typeof t[k]==='string'))
          check(['dashboard','sidebar'].every(k=>['<script>','</script>','__PANEL_USER__','__PANEL_RESOURCES__','__PANEL_SNAPSHOT__'].every(x=>t[k].split(x).length===2)))
          // Only the reviewed bundle is installable with this release.
-         check(revision(t)==='fd9ca2549c17abe2eb4d141ef12b95dc958b5176c8709aa90eb4cac3f0178853',403)
+         check(revision(t)==='b5dec730ff0dfa9e1576555c25367c1a3333f930b8751744d2b896096d169790',403)
          const saved=await mutate(store,'templates',current=>{
            check(current&&revision(current)===body.expected&&current.login===t.login,409)
            return t
@@ -278,6 +469,10 @@ export async function serve(req,context,store,config){
        const result=await store.setJSON('auth',{users:[admin],sessions:[],resources:body.resources},{onlyIfNew:true})
        check(result.modified,409)
        return json({ok:true})
+     }
+     if(body.readListings===true){
+       check(shape(body,['readListings']))
+       return json(await listings(store,'auto'))
      }
      if(body.readWork===true){
        check(shape(body,['readWork']))
@@ -298,6 +493,12 @@ export async function serve(req,context,store,config){
      check(shape(body,['base','board','snapshot'])&&Object.hasOwn(body,'base'))
      const board=validateBoard(body.board)
      checkSnapshot(body.snapshot)
+     const linked=await store.get('listingSource')
+     if(linked||body.snapshot.services.avito){
+       const sent=body.snapshot.services.avito||{connected:false}
+       check(isDeepStrictEqual(sent,publicSource(linked)),409)
+       if(!linked?.client)check(body.snapshot.values.avito==null,409)
+     }
      const saved=await mutate(store,'panel',row=>{
        check(body.base===(row?.board.rev??null),409)
        if(row){
@@ -412,6 +613,15 @@ export async function serve(req,context,store,config){
      return expired()
    }
    check(user.role==='owner',403)
+   if(path==='/api/listings'){
+     check(['connect','refresh','clear','status'].includes(body.mode))
+     check(shape(body,body.mode==='connect'?['mode','client','secret']:['mode']))
+     if(body.mode!=='status')await rate(store,'source/'+user.id)
+     const stillOwner=async()=>loggedIn(await store.get('auth'),session)?.id===user.id
+     const result=await listings(store,body.mode,body,stillOwner)
+     check(await stillOwner(),401)
+     return json(result)
+   }
    if(path==='/api/accounts')return json({users:auth.users.map(publicUser)})
    if(path==='/api/create'){
      const name=typeof body.name==='string'?body.name.toLowerCase().trim():''
