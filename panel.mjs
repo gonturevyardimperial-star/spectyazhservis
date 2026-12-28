@@ -71,7 +71,7 @@ function checkResources(r){
 const metricKeys='companies today noEmail drafts platform chassis paint tenders leads potential ads photos suppliers purchaseLines repeat purchases unpaid lowStock produced payouts stock orders ready active waiting empty other'.split(' ')
 const count=n=>Number.isSafeInteger(n)&&n>=0
 function checkSnapshot(v){
- check(shape(v,['at','via','values','catalog','services','agents','specialists','model','fast','rerun']) && v.via==='drive' && count(v.at)&&v.at>0&&v.at<=ts()+300)
+ check(shape(v,['at','via','values','catalog','services','agents','specialists','program','model','fast','rerun']) && v.via==='drive' && count(v.at)&&v.at>0&&v.at<=ts()+300)
  check(shape(v.values,[...metricKeys,'telegram','avito'])&&metricKeys.every(k=>Number.isFinite(v.values[k])))
  check(['avito','telegram'].every(k=>v.values[k]==null||count(v.values[k])))
  check(shape(v.catalog,['docs','sites','docsAt','sitesAt','docsError','sitesError'])&&linksOK(v.catalog.docs)&&linksOK(v.catalog.sites))
@@ -88,9 +88,136 @@ function checkSnapshot(v){
        count(a.at)&&a.at>0&&a.at<=ts()+300&&count(a.process)&&a.process%10<[7,7,6,7,7,6][Math.floor(a.process/10)]
    }))
  }
+ if(Object.hasOwn(v,'program'))checkProgram(v.program,v.values)
  check(typeof v.model==='string'&&v.fast===false&&count(v.rerun))
 }
-const view=(row,now)=>({...row.snapshot,now,board:publicBoard(row.board),version:row.version})
+// The service accepts only a bounded numeric program. No expressions, URLs,
+// user-provided instructions, credentials or external calls enter a job.
+const groupNames=[...metricKeys,'duplicateOrders','duplicateTenders']
+const fields=[...metricKeys,'avito','telegram']
+const cursor=()=>token(12)
+function checkProgram(p,values){
+ check(shape(p,['jobs','refs'])&&shape(p.refs,groupNames)&&Array.isArray(p.jobs)&&p.jobs.length===11)
+ for(const [key,arr] of Object.entries(p.refs)){
+   check(Array.isArray(arr)&&arr.length<=4999&&arr.every((n,i)=>count(n)&&n>=2&&n<=5000&&(!i||n>arr[i-1])))
+   if(!key.startsWith('duplicate'))check(arr.length===values[key])
+ }
+ for(const j of p.jobs){
+   check(shape(j,['ops','lists','focus'])&&Array.isArray(j.ops)&&j.ops.length>=1&&j.ops.length<=5)
+   check(j.focus===null||count(j.focus)&&j.focus<4)
+   check(Array.isArray(j.lists)&&j.lists.length<=3&&j.lists.every(k=>groupNames.includes(k)))
+   check(j.ops.every(o=>Array.isArray(o)&&o.length===3&&fields.includes(o[1])&&
+     (o[0]==='value'?o[2]==='':['percent','difference'].includes(o[0])&&fields.includes(o[2]))))
+ }
+}
+function calculate(values,ops){
+ const valid=x=>Number.isFinite(x)&&x>=0
+ return ops.map(([op,a,b])=>{
+   const x=values[a],y=values[b]
+   if(!valid(x))return null
+   if(op==='value')return x
+   if(!valid(y)||op==='percent'&&!y||x>y&&op==='percent'||x<y&&op==='difference')return null
+   const value=op==='percent'?100*x/y:x-y
+   return Number.isFinite(value)?Number(value.toFixed(2)):null
+ })
+}
+const underway=row=>['queued','running','checking'].includes(row.state)
+const inProgress=work=>!!work?.rows.some(underway)
+function queueWork(snapshot,prior,one=null,manual=false){
+ const now=Date.now(),id=cursor()
+ const rows=snapshot.program.jobs.map((_,i)=>one===null||one===i?{state:'queued',queued:now}:prior.rows[i])
+ return {id,cursor:cursor(),at:snapshot.at,created:now,updated:now,manual,one,rows,
+   log:[{i:one,state:'queued',at:now}]}
+}
+function advanceWork(row){
+ const {snapshot:s,activity:w}=row
+ const {jobs,refs}=s.program
+ const now=Date.now()
+ const mark=(i,state)=>{
+   const r=w.rows[i]
+   r.state=state
+   if(!underway(r))r.finished=now
+   w.log.push({i,state,at:now})
+ }
+ // Pipeline one new work item per storage transaction. Each stage persists a
+ // checkpoint; an interrupted deploy resumes with the unconsumed jobs.
+ const next=w.rows.findIndex(r=>r.state==='queued')
+ for(let i=0;i<jobs.length;i++){
+   const j=jobs[i],r=w.rows[i]
+   if(!underway(r))continue
+   try{
+     if(r.state==='queued'){
+       if(i!==next)continue
+       r.started=now
+       r.focus=j.focus
+       r.metrics=calculate(s.values,j.ops)
+       mark(i,'running')
+     }else if(r.state==='running'){
+       r.lists=j.lists.map(key=>Array.isArray(refs[key])?[...refs[key]]:null)
+       mark(i,'checking')
+     }else{
+       check(s.at===w.at&&isDeepStrictEqual(r.metrics,calculate(s.values,j.ops)))
+       check(r.lists.every((ns,k)=>ns===null||isDeepStrictEqual(ns,refs[j.lists[k]])))
+       const partial=r.metrics.includes(null)||r.lists.includes(null)||r.focus===null
+       mark(i,partial?'partial':'done')
+     }
+   }catch{mark(i,'failed')}
+ }
+ w.cursor=cursor()
+ w.updated=now
+ if(!inProgress(w))w.finished=now
+ return row
+}
+const workers=new WeakMap()
+function workerState(store){
+ if(!workers.has(store))workers.set(store,{busy:false,listeners:new Set()})
+ return workers.get(store)
+}
+function wakeReaders(store){
+ const w=workerState(store)
+ for(const resolve of [...w.listeners])resolve()
+}
+function nextChange(store,ms){
+ const bag=workerState(store).listeners
+ return new Promise(resolve=>{
+   const done=()=>{clearTimeout(timer);bag.delete(done);resolve()}
+   const timer=setTimeout(done,ms)
+   bag.add(done)
+ })
+}
+function resumeWork(store,work){
+ const w=workerState(store)
+ if(w.busy||!inProgress(work))return
+ w.busy=true
+ let failures=0
+ const tick=async()=>{
+   try{
+     const updated=await mutate(store,'panel',p=>inProgress(p?.activity)?advanceWork(p):undefined)
+     failures=0
+     wakeReaders(store)
+     if(!inProgress(updated?.activity)){w.busy=false;return}
+   }catch{
+     if(++failures>=4){w.busy=false;wakeReaders(store);return}
+   }
+   // Bound write load on the shared store even when many sessions subscribe.
+   setTimeout(tick,failures?1600:950).unref()
+ }
+ setImmediate(tick)
+}
+async function readWork(store,since,wait){
+ let work=(await store.get('panel'))?.activity
+ resumeWork(store,work)
+ if(wait&&since&&since===work?.cursor){
+   await nextChange(store,12000)
+   work=(await store.get('panel'))?.activity
+ }
+ return work?.cursor===since&&since?{unchanged:true,cursor:since}:{activity:work??null}
+}
+function view(row,now){
+ const {program,...snapshot}=row.snapshot
+ return {...snapshot,activity:row.activity??null,now,board:publicBoard(row.board),version:row.version}
+}
+
 function loggedIn(auth,session){
  const entry=auth?.sessions?.find(s=>s.key===session&&s.exp>ts())
  return entry&&auth.users.find(u=>u.id===entry.id)
@@ -135,7 +262,7 @@ export async function serve(req,context,store,config){
          check(shape(t,['login','dashboard','sidebar'])&&['login','dashboard','sidebar'].every(k=>typeof t[k]==='string'))
          check(['dashboard','sidebar'].every(k=>['<script>','</script>','__PANEL_USER__','__PANEL_RESOURCES__','__PANEL_SNAPSHOT__'].every(x=>t[k].split(x).length===2)))
          // Only the reviewed bundle is installable with this release.
-         check(revision(t)==='e5ce5b467839c710479dd5bf1104418659a64685f24e8cb9c5f1c18e8badaf0a',403)
+         check(revision(t)==='fd9ca2549c17abe2eb4d141ef12b95dc958b5176c8709aa90eb4cac3f0178853',403)
          const saved=await mutate(store,'templates',current=>{
            check(current&&revision(current)===body.expected&&current.login===t.login,409)
            return t
@@ -152,6 +279,17 @@ export async function serve(req,context,store,config){
        check(result.modified,409)
        return json({ok:true})
      }
+     if(body.readWork===true){
+       check(shape(body,['readWork']))
+       const deadline=Date.now()+20500
+       let w=(await store.get('panel'))?.activity
+       while(inProgress(w)&&Date.now()<deadline){
+         resumeWork(store,w)
+         await nextChange(store,1500)
+         w=(await store.get('panel'))?.activity
+       }
+       return json({activity:w??null})
+     }
      if(!Object.keys(body).length){
        const row=await store.get('panel',{type:'json'})
        const lastUse=await store.get('used')||0
@@ -166,8 +304,13 @@ export async function serve(req,context,store,config){
          check(board.rev===row.board.rev+1||isDeepStrictEqual(board,row.board),409)
          check(body.snapshot.at>=row.snapshot.at,409)
        }
-       return {snapshot:body.snapshot,board,version:token(18)}
+       const s=body.snapshot
+       check(!row?.snapshot.program||s.program,409)
+       const same=row?.activity&&row.snapshot.at===s.at&&isDeepStrictEqual(row.snapshot.values,s.values)&&isDeepStrictEqual(row.snapshot.program,s.program)
+       const activity=!s.program?null:same?row.activity:queueWork(s)
+       return {snapshot:s,board,activity,version:token(18)}
      })
+     resumeWork(store,saved.activity);wakeReaders(store)
      return json({ok:true,rev:saved.board.rev})
    }
    const auth=await store.get('auth',{type:'json'})
@@ -181,6 +324,7 @@ export async function serve(req,context,store,config){
      if(!user)return html(templates.login)
      const row=await store.get('panel',{type:'json'})
      check(row,503)
+     resumeWork(store,row.activity)
      const slots={USER:publicUser(user),RESOURCES:auth.resources,SNAPSHOT:view(row,ts())}
      const source=path.startsWith('/sidebar')?templates.sidebar:templates.dashboard
      return html(source.replace(/__PANEL_(USER|RESOURCES|SNAPSHOT)__/g,(_,name)=>asLiteral(slots[name])))
@@ -211,6 +355,24 @@ export async function serve(req,context,store,config){
      return expired()
    }
    check(user,401)
+   if(path==='/api/activity'){
+     const reply=await readWork(store,req.headers.get('x-since'),true)
+     check(loggedIn(await store.get('auth'),session)?.id===user.id,401)
+     return json(reply)
+   }
+   if(path==='/api/run'){
+     check(['owner','editor'].includes(user.role),403)
+     const p=await readBody(req,1024)
+     check(shape(p,['index','cursor'])&&(p.index===null||count(p.index)&&p.index<11)&&typeof p.cursor==='string')
+     const saved=await mutate(store,'panel',row=>{
+       const w=row?.activity
+       check(w&&w.cursor===p.cursor&&!inProgress(w),409)
+       check(!w.manual||Date.now()-w.created>=10000,429)
+       return {...row,activity:queueWork(row.snapshot,w,p.index,true)}
+     })
+     resumeWork(store,saved.activity);wakeReaders(store)
+     return json({activity:saved.activity})
+   }
    if(['/api/live','/api/watch','/api/tasks'].includes(path)){
      if(path==='/api/tasks'){
        check(user.role==='owner'||user.role==='editor',403)
