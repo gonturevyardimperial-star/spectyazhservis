@@ -177,6 +177,407 @@ async function listings(store,mode,input={},verify=async()=>true){
  }finally{sourceLock.delete(store)}
 }
 
+// Fixed, read-only calculations. All prose, metric labels and operations are local.
+export function runTools(agent,text,snapshot) {
+  const q = String(text || '').toLowerCase().replace(/ё/g,'е').replace(/\s+/gu,' ').trim()
+  const has = re => re.test(q)
+  // Keep customer-facing copy free of unrelated internal measurements.
+  const compose = has(/напиш|перепиш|состав|сделай|придум|подготов|дай |создай|сформулир|сгенерир|предложи|сочини|размести|опубликуй|отправь/)
+  const deliverable = has(/рекламн.*текст|текст для|слоган|пост |объявлени[еяй]|письм|сообщени|запрос поставщ|скрипт|чек[- ]?лист|список проверок|памятк|сценарий|инструкци|шаблон|вариант.*заголов/)
+  if(compose && deliverable && !has(/на основе|по данным|с учетом|сумм|оплат|задолж|долг|показател|статистик|посчитай|статус|проверь|сколько|в процентах|разбивк|из сводк|из таблиц|сводк|по итогам|по цифрам/))
+    return {result:'',partial:false,needAI:true}
+  const {values = {},services = {},program = {}} = snapshot || {}
+  const audit = services.audit || {}, refs = program.refs || {}, avito = services.avito || {}
+  const valid = n => Number.isFinite(n) && n >= 0
+  const fmt = n => n.toLocaleString('ru-RU',{maximumFractionDigits:2}).replace(/\s/g,' ')
+  const pct = (a,b) => fmt(100*a/b)+'%'
+  const names = {
+    ads:'Рекламные черновики', leads:'Заявки с сайта с датой', telegram:'Подписчики Telegram',
+    companies:'Компании в CRM', today:'Контакты на сегодня в CRM', noEmail:'Компании без почты',
+    email:'Компании с почтой', drafts:'Ссылки на черновики КП в CRM', potential:'Потенциальные клиенты · строки',
+    platform:'CRM · платформа', chassis:'CRM · шасси', paint:'CRM · покраска',
+    orders:'Строки с номером заказа', ready:'Строки «Готова»', active:'Строки «В работе»',
+    waiting:'Строки в ожидании деталей', empty:'Строки без статуса', other:'Строки с прочими статусами',
+    duplicateOrders:'Строки с повторяющимся номером заказа', duplicateTenders:'Строки с повторяющимся номером закупки',
+    productionPending:'Готовые строки для сверки с актами за все периоды', confirmed:'Подтверждённые строки за месяц отчёта',
+    missingDates:'Готовые строки без корректной даты сдачи', planOnly:'Из них с планом в месяце отчёта',
+    produced:'Выпуск платформ за месяц отчёта, шт.', suppliers:'Заполненные позиции справочника поставщиков',
+    purchaseLines:'Строки закупок', purchases:'Сумма закупок', unpaid:'Не оплачено по сводке',
+    paid:'Закупки за вычетом неоплаты', payouts:'Строки ведомости к выплате', photos:'Строки с пометкой «Добавить фото»',
+    avito:'Активные объявления Авито', tenders:'Тендеры · строки с номером закупки',
+    repeat:'Повторные продажи · строки', stock:'Склад · материалы без услуг', lowStock:'Ниже минимального запаса',
+    stockPending:'Строки для проверки остатка и минимума', shortageRows:'Ниже минимума среди заполненных строк'
+  }
+  const roles = [
+    'ads leads telegram','companies noEmail email today leads','orders empty other duplicateOrders',
+    'active waiting produced confirmed productionPending missingDates planOnly','waiting purchaseLines suppliers',
+    'purchases unpaid paid payouts','avito photos','tenders duplicateTenders suppliers','repeat today drafts',
+    'stock lowStock shortageRows stockPending','ready orders'
+  ]
+  const status = 'ready active waiting empty other'
+  const counts = 'duplicateOrders duplicateTenders productionPending stockPending shortageRows missingDates planOnly'.split(' ')
+  const money = ['purchases','unpaid','paid']
+  const rows = {}, data = {...values,confirmed:audit.confirmed}
+  for (const key of Object.keys(names)) {
+    const list = ['missingDates','planOnly'].includes(key) ? audit[key] : refs[key]
+    if (Array.isArray(list) && list.length <= 4999 && list.every((r,i) =>
+      Number.isInteger(r) && r >= 2 && r <= 5000 && (!i || list[i-1] < r))) {
+      if (counts.includes(key)) data[key] = list.length
+      if (data[key] === list.length) rows[key] = list
+    }
+  }
+  if (avito.issue || avito.connected === false) data.avito = null
+  else data.avito ??= avito.total
+  data.telegram ??= services.telegram?.total
+  const diff = (a,b) => valid(a) && valid(b) && a>=b ? a-b : null
+  data.paid = diff(data.purchases,data.unpaid)
+  data.email = diff(data.companies,data.noEmail)
+  const denomination = {noEmail:'companies',email:'companies',unpaid:'purchases',paid:'purchases',lowStock:'stock',
+    ready:'orders',active:'orders',waiting:'orders',empty:'orders',other:'orders',duplicateOrders:'orders',
+    duplicateTenders:'tenders',stockPending:'stock',productionPending:'ready',planOnly:'missingDates'}
+  const selected = new Set()
+  const add = keys => keys?.split(' ').forEach(k => selected.add(k))
+  const match = (re,keys) => {if (has(re)) add(keys)}
+  const production = has(/производ|выпуск|сдал|выпуст|произвел|сдач|по акт|с акт|без дат/)
+  const tenders = agent===7 || has(/тендер|торг[аи]/)
+  const sites = has(/сайт/) && (!has(/заяв|лид/) || has(/доступ|проверь сайт|лежит|работают сайт|отвечают/))
+  match(/реклам|креатив|кампани|черновик/,agent===8 || has(/кп|предлож/) ? 'drafts' : 'ads')
+  match(/заяв|лид/,'leads')
+  match(/телег|telegram|подписчик|(?:^| )тг(?:$|[^а-я])/,'telegram')
+  if (!has(/почт|email|e-mail|мейл|имейл/)) match(/компани|клиентск.*баз/,'companies')
+  match(/почт|email|e-mail|мейл|имейл/,'noEmail email')
+  if (has(/не хватает контакт|без контакт|нет контакт/)) add('companies noEmail')
+  else match(/контакт|позвон|звонк/,'today')
+  match(/потенциал/,'potential')
+  match(/шасси/,'chassis')
+  match(/покрас/,'paint')
+  if (!production && agent!==3) match(/платформ/,'platform')
+  match(/без статус|пуст.*статус|статус.*пуст|нет статус|не указан.*статус/,'empty')
+  match(/проч.*статус|друг.*статус|нестандарт.*статус/,'other')
+  match(/готов[аыоуе]|готовность|отгруз|выдач/,'ready')
+  match(/в работ|в процессе|делают/,'active')
+  match(/жд[уеи]|ожида|детал|запчаст|комплектующ/,'waiting')
+  match(/дубл|дублик|повтор.*номер|номер.*повтор/,tenders?'duplicateTenders':'duplicateOrders')
+  if (has(/статус|разбей.*заказ/) && (!selected.size || has(/все статус|по статус|разби|распредел|групп|свер/))) add('orders '+status)
+  if (production || (agent===3 && has(/платформ|акт[аыоу]|дат[ыуа]/))) add('produced confirmed productionPending missingDates planOnly')
+  match(/поставщик/,'suppliers')
+  match(/не[ -]?оплач|не[ -]?оплат|задолж|долг|осталось оплат/,'unpaid')
+  if (!selected.has('unpaid') || has(/оплачен.*и не|и оплач/)) match(/оплач|оплат/,'paid')
+  match(/выплат|зарплат|ведомост/,'payouts')
+  if (!tenders && has(/закуп|снабжен/)) {
+    if (agent===4 || has(/строк|позиц|сколько закупок/)) add('purchaseLines')
+    if (agent!==4 || has(/сумм|руб|потрат|стоимо/)) add('purchases')
+  }
+  match(/авито|avito|активн.*объяв|объяв.*актив/,'avito')
+  match(/фот|снимк/,'photos')
+  if (tenders) match(/тендер|закуп|торг[аи]/,'tenders')
+  match(/повторн.*продаж|возврат клиент/,'repeat')
+  if (agent===9 || has(/склад|материал|остатк|запас|товар|миним|дефицит/)) match(/ниже|дефицит|не хват|нехват|заканчива|меньше миним/,'lowStock')
+  if (has(/склад|материал|остатк|запас/) && !selected.has('lowStock')) add('stock lowStock stockPending')
+  if (selected.has('lowStock') && (!valid(data.lowStock) || has(/строк|список|какие|покажи|номера/))) add('shortageRows stockPending')
+  if (!selected.size && !sites && has(/заказ/)) add('orders '+status)
+  const matched = selected.size>0 || sites
+  const summary = has(/сводк|сводн|отчет|итог|общая картин|статистик|что сейчас|как дела|показател|обзор/)
+  if (!matched) add(roles[agent])
+  const compare = has(/сравн|разниц|больше|меньше|на сколько|насколько|соотношен|во сколько раз/)
+  const scenario = has(/если|увелич|сниз|сократ|уменьш|выраст|вырастет|упад|погаси|погаш|рост на|прибав|убав/)
+  const askRows = has(/список|списком|перечисл|перечень|номера строк|номер строк|каки[ех] строк|какие именно|первые|последние|покажи.*строк|найди.*строк|выведи.*строк/)
+  const wantsShare = has(/дол[юия]|процент|сколько %/)
+  let needAI = (compose && !has(/сводк|отчет|разбивк|итог|статистик/)) || (!matched && !summary) || has(/напиш|состав|созда|сформулир|придум|подготов.*(?:текст|предлож|объяв|письм)|проект|текст|план(?!ов.*дат)|стратег|черновик (?:для|о |на )|совет|рекоменд|объясн|почему|проанализ|как (?:нам|лучше|можно|исправ|сниз|увелич|улучш)|предлож|решени|отправ|публи|удали|заполни|поменяй|обнови|поставь|поручи|свяж|письм|пост |сообщени|описани|заголов|сценари[ий]|иде[ию]|объявление|инструкци|добавь|исправ|проведи анализ|вывод|приоритет|помоги|сделай .*для|таблиц[уы] с |продвиг|расскажи как|что делать|что делать дальше|что (?:нужно|надо|стоит|можно)|подскажи как|как нам|каким образом|улучши|лидер|продающ|слоган|публикац|оптимиз|подготовь (?:пост|кп|рассылку)|сочини|обзвони|позвони|поставить задачу|автоматиз|сделай .*пост|рассылк|настрой|запусти|запланируй|обработай|сгенерируй|ответь клиенту|собери .*для|расставь|исследуй|причин|придумай|дай оцен|оцени|кратко опиши|перепиши|подбери|продума|документ|обоснуй|согласуй|нарисуй|отредактируй/)
+  let partial = false
+  const lines = [], notes = []
+  function missing(msg) {partial=true; lines.push(msg)}
+  if (has(/вчера|завтра|динамик|прошл|недел|квартал|по месяц|за год|прогноз|за сегодня|январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр/)) {
+    missing('Есть только текущий срез, без разбивки за запрошенный период.')
+    needAI = true
+  }
+  if (has(/не хватает контакт|без контакт|нет контакт|у каких клиент|каких материал|адрес|телефон|названи|поименно|фамили|имена|кто именно|покажи клиентов|номера заказ|номер заказа|какие заказ|какие компани|какие материал|какие поставщик/)) {
+    missing('Доступны сводные числа и номера строк, без содержимого ячеек.')
+    needAI = true
+  }
+  if (has(/бюджет|выручк|чек|прибыл|рентабель|конверси|клик|просмотр|охват|стоимость лида|стоимость заявк|расход.*реклам|просроч|срок постав|отгружен|уникальн|штук не хватает|номенклатур|количество.*деталей|сумма выплат|сколько денег.*выплат|по поставщикам|по клиентам|по городам|за месяц(?! отч)/) && !production) {
+    missing('Для точного ответа не хватает детализации в сводке.')
+    needAI = true
+  }
+  if (selected.has('produced')) {
+    const m = audit.month
+    if (Number.isInteger(m) && m>=190001 && m<=999912 && m%100>=1 && m%100<=12)
+      lines.push('Месяц отчёта — '+String(m%100).padStart(2,'0')+'.'+Math.floor(m/100))
+    else missing('Месяц отчёта не подтверждён.')
+  }
+  if (sites) {
+    const s = services.sites
+    if (valid(s?.total) && valid(s.ok) && s.total>0 && s.total>=s.ok) {
+      lines.push('Успешные проверки сайтов — '+s.ok+' из '+s.total+' ('+pct(s.ok,s.total)+').')
+      const restricted = Array.isArray(s.items) && s.items.length===s.total ?
+        s.items.filter(r=>!r?.ok && [401,403].includes(r?.code)).length : null
+      if (restricted!==null) lines.push('Ограничен доступ — '+restricted+'. Другие сбои — '+(s.total-s.ok-restricted)+'.')
+      else lines.push('Без успешного ответа — '+(s.total-s.ok)+'.')
+      if (has(/какие|котор|назов|перечисл/)) missing('Названия сайтов в сводку не включены.')
+    } else missing('Нет данных проверки сайтов.')
+  }
+  const limit = q.match(/(первые|последние|первых|последних|покажи|выведи) (\d{1,4})/)
+  const maxRows = Math.min(80,Number(limit?.[2])||20)
+  let rowCount = 0, shareCount = 0
+  for (const k of selected) {
+    const n=data[k], d=denomination[k], total=data[d]
+    if (!valid(n)) {missing(names[k]+' — нет подтверждённых данных.');continue}
+    let line = names[k]+' — '+fmt(n)+(money.includes(k)?' ₽':'')
+    if (d && valid(total) && total>0 && n<=total) {
+      line += ' из '+fmt(total)+(money.includes(k)?' ₽':'')+' ('+pct(n,total)+')'
+      shareCount++
+    } else if (d && valid(total) && n>total) missing('Расхождение — '+names[k]+' превышает итог.')
+    lines.push(line)
+    if (rows[k] && (askRows || counts.includes(k) || has(/покажи|найди|выведи|проверь|где/))) {
+      rowCount++
+      if (n>0) {
+        const part = limit?.[1].startsWith('послед') ? rows[k].slice(-maxRows) : rows[k].slice(0,maxRows)
+        notes.push(names[k]+' · строки '+part.join(', ')+(n>part.length?' (показано '+part.length+' из '+n+')':''))
+        if (askRows && n>part.length && (!limit || +limit[2]>maxRows)) partial=true
+      }
+    }
+  }
+  if (askRows && !rowCount && !sites) missing('Для этой выборки нет номеров строк.')
+  if (wantsShare && !shareCount && !sites && !scenario) missing('Доля не определена без сопоставимой базы больше нуля.')
+  if (status.split(' ').every(k=>selected.has(k) && valid(data[k])) && valid(data.orders)) {
+    const sum = status.split(' ').reduce((s,k)=>s+data[k],0)
+    if (sum===data.orders) lines.push('Сумма по статусам совпадает с числом строк реестра.')
+    else missing('Сумма по статусам — '+fmt(sum)+', расхождение с реестром — '+fmt(Math.abs(sum-data.orders))+'.')
+  }
+  const unit = key => money.includes(key)?'₽':denomination[key]||key
+  if (compare && !scenario) {
+    const keys = [...selected].filter(k=>valid(data[k]) && !(k==='orders' && selected.size>2))
+    if (keys.length===2 && unit(keys[0])===unit(keys[1])) {
+      const [a,b]=keys.sort((a,b)=>data[b]-data[a])
+      lines.push(data[a]===data[b]?'Значения равны.':names[a]+' больше на '+fmt(data[a]-data[b])+
+        (money.includes(a)?' ₽':'')+(data[b]?' ('+fmt(data[a]/data[b])+' раза)':'')+'.')
+    } else needAI=true
+  }
+  if (scenario) {
+    const m=q.match(/на (\d+(?:[.,]\d+)?)\s*(%|процент[а-я]*|руб[а-я]*|₽|шт|строк[а-я]*)?/)
+    const sign = has(/сниз|сократ|упад|уменьш|убав|погас|погаш/) ? -1 : has(/увелич|выраст|рост на|прибав/) ? 1 : 0
+    const keys=[...selected].filter(k=>!counts.includes(k) && valid(data[k]))
+    const target = keys.includes('unpaid') && has(/долг|неопл|не опл/)?'unpaid':
+      keys.includes('noEmail') && has(/без почт/)?'noEmail':keys.length===1?keys[0]:null
+    if (target && m && sign && !has(/тыс|млн|миллион|миллиард|процентн.*пункт|\d \d{3}|\d.*\d+%.*\d/)) {
+      const amount=Number(m[1].replace(',','.')), old=data[target]
+      const delta=/^(%|процент)/.test(m[2])?old*amount/100:amount
+      const next=old+sign*delta
+      if (next>=0 && next<=Number.MAX_SAFE_INTEGER && (!valid(data[denomination[target]]) || next <= data[denomination[target]]) && (!/^(руб|₽)/.test(m[2]) || money.includes(target))) {
+        lines.push('Расчётный сценарий · '+names[target]+' — '+fmt(old)+' → '+fmt(next)+(money.includes(target)?' ₽':'')+'. Изменение — '+(sign>0?'+':'−')+fmt(delta)+'.')
+      } else needAI=true
+    } else needAI=true
+  }
+  if (!matched && !summary && !partial && !has(/данн|цифр|провер|по баз|свод/)) return {result:'',partial:false,needAI:true}
+  let result = [...lines,...notes].join('\n')
+  if (result.length>4300) {
+    result=result.slice(0,4260).replace(/[^\n]*$/,'')+'Список сокращён.'
+    partial=true
+  }
+  return {result,partial,needAI}
+}
+
+// Private instructions are separate from shared tasks and scheduled reports.
+// The worker receives only one opted-in instruction and calculated evidence.
+const orderActive=r=>['queued','reading','working','writing','checking'].includes(r.state)
+const orderStep=r=>orderActive(r)&&!r.awaiting&&r.state!=='writing'
+const orderOwner=u=>u&&['owner','editor'].includes(u.role)
+const orderLog=(doc,r,state)=>{
+ r.updated=Date.now()
+ if(r.state!==state){
+   r.state=state
+   r.log.push({state,at:r.updated})
+ }
+ if(!orderActive(r)){
+   for(const k of ['lease','until','tries','awaiting','facts','incomplete','external'])delete r[k]
+ }
+ r.rev=++doc.rev
+ r.cursor=cursor()
+}
+function orderView(doc,user){
+ const mine=(doc?.rows||[]).filter(r=>r.owner===user.id)
+ const last=mine.reduce((a,b)=>a.rev>b.rev?a:b,{rev:0,cursor:'empty'})
+ return {rev:last.rev,cursor:last.cursor,rows:mine.map(({id,agent,text,state,created,updated,at,log,result,engine,awaiting})=>
+  ({id,agent,text,state,created,updated,at,log,result,engine,awaiting:!!awaiting}))}
+}
+const orderLoops=new WeakMap()
+function dispatchState(store){
+ if(!orderLoops.has(store))orderLoops.set(store,{busy:false,events:{},jobs:{}})
+ return orderLoops.get(store)
+}
+function dispatchWake(store,doc){
+ const w=dispatchState(store)
+ wakeReaders(w.events)
+ if(doc?.rows.some(r=>r.awaiting))wakeReaders(w.jobs)
+ resumeOrders(store,doc)
+}
+function orderVerify(doc,r){
+ if(!r.result?.trim()){
+   r.result='Не удалось подготовить результат. Уточните задание и повторите.'
+   orderLog(doc,r,'failed')
+ }else{
+   if(r.external)r.result='Подготовлен только материал для проверки. Изменений и отправок во внешних сервисах не было.\n\n'+r.result
+   orderLog(doc,r,r.incomplete||r.external||r.result.includes('[уточнить]')?'partial':'done')
+ }
+}
+function orderFail(doc,r){
+ r.result=(r.facts?r.facts+'\n\n':'')+'Не удалось подготовить текст. Уточните задание или повторите позже.'
+ orderLog(doc,r,r.facts?'partial':'failed')
+}
+function resumeOrders(store,doc){
+ const w=dispatchState(store)
+ if(w.busy||!doc?.rows.some(orderStep))return
+ w.busy=true
+ let failures=0
+ const tick=async()=>{
+   try{
+     const fresh=await mutate(store,'orders',async d=>{
+       if(!d?.rows.some(orderStep))return
+       const snapshot=d.rows.some(r=>orderStep(r)&&r.state==='reading')?(await store.get('panel'))?.snapshot:null
+       for(const r of d.rows.filter(orderStep)){
+         if(r.state==='queued')orderLog(d,r,'reading')
+         else if(r.state==='reading'){
+           if(!snapshot?.values){
+             r.result='Сводка временно недоступна. Повторите после синхронизации.'
+             orderLog(d,r,'failed');continue
+           }
+           try{
+             const {result,partial,needAI}=runTools(r.agent,r.text,snapshot)
+             r.at=result?snapshot.at:null
+             r.external=/(?:^|[^а-я])(?:отправь|разошли|опубликуй|размести|запусти|обзвони|позвони|свяжись|измени|удали|заполни|поменяй|обнови|добавь в|перечисли деньги|оплати|внеси|оформи заказ|купи|забронируй|выстави|загрузи|создай задачу|поставь задачу|выполни команду|открой ссылку)|https?:\/\//i.test(r.text)
+             r.incomplete=!!partial
+             r.engine='rules'
+             r.result=result
+             if(needAI||r.external||!result){
+               r.awaiting=true;r.facts=result;r.tries=0
+             }
+             orderLog(d,r,'working')
+           }catch{orderFail(d,r)}
+         }else if(r.state==='working')orderLog(d,r,'checking')
+         else if(r.state==='checking')orderVerify(d,r)
+       }
+       return d
+     })
+     failures=0
+     w.busy=false
+     dispatchWake(store,fresh)
+   }catch{
+     if(++failures>=4){w.busy=false;return}
+     setTimeout(tick,1200).unref()
+   }
+ }
+ // Coalesce concurrent submissions in one storage transaction per stage.
+ setTimeout(tick,260).unref()
+}
+const orderTextValid=t=>typeof t==='string'&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(t)
+async function orderRequest(store,user,body,since){
+ if(body.op==='list'){
+   check(shape(body,['op']))
+   let d=await store.get('orders')
+   resumeOrders(store,d)
+   let view=orderView(d,user)
+   if(since===view.cursor){
+     await nextChange(dispatchState(store).events,12000)
+     d=await store.get('orders');resumeOrders(store,d);view=orderView(d,user)
+     if(view.cursor===since)return {unchanged:true,cursor:since}
+   }
+   return view
+ }
+ check(orderOwner(user),403)
+ if(body.op==='send'){
+   check(shape(body,['op','agent','text','nonce'])&&count(body.agent)&&body.agent<11&&
+     orderTextValid(body.text)&&body.text.trim().length>=2&&body.text.length<=1200&&
+     typeof body.nonce==='string'&&/^[a-zA-Z0-9_-]{16,80}$/.test(body.nonce))
+   check(!/(?:bearer\s+\S{12}|-----BEGIN .*PRIVATE KEY|(?:password|пароль|api[_ -]?key|client[_ -]?secret|токен)\s*[:=]\s*\S+)/i.test(body.text))
+ }else check(body.op==='cancel'&&shape(body,['op','id'])&&typeof body.id==='string')
+ const saved=await mutate(store,'orders',d=>{
+   d??={rev:0,rows:[]}
+   const mine=d.rows.filter(r=>r.owner===user.id)
+   if(body.op==='cancel'){
+     const r=mine.find(r=>r.id===body.id)
+     check(r,404)
+     if(r.state==='cancelled')return
+     check(orderActive(r),409)
+     orderLog(d,r,'cancelled')
+   }else{
+     const text=body.text.trim()
+     const old=mine.find(r=>r.nonce===body.nonce)
+     if(old){check(old.agent===body.agent&&old.text===text,409);return}
+     check(mine.filter(orderActive).length<11&&d.rows.filter(orderActive).length<44,429)
+     check(mine.filter(r=>r.created>Date.now()-60000).length<20,429)
+     const r={owner:user.id,nonce:body.nonce,id:token(15),created:Date.now(),agent:body.agent,text,
+       log:[],at:null,result:'',engine:''}
+     orderLog(d,r,'queued');d.rows.unshift(r)
+     if(mine.length>=30){
+       const cut=mine.findLast(x=>!orderActive(x))
+       d.rows=d.rows.filter(x=>x!==cut)
+     }
+   }
+   return d
+ })
+ dispatchWake(store,saved)
+ return orderView(saved,user)
+}
+async function orderWorker(store,body){
+ if(body.orders==='claim'){
+   check(shape(body,['orders','wait'])&&[true,false,undefined].includes(body.wait))
+   const eligible=r=>r.awaiting||r.state==='writing'&&r.until<=Date.now()
+   for(let round=0;round<2;round++){
+     const doc=await store.get('orders')
+     resumeOrders(store,doc)
+     if(doc?.rows.some(eligible)){
+       const auth=await store.get('auth')
+       let job=null
+       const saved=await mutate(store,'orders',d=>{
+         job=null
+         if(!d?.rows.some(eligible))return
+         for(const r of d.rows.filter(eligible).reverse()){
+           if(!orderOwner(auth?.users.find(u=>u.id===r.owner))){orderLog(d,r,'cancelled');continue}
+           if(++r.tries>3){orderFail(d,r);continue}
+           r.lease=token(24);r.until=Date.now()+90000;r.engine='local';r.awaiting=false
+           r.result=r.facts
+           orderLog(d,r,'writing')
+           job={id:r.id,agent:r.agent,text:r.text,facts:r.facts,lease:r.lease}
+           break
+         }
+         return d
+       })
+       dispatchWake(store,saved)
+       if(job)return {job}
+     }
+     if(!body.wait||round)break
+     await nextChange(dispatchState(store).jobs,19000)
+   }
+   return {job:null}
+ }
+ check(['progress','finish','fail'].includes(body.orders)&&shape(body,['orders','id','lease','result'])&&
+   typeof body.id==='string'&&typeof body.lease==='string'&&orderTextValid(body.result)&&body.result.length<=5000)
+ let ok=false
+ const auth=await store.get('auth')
+ const saved=await mutate(store,'orders',d=>{
+   ok=false
+   const r=d?.rows.find(x=>x.id===body.id)
+   if(!r||r.state!=='writing'||!equal(r.lease,body.lease)||r.until<=Date.now())return
+   if(!orderOwner(auth?.users.find(u=>u.id===r.owner))){orderLog(d,r,'cancelled');return d}
+   ok=true
+   if(body.orders==='fail')orderFail(d,r)
+   else{
+     r.until=Date.now()+90000
+     const answer=body.result.trim()
+     if(body.orders==='finish'&&!answer)orderFail(d,r)
+     else{
+       const result=answer&&r.facts?answer+'\n\nПо данным панели\n'+r.facts:answer||r.facts
+       if(body.orders==='progress'&&r.result===result)return d
+       r.result=result
+       orderLog(d,r,body.orders==='finish'?'checking':'writing')
+     }
+   }
+   return d
+ })
+ if(saved)dispatchWake(store,saved)
+ return {ok}
+}
+
 const scrypt=promisify(derive)
 const token=(n=32)=>randomBytes(n).toString('base64url')
 const digest=s=>createHash('sha256').update(s).digest('hex')
@@ -453,7 +854,7 @@ export async function serve(req,context,store,config){
          check(shape(t,['login','dashboard','sidebar'])&&['login','dashboard','sidebar'].every(k=>typeof t[k]==='string'))
          check(['dashboard','sidebar'].every(k=>['<script>','</script>','__PANEL_USER__','__PANEL_RESOURCES__','__PANEL_SNAPSHOT__'].every(x=>t[k].split(x).length===2)))
          // Only the reviewed bundle is installable with this release.
-         check(revision(t)==='b5dec730ff0dfa9e1576555c25367c1a3333f930b8751744d2b896096d169790',403)
+         check(revision(t)==='923fc74ad3ddbad203d0457f7a32a9abd3bcf9e80d5ddc3a977ef7d2120d1c24',403)
          const saved=await mutate(store,'templates',current=>{
            check(current&&revision(current)===body.expected&&current.login===t.login,409)
            return t
@@ -470,6 +871,7 @@ export async function serve(req,context,store,config){
        check(result.modified,409)
        return json({ok:true})
      }
+     if(Object.hasOwn(body,'orders'))return json(await orderWorker(store,body))
      if(body.readListings===true){
        check(shape(body,['readListings']))
        return json(await listings(store,'auto'))
@@ -556,6 +958,11 @@ export async function serve(req,context,store,config){
      return expired()
    }
    check(user,401)
+   if(path==='/api/orders'){
+     const result=await orderRequest(store,user,await readBody(req,8192),req.headers.get('x-since'))
+     check(loggedIn(await store.get('auth'),session)?.id===user.id,401)
+     return json(result)
+   }
    if(path==='/api/activity'){
      const reply=await readWork(store,req.headers.get('x-since'),true)
      check(loggedIn(await store.get('auth'),session)?.id===user.id,401)
