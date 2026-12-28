@@ -1291,13 +1291,18 @@ export async function serve(req,context,store,config){
  try{
    const {origin,pathname:path}=new URL(req.url)
    check(origin===config.origin,404)
-   const document=['/','/index.html','/sidebar','/sidebar/'].includes(path)
+   const document=['/','/index.html','/sidebar','/sidebar/','/voice','/voice/'].includes(path)
    const post=req.method==='POST'
    if(document)check(['GET','HEAD'].includes(req.method),405)
    else{
      check(post,405)
      check(req.headers.get('x-panel')==='sts' && (!req.headers.has('origin')||req.headers.get('origin')===origin) &&
        (!req.headers.has('sec-fetch-site')||req.headers.get('sec-fetch-site')==='same-origin'),403)
+   }
+   if(path==='/api/research-worker'){
+     const key=(req.headers.get('authorization')||'').match(/^Bearer ([0-9a-f]{64})$/)?.[1]
+     check(key&&equal(digest(key),process.env.RESEARCH_KEY_HASH),403)
+     return json(await researchWorker(store,await readBody(req,18000)))
    }
    if(path==='/api/setup'||path==='/api/sync'){
      const key=(req.headers.get('authorization')||'').match(/^Bearer ([A-Za-z0-9_-]{32,120})$/)?.[1]
@@ -1391,11 +1396,22 @@ export async function serve(req,context,store,config){
      const templates=await store.get('templates')
      check(templates,503)
      if(!user)return html(templates.login)
+     if(path==='/voice'||path==='/voice/'){
+       check(user.role==='owner',403)
+       const res=html(researchHTML.replace('__VOICE_USER__',()=>asLiteral(user.id)).replace('__VOICE_TEAM__',()=>asLiteral(researchTeam)))
+       res.headers.set('permissions-policy','camera=(), microphone=(self), geolocation=()')
+       return res
+     }
      const row=await store.get('panel',{type:'json'})
      check(row,503)
      resumeWork(store,row.activity)
      const slots={USER:publicUser(user),RESOURCES:auth.resources,SNAPSHOT:view(row,ts())}
-     const source=path.startsWith('/sidebar')?templates.sidebar:templates.dashboard
+     let source=path.startsWith('/sidebar')?templates.sidebar:templates.dashboard
+     if(user.role==='owner'){
+       const link='<div style="background:#17253a;padding:8px 14px;text-align:center"><a style="display:inline-block;color:white;font:600 15px/1.5 system-ui;text-decoration:none;padding:5px" href="/voice">🎙 Интернет-поручения · 11 агентов ↗</a></div>'
+       if(source.includes('id="agentDirectory"'))source=source.replace(/<section id="agentDirectory"[^>]*>/,m=>m+link)
+       else source=source.replace(/<body[^>]*>/i,m=>m+link)
+     }
      return html(source.replace(/__PANEL_(USER|RESOURCES|SNAPSHOT)__/g,(_,name)=>asLiteral(slots[name])))
    }
    if(path==='/api/login'){
@@ -1424,6 +1440,11 @@ export async function serve(req,context,store,config){
      return expired()
    }
    check(user,401)
+   if(path==='/api/research'){
+     const result=await researchOwner(store,user,await readBody(req,8192))
+     check(loggedIn(await store.get('auth'),session)?.id===user.id,401)
+     return json(result)
+   }
    if(path==='/api/actions'){
      check(user.role==='owner',403)
      const result=await privateActions(store,origin,await readBody(req,8192))
@@ -1527,3 +1548,309 @@ export async function serve(req,context,store,config){
    return json({error:apiErrors[code]},code)
  }
 }
+
+// Web research is an explicit, owner-only queue. Shared tasks, old orders,
+// lead forms and spreadsheet values never enter this queue.
+const researchTeam=[
+ ['Вега','Маркетинг','Сравни сайты производителей сдвижных платформ в Московской области.'],
+ ['Альтаир','Клиенты и CRM','Найди официальные сайты и публичные контакты пяти служб эвакуации в Подольске.'],
+ ['Сириус','Продажи','Сравни предложения по переоборудованию ГАЗели в эвакуатор под ключ.'],
+ ['Ригель','Производство','Сравни доступные колёсные базы шасси ГАЗель NEXT по каталогу завода.'],
+ ['Атлас','Снабжение','Найди три предложения на лебёдку 12 В 12 000 lbs с доставкой в Домодедово.'],
+ ['Кассиопея','Финансы','Сравни опубликованные тарифы на доставку металла в Домодедово.'],
+ ['Спика','Авито','Изучи открытые объявления о покраске кабин в Подольске. Сравни цены и условия.'],
+ ['Антарес','Тендеры','Найди действующие закупки эвакуаторов в ЦФО. Укажи сроки и ссылки.'],
+ ['Лира','Повторные продажи','Найди примеры программ обслуживания эвакуаторных платформ для постоянных клиентов.'],
+ ['Полярис','Склад','Сравни наличие и цены грунта по металлу в фасовке от 10 кг.'],
+ ['Орион','Выдача техники','Найди официальные инструкции производителя к лебёдкам для комплекта документов при выдаче.']
+]
+const researchKey='research/v1'
+const researchOpen=r=>r.state==='queued'||r.state==='working'
+const researchChannel=async store=>{
+ const cfg=await store.get('actionConfig')
+ check(cfg?.telegram===true&&typeof cfg.self==='string'&&/^[1-9]\d{3,15}$/.test(cfg.self)&&
+   actionURL(cfg.url)&&equal(digest(cfg.self),process.env.RESEARCH_CHAT_HASH),503)
+ return cfg
+}
+function researchSignal(d){
+ // Only a wake-up flag. Never log queries, user identifiers, reports or leases.
+ console.info('sts_research_v1 '+(d?.rows.some(researchOpen)?'ready':'idle'))
+}
+function researchList(d,user){
+ return {rows:(d?.rows||[]).filter(r=>r.owner===user.id).map(r=>({
+   id:r.id,agent:r.agent,text:r.text,created:r.created,result:r.result||'',
+   state:r.state==='sending'&&Date.now()-r.sentAt>120000?'uncertain':r.state,
+   receipt:r.receipt||''
+ }))}
+}
+async function researchOwner(store,user,b){
+ check(user.role==='owner',403)
+ if(b.op==='list')return researchList(await store.get(researchKey),user)
+ check(b.op==='send'||b.op==='cancel')
+ if(b.op==='send'){
+   check(shape(b,['op','nonce','text','agent'])&&Number.isInteger(b.agent)&&b.agent>=-2&&b.agent<11&&
+    cellLiteral(b.text,1100)&&b.text.trim().length>=4&&!cellSecret(b.text)&&
+    typeof b.nonce==='string'&&/^[a-zA-Z0-9_-]{16,80}$/.test(b.nonce))
+   check(/^[0-9a-f]{64}$/.test(process.env.RESEARCH_KEY_HASH||''),503)
+   await researchChannel(store)
+ }else check(shape(b,['op','id'])&&typeof b.id==='string')
+ const saved=await mutate(store,researchKey,d=>{
+   d??={rows:[]}
+   if(b.op==='cancel'){
+     const item=d.rows.find(r=>r.owner===user.id&&r.id===b.id)
+     check(item,404)
+     if(item.state==='cancelled')return
+     check(researchOpen(item),409)
+     item.state='cancelled';delete item.lease
+     return d
+   }
+   const text=b.text.trim(),now=Date.now()
+   d.keys=(d.keys||[]).filter(x=>x.expires>now)
+   const tag=digest(user.id+'|'+b.nonce),signature=digest(JSON.stringify([b.agent,text]))
+   const old=d.keys.find(x=>x.tag===tag)
+   if(old){check(old.signature===signature,409);return}
+   check(!d.rows.some(r=>r.owner===user.id&&r.text===text&&r.agent===b.agent&&researchOpen(r)),409)
+   check(d.rows.filter(researchOpen).length<11&&d.keys.length<500,429)
+   d.keys.push({tag,signature,expires:now+86400000})
+   d.rows.unshift({owner:user.id,id:token(15),created:now,agent:b.agent,text,state:'queued',tries:0})
+   while(d.rows.length>40){
+     const n=d.rows.findLastIndex(r=>!researchOpen(r)&&r.state!=='sending')
+     if(n<0)break
+     d.rows.splice(n,1)
+   }
+   return d
+ })
+ researchSignal(saved)
+ return researchList(saved,user)
+}
+async function researchWorker(store,b){
+ const auth=await store.get('auth')
+ const owner=auth?.users.find(u=>u.role==='owner')
+ check(owner,503)
+ const cfg=await researchChannel(store)
+ if(b.op==='status'){
+   check(shape(b,['op']))
+   const d=await store.get(researchKey)
+   return {ok:true,roles:researchTeam.length,open:d?.rows.filter(researchOpen).length||0,version:1}
+ }
+ // One fixed commissioning task. It cannot accept text, an agent or a recipient.
+ if(b.op==='pilot'){
+   check(shape(b,['op','code'])&&typeof b.code==='string'&&equal(digest(b.code),process.env.RESEARCH_PILOT_HASH),403)
+   const d=await mutate(store,researchKey,doc=>{
+     check(!doc,409)
+     return {rows:[{id:token(15),owner:owner.id,agent:-2,created:Date.now(),state:'queued',tries:0,
+       text:'Проверка команды. Изучите по открытым источникам шасси ГАЗель NEXT для проекта эвакуатора. Дайте один общий краткий отчёт с источниками и выводом по каждой из 11 ролей.'}]}
+   })
+   researchSignal(d)
+   return {ok:true}
+ }
+ if(b.op==='claim'){
+   check(shape(b,['op']))
+   let job=null
+   const d=await mutate(store,researchKey,d=>{
+     job=null
+     if(!d)return
+     let changed=false
+     for(const r of [...d.rows].reverse()){
+       if(!researchOpen(r)||r.state==='working'&&r.until>Date.now())continue
+       if(r.owner!==owner.id||r.tries>=4||Date.now()-r.created>48*3600000){
+         r.state='expired';delete r.lease;changed=true;continue
+       }
+       r.tries++;r.lease=token(24);r.until=Date.now()+25*60000;r.state='working'
+       job={id:r.id,agent:r.agent,text:r.text,lease:r.lease,until:r.until}
+       return d
+     }
+     if(changed)return d
+   })
+   researchSignal(d)
+   return {ok:true,job}
+ }
+ check(['finish','renew'].includes(b.op)&&shape(b,['op','id','lease','result'])&&
+   typeof b.id==='string'&&typeof b.lease==='string')
+ if(b.op==='finish')check(cellLiteral(b.result,3600)&&b.result.trim().length>=12&&!cellSecret(b.result))
+ let content
+ const saved=await mutate(store,researchKey,d=>{
+   const r=d?.rows.find(x=>x.id===b.id)
+   check(r?.owner===owner.id&&r.state==='working'&&equal(r.lease,b.lease)&&r.until>Date.now(),409)
+   if(b.op==='renew'){r.until=Date.now()+25*60000;return d}
+   const label=r.agent===-2?'Команда · 11 агентов':r.agent===-1?'Команда':researchTeam[r.agent][0]
+   r.result=b.result.trim()
+   content=label+' · Интернет-поручение\n'+r.result
+   r.state='sending';r.sentAt=Date.now();delete r.lease
+   return d
+ })
+ if(b.op==='renew')return {ok:true}
+ // Mark before sending. Neither a lost response nor an expired lease can replay delivery.
+ let outcome
+ try{
+   outcome=await deliverText(cfg,{action:{draft:false,chat:'self'},text:content},p=>actionCall(cfg,p))
+ }catch{outcome={state:'uncertain',result:actionUnavailable}}
+ const final=await mutate(store,researchKey,d=>{
+   const r=d.rows.find(x=>x.id===b.id)
+   check(r?.state==='sending',409)
+   r.state=outcome.state==='done'?'done':outcome.state==='uncertain'?'uncertain':'undelivered'
+   r.receipt=outcome.result
+   return d
+ })
+ researchSignal(final)
+ const r=final.rows.find(x=>x.id===b.id)
+ return {ok:true,state:r.state,receipt:r.receipt}
+}
+
+const researchHTML=String.raw`<!doctype html>
+<html lang="ru"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17253a"><title>Интернет-поручения · СпецТяжСервис</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#192637;background:#f1f4f8;font:16px/1.44 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}header{background:#17253a;color:white}header>div,main{max-width:760px;margin:auto;padding:17px 18px}header>div,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}a{text-decoration:none;color:#154cb4}header a{color:white;font-size:14px}header strong{letter-spacing:-.4px}header strong:before{content:"";display:inline-block;width:11px;height:11px;background:#ff8844;transform:skewX(-18deg);margin-right:8px}h1{font-size:clamp(24px,5.5vw,34px);line-height:1.16;letter-spacing:-.9px;margin:9px 0}h2{font-size:21px;margin:0}p{margin:8px 0 15px}p,small,.minor{color:#53647a;font-size:14px}section,article{background:white;border:1px solid #dfe5ec;border-radius:20px;padding:20px;margin:14px 0}label{font-weight:650;display:block;margin:0 0 6px}button,select,textarea{font:inherit;border:1px solid #c8d2df;border-radius:12px;background:white;color:inherit;padding:12px;max-width:100%}button,select{cursor:pointer;min-height:44px}button{font-weight:650}button:disabled{opacity:.55;cursor:default}select,textarea{width:100%;display:block}textarea{resize:vertical;min-height:142px;line-height:1.45}textarea::placeholder{color:#697a8c}button:focus-visible,textarea:focus,select:focus{outline:3px solid #7faded}#mic{display:flex;justify-content:center;align-items:center;gap:8px;color:#114ea3;border-color:#cddff9;background:#edf5ff;margin:8px 0;width:100%}#mic[aria-pressed=true]{color:#a12722;background:#ffe8e5;border-color:#f1c1bf}#submit{background:#fb833d;border:1px solid #ea702c;color:#182130;width:100%;margin-top:15px}.minor{border:0;background:transparent;padding:5px;color:#1751a8}.status{border-radius:8px;display:inline-block;padding:4px 8px;font-size:12px;font-weight:650;color:#1c5487;background:#e9f4ff}.done{background:#def6eb;color:#166147}.uncertain,.undelivered,.expired{background:#ffead6;color:#89451e}#hint{margin:4px 0 8px}#msg{color:#155935;margin:0;white-space:pre-line}#msg.bad{color:#9e342b}#msg:not(:empty){margin-top:12px}.result{font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere;padding-top:10px}article{padding:16px}article p{overflow-wrap:anywhere;margin:9px 0}article button{color:#9e342b;font-size:14px}summary{cursor:pointer;font-weight:600}small{display:block}footer{margin:20px 0;padding-bottom:env(safe-area-inset-bottom)}.stack{display:flex;gap:5px;flex-direction:column}#history{margin-top:24px}.row.wrap{flex-wrap:wrap}
+@media(max-width:480px){main{padding:12px}section{padding:15px}header>div{padding:14px}header strong{font-size:15px}header a{font-size:13px}.row{gap:6px}.status{font-size:11px}}
+</style></head>
+<body><header><div><strong>СпецТяжСервис</strong><a href="/sidebar#agentDirectory">Все агенты ↗</a></div></header>
+<main><h1>Интернет-поручения</h1>
+<p>Агенты изучат открытые источники. Отчёт появится здесь и в вашем личном Telegram.</p>
+<section><form id="form">
+<label for="who">Исполнитель</label><select id="who"><option value="-1">Выбрать автоматически</option><option value="-2">Все 11 агентов · общий отчёт</option></select>
+<div class="row"><label for="query" style="margin:0">Поручение</label><button type="button" class="minor" id="sample">Вставить пример</button></div>
+<textarea id="query" rows="5" required maxlength="1100" placeholder="Например, «Атлас, найди три предложения на лебёдку 12 В с доставкой в Домодедово»"></textarea>
+<div class="row"><small id="picked"></small><small id="count">0 / 1100</small></div>
+<button type="button" id="mic" aria-pressed="false"><svg width="20" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v4M8 23h8"/></svg><span id="speak">Диктовать</span></button>
+<p id="hint" role="status">Нажмите «Диктовать» или используйте микрофон клавиатуры. Проверьте текст перед отправкой.</p>
+<small>Только поиск, анализ и подготовка материалов. Не указывайте пароли и личные данные клиентов. Поручение передаётся через Make в ChatGPT.</small>
+<button type="submit" id="submit" disabled>Отправить поручение</button>
+<p id="msg" role="status"></p></form></section>
+<p>Очередь проверяется каждые 15 минут. После подтверждения приёма можно закрыть страницу.</p>
+<div class="row" id="history"><h2>История</h2><button class="minor" id="refresh">Обновить</button></div>
+<small id="sync" role="status"></small><div id="rows"></div>
+<footer><a href="/">← Центр управления</a></footer>
+</main><script>
+'use strict';
+const uid=__VOICE_USER__,team=__VOICE_TEAM__, el=id=>document.getElementById(id)
+const who=el('who'),query=el('query'),submit=el('submit'),mic=el('mic'),hint=el('hint')
+const names={'-1':'Автовыбор','-2':'Вся команда'}
+team.forEach(([n,r],i)=>{names[i]=n;who.add(new Option(n+' · '+r,i))})
+const state={queued:'В очереди',working:'Идёт поиск',sending:'Отправка отчёта',cancelled:'Отменено',done:'Telegram подтвердил',uncertain:'Проверьте Telegram',undelivered:'Отчёт только здесь',expired:'Срок истёк'}
+const recognizer=window.SpeechRecognition||window.webkitSpeechRecognition
+let active=null,submitting=false,seq=0,last='',attempt=null
+const manual='Коснитесь поля поручения и нажмите микрофон на клавиатуре iPhone. Можно ввести текст вручную.'
+if(!recognizer){el('speak').textContent='Ввод с клавиатуры';hint.textContent=manual}
+function agent(){
+ if(who.value!=='-1')return Number(who.value)
+ const t=query.value.trim().toLowerCase().replace(/^[«"“]+/,'')
+ if(/^(всем агентам|все агенты|вся команда|все 11|всей команде)(?:[^а-яё]|$)/.test(t))return -2
+ return team.findIndex(([n])=>new RegExp('^'+n.toLowerCase()+'(?:[^а-яё]|$)').test(t))
+}
+function update(){
+ el('count').textContent=query.value.length+' / 1100'
+ el('picked').textContent=names[agent()]
+ submit.disabled=!!active||submitting||query.value.trim().length<4||query.value.length>1100
+ query.readOnly=!!active||submitting
+ who.disabled=el('sample').disabled=submitting||!!active
+ mic.disabled=submitting
+}
+function note(s,bad=false){el('msg').className=bad?'bad':'';el('msg').textContent=s}
+query.oninput=who.onchange=()=>{note('');update()}
+el('sample').onclick=()=>{
+ if(query.value.trim()&&!confirm('Заменить текущий текст примером?'))return
+ query.value=who.value==='-2'?'Оцените перспективы услуг по покраске коммерческого транспорта в Домодедово. Дайте по одному выводу от каждого агента.':who.value==='-1'?'Атлас, '+team[4][2].toLowerCase():team[Number(who.value)][2]
+ note('');update();query.focus()
+}
+mic.onclick=()=>{
+ if(active){try{active.stop()}catch{}return}
+ if(!recognizer){query.focus();hint.textContent=manual;return}
+ const before=query.value.trim(),prefix=before?before+' ':''
+ let rec,bad=false
+ function end(){
+   if(active!==rec)return
+   active=null;mic.setAttribute('aria-pressed','false');el('speak').textContent='Диктовать'
+   hint.textContent=bad||query.value.trim()===before?manual:'Проверьте распознанный текст и нажмите «Отправить поручение».'
+   update()
+ }
+ try{
+   rec=new recognizer();active=rec;rec.lang='ru-RU';rec.interimResults=true;rec.continuous=false
+   rec.onresult=e=>{
+     if(rec!==active)return
+     let s=''
+     for(let i=0;i<e.results.length;i++)s+=e.results[i][0].transcript+' '
+     query.value=prefix+s.trim();update()
+     if(query.value.length>1100)note('Сократите текст до 1100 символов.',true)
+   }
+   rec.onend=end;rec.onerror=()=>{bad=true;end()}
+   mic.setAttribute('aria-pressed','true');el('speak').textContent='Остановить диктовку'
+   hint.textContent='Слушаю… Текст можно будет исправить.';note('');update();rec.start()
+ }catch{active=rec;bad=true;end();query.focus()}
+}
+async function request(data){
+ const c=new AbortController(),t=setTimeout(()=>c.abort(),23000)
+ try{
+   const r=await fetch('/api/research',{method:'POST',headers:{'X-Panel':'sts','X-STS-User':uid,'Content-Type':'application/json'},body:JSON.stringify(data),credentials:'same-origin',cache:'no-store',signal:c.signal})
+   if(!r.ok)throw Object.assign(Error(),{code:r.status})
+   return await r.json()
+ }finally{clearTimeout(t)}
+}
+function error(e){
+ return ({400:'Проверьте текст. Уберите ключи, пароли и служебные символы.',401:'Сеанс истёк. Сохраните текст и войдите в кабинет заново.',403:'Раздел доступен только владельцу.',409:'Проверьте историю. Поручение уже есть или его статус изменился.',429:'Очередь заполнена. Дождитесь выполнения текущих поручений.',503:'Сервис временно недоступен. Проверьте историю.'})[e.code]||'Нет подтверждения от сервера. Обновите историю перед повтором.'
+}
+function node(tag,text,cls=''){const e=document.createElement(tag);e.className=cls;e.textContent=text;return e}
+function show(data){
+ const box=el('rows')
+ const key=JSON.stringify(data.rows)
+ el('sync').textContent='Проверено в '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})
+ if(key===last)return
+ last=key
+ const expanded=new Set([...box.querySelectorAll('details[open]')].map(e=>e.id))
+ box.replaceChildren()
+ if(!data.rows.length)box.append(node('p','Здесь появятся ваши поручения и отчёты.'))
+ for(const r of data.rows){
+   const card=node('article',''),row=node('div','','row wrap')
+   row.append(node('strong',names[r.agent]),node('span',state[r.state]||'Проверка','status '+r.state))
+   card.append(row,node('small',new Date(r.created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' МСК'),node('p',r.text))
+   if(r.result){
+     const details=node('details','');details.id=r.id;details.open=expanded.has(r.id)
+     const body=node('div','','result')
+     for(const part of r.result.split(/(https?:\/\/[^\s<>"\u0000-\u001f]+)/gu)){
+       if(/^https?:\/\//.test(part)){
+         try{const u=new URL(part);if(!u.username&&!u.password){
+           const a=node('a',part);a.href=u.href;a.rel='noopener noreferrer';a.target='_blank';body.append(a);continue
+         }}catch{}
+       }
+       body.append(document.createTextNode(part))
+     }
+     details.append(node('summary','Открыть отчёт'),body);card.append(details)
+     if(r.receipt)card.append(node('small',r.receipt))
+   }
+   if(['queued','working'].includes(r.state)){
+     const cancel=node('button','Отменить')
+     cancel.onclick=async()=>{if(!confirm('Отменить это поручение?'))return
+       cancel.disabled=true;seq++
+       try{const data=await request({op:'cancel',id:r.id});seq++;show(data);note('Поручение отменено.')}
+       catch(e){cancel.disabled=false;note(error(e),true);refresh()}}
+     card.append(cancel)
+   }
+   box.append(card)
+ }
+}
+async function refresh(){
+ if(submitting)return
+ const ticket=++seq
+ try{const data=await request({op:'list'});if(ticket===seq)show(data)}
+ catch(e){if(ticket===seq)el('sync').textContent=error(e)}
+}
+el('form').onsubmit=async e=>{
+ e.preventDefault();if(submit.disabled)return
+ const text=query.value.trim(),role=agent()
+ if(!attempt||attempt.text!==text||attempt.agent!==role)
+   attempt={op:'send',text,agent:role,nonce:crypto.randomUUID()}
+ submitting=true;seq++;update();note('Сохраняю…')
+ try{
+   const data=await request(attempt)
+   show(data);query.value='';attempt=null
+   note('Поручение принято. Отчёт придёт в личный Telegram.')
+ }catch(e){note(error(e),true)}
+ finally{submitting=false;update()}
+}
+el('refresh').onclick=refresh
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
+setInterval(()=>{if(!document.hidden&&el('rows').querySelector('.queued,.working,.sending'))refresh()},30000)
+update();refresh()
+</script></body></html>
+`
