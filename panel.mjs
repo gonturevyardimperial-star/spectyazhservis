@@ -1637,7 +1637,8 @@ async function researchWorker(store,b){
  if(b.op==='status'){
    check(shape(b,['op']))
    const d=await store.get(researchKey)
-   return {ok:true,roles:researchTeam.length,open:d?.rows.filter(researchOpen).length||0,version:1}
+   return {ok:true,roles:researchTeam.length,open:d?.rows.filter(researchOpen).length||0,version:2,
+     recent:(d?.rows||[]).slice(0,8).map(r=>({created:r.created,stage:r.voiceStage||(r.source==='telegram'?'telegram':'queue'),state:r.state,sentAt:r.sentAt}))}
  }
  if(b.op==='claim'){
    check(shape(b,['op']))
@@ -1876,19 +1877,43 @@ function directVoicePrompt(r){
 async function receiveVoice(req,store){
  const secret=req.headers.get('x-telegram-bot-api-secret-token')
  check(req.method==='POST'&&secret&&secret.length<=128&&equal(digest(secret),process.env.TG_INBOUND_HASH),403)
- // Acknowledge unrelated updates without processing or retaining them.
+ // Log only event types, never messages, identifiers or credentials.
+ const trace=event=>console.info('sts_voice_v2 '+event)
+ const skip=reason=>{trace(reason);return json({ok:true})}
  let b
- try{b=await readBody(req,65536)}catch{return json({ok:true})}
+ try{b=await readBody(req,65536)}catch{trace('bad_body');return json({ok:false},400)}
  const m=b.message
  if(!m||m.chat?.type!=='private'||m.from?.is_bot!==false||m.from.id!==m.chat.id||
-   !Number.isSafeInteger(m.chat.id)||!equal(digest(String(m.chat.id)),process.env.RESEARCH_CHAT_HASH)||
-   m.forward_origin||m.forward_date||m.via_bot||m.sender_chat||m.is_automatic_forward||
-   !Number.isSafeInteger(b.update_id)||!Number.isSafeInteger(m.message_id)||!Number.isInteger(m.date)||
-   m.date<ts()-86400||m.date>ts()+120)return json({ok:true})
- const reply=text=>json({method:'sendMessage',chat_id:m.chat.id,text})
- if(['/start','/help'].includes(m.text))return reply('Пришлите голосовое до 2 минут. Сначала назовите агента, например «Атлас», или скажите «Вся команда». Можно сразу назвать задачу. Доступны поиск, сравнение и черновики. Не диктуйте пароли и личные данные.')
- if(!m.voice)return json({ok:true})
- const v=m.voice
+   !Number.isSafeInteger(m.chat.id))return skip('not_private')
+ if(!equal(digest(String(m.chat.id)),process.env.RESEARCH_CHAT_HASH))return skip('different_chat')
+ if(m.forward_origin||m.forward_date||m.via_bot||m.sender_chat||m.is_automatic_forward)return skip('forwarded')
+ if(!Number.isSafeInteger(b.update_id)||!Number.isSafeInteger(m.message_id)||!Number.isInteger(m.date))return skip('bad_update')
+ if(m.date<ts()-86400||m.date>ts()+120)return skip('expired')
+ const reply=async text=>{
+   // Deliver to the pinned owner, and check Telegram's actual receipt.
+   const inline=()=>json({method:'sendMessage',chat_id:m.chat.id,text})
+   let cfg
+   try{cfg=await researchChannel(store)}catch{trace('config_error');return inline()}
+   try{
+     const ack=await actionCall(cfg,{op:'telegram',chat:cfg.self,text})
+     if(ack.chat?.id===cfg.self&&ack.chat?.type==='private'&&/^[1-9][0-9]{0,15}$/.test(String(ack.message_id))){
+       trace('reply_ok');return json({ok:true})
+     }
+   }catch{}
+   trace('reply_unconfirmed')
+   return inline()
+ }
+ const command=typeof m.text==='string'?m.text.normalize('NFKC').replace(/[\u200b-\u200f\ufeff]/g,'').trim():''
+ if(/^\/(start|help)(?:@ivak_platforma_bot)?(?:\s|$)/i.test(command)){
+   trace('help')
+   return reply('Бот на связи. Запишите голосовое до двух минут. Например, «Атлас, найди три предложения на лебёдку 12 В». Можно начать со слов «Вся команда». Пришлю подтверждение и отчёт сюда. Не диктуйте пароли или личные данные.')
+ }
+ if(!m.voice&&!m.audio){
+   trace('other')
+   return reply('Пришлите голосовое сообщение через микрофон Telegram. Пример команды доступен по /help.')
+ }
+ trace('voice')
+ const v=m.voice||m.audio
  if(!Number.isFinite(v.duration)||v.duration>120||v.file_size>8000000||
     typeof v.file_id!=='string'||!/^[A-Za-z0-9_-]{8,500}$/.test(v.file_id))
    return reply('Пожалуйста, запишите голосовое короче двух минут.')
@@ -1908,7 +1933,7 @@ async function receiveVoice(req,store){
    if(d.rows.filter(researchOpen).length>=11||d.keys.length>=500){limited=true;return}
    d.keys.push({tag,expires:now+2*86400000})
    d.rows.unshift({owner:owner.id,id,agent:-1,text:'Голосовое из Telegram · распознавание',created:now,
-      state:'working',tries:1,lease:ticket,until:now+300000,voiceStage:'speech'})
+      state:'working',tries:1,lease:ticket,until:now+300000,voiceStage:'speech',source:'telegram'})
    while(d.rows.length>40){
      const n=d.rows.findLastIndex(r=>!researchOpen(r)&&(r.state!=='sending'||now-r.sentAt>120000))
      if(n<0)break
@@ -1917,18 +1942,19 @@ async function receiveVoice(req,store){
    return d
  })
  if(limited)return reply('В очереди нет места. Дождитесь завершения предыдущих поручений.')
- if(!d?.rows.some(r=>r.id===id))return json({ok:true})
+ if(!d?.rows.some(r=>r.id===id))return skip('duplicate')
  researchSignal(d)
  // The hook can only download this file and return this one job's result.
  // A timeout after acceptance must never trigger a second submission.
  try{
    const sent=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({auth,ticket,fileId:v.file_id}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(11500)})
+   trace(sent.ok?'dispatch_ok':'dispatch_failed')
    if(!sent.ok){
      await directVoiceFail(store,ticket,'Не удалось запустить распознавание. Пришлите голосовое ещё раз.')
      return json({ok:true})
    }
- }catch{}
+ }catch{trace('dispatch_unconfirmed')}
  setTimeout(()=>directVoiceFail(store,ticket,'Не удалось распознать голосовое. Повторите запись или используйте диктовку в кабинете.').catch(()=>{}),180000).unref()
  return reply('🎙 Принял голосовое. Начинаю разбор поручения. Отчёт пришлю сюда.')
 }
