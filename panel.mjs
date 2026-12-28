@@ -1409,7 +1409,7 @@ export async function serve(req,context,store,config){
      let source=path.startsWith('/sidebar')?templates.sidebar:templates.dashboard
      if(user.role==='owner'){
        const link='<div style="background:#17253a;padding:8px 14px;text-align:center"><a style="display:inline-block;color:white;font:600 15px/1.5 system-ui;text-decoration:none;padding:5px" href="/voice">🎙 Интернет-поручения · 11 агентов ↗</a></div>'
-       if(source.includes('id="agentDirectory"'))source=source.replace(/<section id="agentDirectory"[^>]*>/,m=>m+link)
+       if(/<section id="agentDirectory"[^>]*>/.test(source))source=source.replace(/<section id="agentDirectory"[^>]*>/,m=>m+link)
        else source=source.replace(/<body[^>]*>/i,m=>m+link)
      }
      return html(source.replace(/__PANEL_(USER|RESOURCES|SNAPSHOT)__/g,(_,name)=>asLiteral(slots[name])))
@@ -1614,7 +1614,7 @@ async function researchOwner(store,user,b){
    d.keys.push({tag,signature,expires:now+86400000})
    d.rows.unshift({owner:user.id,id:token(15),created:now,agent:b.agent,text,state:'queued',tries:0})
    while(d.rows.length>40){
-     const n=d.rows.findLastIndex(r=>!researchOpen(r)&&r.state!=='sending')
+     const n=d.rows.findLastIndex(r=>!researchOpen(r)&&(r.state!=='sending'||now-r.sentAt>120000))
      if(n<0)break
      d.rows.splice(n,1)
    }
@@ -1632,17 +1632,6 @@ async function researchWorker(store,b){
    check(shape(b,['op']))
    const d=await store.get(researchKey)
    return {ok:true,roles:researchTeam.length,open:d?.rows.filter(researchOpen).length||0,version:1}
- }
- // One fixed commissioning task. It cannot accept text, an agent or a recipient.
- if(b.op==='pilot'){
-   check(shape(b,['op','code'])&&typeof b.code==='string'&&equal(digest(b.code),process.env.RESEARCH_PILOT_HASH),403)
-   const d=await mutate(store,researchKey,doc=>{
-     check(!doc,409)
-     return {rows:[{id:token(15),owner:owner.id,agent:-2,created:Date.now(),state:'queued',tries:0,
-       text:'Проверка команды. Изучите по открытым источникам шасси ГАЗель NEXT для проекта эвакуатора. Дайте один общий краткий отчёт с источниками и выводом по каждой из 11 ролей.'}]}
-   })
-   researchSignal(d)
-   return {ok:true}
  }
  if(b.op==='claim'){
    check(shape(b,['op']))
@@ -1669,7 +1658,7 @@ async function researchWorker(store,b){
    typeof b.id==='string'&&typeof b.lease==='string')
  if(b.op==='finish')check(cellLiteral(b.result,3600)&&b.result.trim().length>=12&&!cellSecret(b.result))
  let content
- const saved=await mutate(store,researchKey,d=>{
+ await mutate(store,researchKey,d=>{
    const r=d?.rows.find(x=>x.id===b.id)
    check(r?.owner===owner.id&&r.state==='working'&&equal(r.lease,b.lease)&&r.until>Date.now(),409)
    if(b.op==='renew'){r.until=Date.now()+25*60000;return d}
@@ -1718,7 +1707,7 @@ const researchHTML=String.raw`<!doctype html>
 <small>Только поиск, анализ и подготовка материалов. Не указывайте пароли и личные данные клиентов. Поручение передаётся через Make в ChatGPT.</small>
 <button type="submit" id="submit" disabled>Отправить поручение</button>
 <p id="msg" role="status"></p></form></section>
-<p>Очередь проверяется каждые 15 минут. После подтверждения приёма можно закрыть страницу.</p>
+<p>Проверка очереди — раз в час. Поиск может занять дополнительное время. После подтверждения приёма можно закрыть страницу.</p>
 <div class="row" id="history"><h2>История</h2><button class="minor" id="refresh">Обновить</button></div>
 <small id="sync" role="status"></small><div id="rows"></div>
 <footer><a href="/">← Центр управления</a></footer>
