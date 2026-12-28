@@ -379,8 +379,8 @@ export function runTools(agent,text,snapshot) {
 
 // Private instructions are separate from shared tasks and scheduled reports.
 // The worker receives only one opted-in instruction and calculated evidence.
-const orderActive=r=>['queued','reading','working','writing','checking'].includes(r.state)
-const orderStep=r=>orderActive(r)&&!r.awaiting&&r.state!=='writing'
+const orderActive=r=>['queued','reading','working','writing','checking','executing','waitingDrive'].includes(r.state)
+const orderStep=r=>actionExpired(r)||(orderActive(r)&&!r.awaiting&&!['writing','executing','waitingDrive'].includes(r.state))
 const orderOwner=u=>u&&['owner','editor'].includes(u.role)
 const orderLog=(doc,r,state)=>{
  r.updated=Date.now()
@@ -397,8 +397,8 @@ const orderLog=(doc,r,state)=>{
 function orderView(doc,user){
  const mine=(doc?.rows||[]).filter(r=>r.owner===user.id)
  const last=mine.reduce((a,b)=>a.rev>b.rev?a:b,{rev:0,cursor:'empty'})
- return {rev:last.rev,cursor:last.cursor,rows:mine.map(({id,agent,text,state,created,updated,at,log,result,engine,awaiting})=>
-  ({id,agent,text,state,created,updated,at,log,result,engine,awaiting:!!awaiting}))}
+ return {rev:last.rev,cursor:last.cursor,rows:mine.map(({id,agent,text,state,created,updated,at,log,result,engine,awaiting,action})=>
+  ({id,agent,text,state,created,updated,at,log,result,engine,awaiting:!!awaiting,action:publicAction(action)}))}
 }
 const orderLoops=new WeakMap()
 function dispatchState(store){
@@ -431,10 +431,25 @@ function resumeOrders(store,doc){
  let failures=0
  const tick=async()=>{
    try{
+     const ticket=token(24)
      const fresh=await mutate(store,'orders',async d=>{
        if(!d?.rows.some(orderStep))return
-       const snapshot=d.rows.some(r=>orderStep(r)&&r.state==='reading')?(await store.get('panel'))?.snapshot:null
+       const snapshot=d.rows.some(r=>orderStep(r)&&!r.action&&r.state==='reading')?(await store.get('panel'))?.snapshot:null
        for(const r of d.rows.filter(orderStep)){
+         if(actionExpired(r)){
+           r.result=actionUnavailable;delete r.expires;delete r.ticket;orderLog(d,r,'uncertain');continue
+         }
+         if(r.action&&r.state==='reading'){
+           if(r.action.kind==='telegram'&&r.action.draft){
+             r.facts='';r.awaiting=true;r.tries=0
+           }
+           orderLog(d,r,'working');continue
+         }
+         if(r.action&&r.state==='checking'){
+           if(r.drive)orderLog(d,r,'waitingDrive')
+           else markDispatch(d,r,ticket)
+           continue
+         }
          if(r.state==='queued')orderLog(d,r,'reading')
          else if(r.state==='reading'){
            if(!snapshot?.values){
@@ -461,6 +476,10 @@ function resumeOrders(store,doc){
      failures=0
      w.busy=false
      dispatchWake(store,fresh)
+     for(const r of fresh?.rows||[])if(r.state==='executing'&&r.ticket===ticket){
+       watchExpiry(store,r)
+       void executeAction(store,r).catch(()=>{})
+     }
    }catch{
      if(++failures>=4){w.busy=false;return}
      setTimeout(tick,1200).unref()
@@ -484,9 +503,16 @@ async function orderRequest(store,user,body,since){
    return view
  }
  check(orderOwner(user),403)
+ let action=null,cfg=null
+ if(body.action!=null){
+   check(user.role==='owner',403)
+   check(body.op==='send'&&orderTextValid(body.text)&&body.text.length<=1200)
+   cfg=await store.get('actionConfig')
+   action=normalizeAction(body.action,cfg,body.text.trim())
+ }
  if(body.op==='send'){
-   check(shape(body,['op','agent','text','nonce'])&&count(body.agent)&&body.agent<11&&
-     orderTextValid(body.text)&&body.text.trim().length>=2&&body.text.length<=1200&&
+   check(shape(body,['op','agent','text','nonce','action'])&&count(body.agent)&&body.agent<11&&
+     orderTextValid(body.text)&&body.text.trim().length>=(action?.kind==='sheet'?1:2)&&body.text.length<=1200&&
      typeof body.nonce==='string'&&/^[a-zA-Z0-9_-]{16,80}$/.test(body.nonce))
    check(!/(?:bearer\s+\S{12}|-----BEGIN .*PRIVATE KEY|(?:password|пароль|api[_ -]?key|client[_ -]?secret|токен)\s*[:=]\s*\S+)/i.test(body.text))
  }else check(body.op==='cancel'&&shape(body,['op','id'])&&typeof body.id==='string')
@@ -497,16 +523,36 @@ async function orderRequest(store,user,body,since){
      const r=mine.find(r=>r.id===body.id)
      check(r,404)
      if(r.state==='cancelled')return
-     check(orderActive(r),409)
+     check(orderActive(r)&&r.state!=='executing',409)
      orderLog(d,r,'cancelled')
    }else{
      const text=body.text.trim()
      const old=mine.find(r=>r.nonce===body.nonce)
-     if(old){check(old.agent===body.agent&&old.text===text,409);return}
+     if(old){check(old.agent===body.agent&&old.text===text&&isDeepStrictEqual(old.action??null,action),409);return}
+     if(action){
+       const now=Date.now(),tag=digest(user.id+'|'+body.nonce)
+       d.used=(d.used||[]).filter(x=>x.expires>now)
+       check(!d.used.some(x=>x.tag===tag),409)
+       if(action.kind==='sheet'){
+         check(!mine.some(r=>orderActive(r)&&r.action?.kind==='sheet'&&r.action.target===action.target&&
+            r.action.field===action.field&&r.action.row===action.row),409)
+       }
+       if(action.kind==='telegram'){
+         check(!mine.some(r=>r.action?.kind==='telegram'&&r.action.chat===action.chat&&r.text===text&&
+          (orderActive(r)||['done','uncertain'].includes(r.state)&&now-r.updated<120000)),409)
+       }
+       check(d.used.length<5000,429)
+       d.used.push({tag,expires:now+86400000*7})
+     }
      check(mine.filter(orderActive).length<11&&d.rows.filter(orderActive).length<44,429)
      check(mine.filter(r=>r.created>Date.now()-60000).length<20,429)
      const r={owner:user.id,nonce:body.nonce,id:token(15),created:Date.now(),agent:body.agent,text,
        log:[],at:null,result:'',engine:''}
+     if(action){
+       r.action=action
+       r.drive=action.kind==='sheet'&&cfg?.driveQueue===true
+       if(cfg)r.binding=digest(JSON.stringify(cfg))
+     }
      orderLog(d,r,'queued');d.rows.unshift(r)
      if(mine.length>=30){
        const cut=mine.findLast(x=>!orderActive(x))
@@ -576,6 +622,424 @@ async function orderWorker(store,body){
  })
  if(saved)dispatchWake(store,saved)
  return {ok}
+}
+
+// Configuration and network access are supplied by the authenticated caller.
+// Neither a workbook ID nor any part of an A1 range comes from a user's text.
+const cellReasons = {
+  invalid:'Проверьте таблицу, поле, номер строки и ключ.',
+  content:'Укажите обычный текст без формул, ключей и паролей.',
+  schema:'Структура таблицы изменилась или недоступна. Проверьте лист.',
+  key:'Ключ не совпал со строкой. Проверьте номер строки и точное значение ключа.',
+  protected:'Эта ячейка вычисляется или содержит данные другого типа. Перезапись запрещена.',
+  validation:'Новое значение не соответствует списку или правилу ячейки.',
+  conflict:'Значение изменилось. Обновите ячейку в панели перед новым поручением.',
+  unavailable:'Не удалось проверить ячейку в Google Таблицах. Запись не выполнялась.'
+}
+class cellProblem extends Error {
+  constructor(code){super(cellReasons[code]);this.code=code;this.status=400}
+}
+function cellRequire(test,code='invalid'){
+  if(!test)throw new cellProblem(code)
+}
+const cellObject=o=>!!o&&typeof o==='object'&&!Array.isArray(o)
+const cellLiteral=(s,max=1200)=>typeof s==='string'&&s.length<=max&&
+  !/[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/u.test(s)&&
+  !/[\ud800-\udfff]/u.test(s)
+const cellSecret=s=>/(?:bearer\s+\S{12}|-----BEGIN .*PRIVATE KEY|(?:password|пароль|api[_ -]?key|client[_ -]?secret|токен|token)\s*[:=]\s*\S+|\d{7,14}:[A-Za-z0-9_-]{30,})/i.test(s)
+function cellIndex(col){
+  cellRequire(typeof col==='string'&&/^[A-Z]{1,3}$/.test(col))
+  return [...col].reduce((n,c)=>26*n+c.charCodeAt(0)-64,0)-1
+}
+
+export function cellTargets(targets){
+  return targets.map(({slug,title,start,end,keyTitle,fields})=>({
+    slug,title,start,end,keyTitle,
+    fields:fields.map(({col,title,options})=>options?{col,title,options:[...options]}:{col,title})
+  }))
+}
+function cellResolve(input,targets){
+  cellRequire(cellObject(input)&&Array.isArray(targets)&&typeof input.target==='string'&&typeof input.field==='string')
+  const t=targets.find(x=>x.slug===input.target)
+  const f=t?.fields.find(x=>x.col===input.field)
+  cellRequire(f&&t.keyCol!==f.col&&Number.isSafeInteger(input.row)&&input.row>=t.start&&input.row<=t.end)
+  cellRequire(Number.isSafeInteger(t.gid)&&t.gid>=0&&typeof t.doc==='string'&&/^[\w-]{1,200}$/.test(t.doc)&&
+    cellLiteral(t.tab,100)&&t.tab.trim()&&t.start>=2&&Number.isSafeInteger(t.end),'schema')
+  cellRequire(cellLiteral(input.key,500)&&input.key.trim()&&!input.key.includes('\n')&&!cellSecret(input.key))
+  const row=input.row,index=cellIndex(f.col),keyIndex=cellIndex(t.keyCol)
+  const prefix="'"+t.tab.replaceAll("'","''")+"'!"
+  return {t,f,row,index,keyIndex,key:input.key,label:t.title+' · '+f.title+' · '+f.col+row,
+    read:{op:'read',doc:t.doc,keyRange:prefix+t.keyCol+row,valueRange:prefix+f.col+row}}
+}
+export function cellNormalize(input,targets,text){
+  const {t,f,row,key,label}=cellResolve(input,targets)
+  cellRequire(input.kind==='sheet'&&Object.keys(input).every(k=>['kind','target','field','row','key','previous','label'].includes(k)))
+  cellRequire(cellLiteral(input.previous)&&!cellSecret(input.previous),'protected')
+  cellRequire(cellLiteral(text)&&text.trim()&&!cellSecret(text)&&
+    !/^[\s\p{Cf}'`]*[=+@-]/u.test(text.normalize('NFKC')),'content')
+  cellRequire(!f.options||f.options.includes(text),'validation')
+  return {kind:'sheet',label,target:t.slug,field:f.col,row,key,previous:input.previous}
+}
+
+// A values-only response cannot establish that a cell is safe to change.
+function cellGrid(data,row,col){
+  const blocks=data.filter(b=>cellObject(b)&&b.startRow===row-1&&
+    (b.startColumn===undefined?0:b.startColumn)===col)
+  cellRequire(blocks.length===1,'schema')
+  const {rowData:rows=[]}=blocks[0]
+  cellRequire(Array.isArray(rows)&&rows.length<=1&&(!rows.length||cellObject(rows[0])),'schema')
+  const {values=[]}=rows[0]||{}
+  cellRequire(Array.isArray(values)&&values.length<=1,'schema')
+  const c=values.length?values[0]:{}
+  cellRequire(cellObject(c),'schema')
+  return c
+}
+function cellValue(c,isKey=false){
+  const u=c.userEnteredValue
+  if(u===undefined){
+    cellRequire(!isKey&&!c.formattedValue,isKey?'key':'protected')
+    return ''
+  }
+  cellRequire(cellObject(u)&&Object.keys(u).length===1&&!Object.hasOwn(u,'formulaValue'),'protected')
+  if(isKey&&Number.isFinite(u.numberValue)){
+    const shown=c.formattedValue??String(u.numberValue)
+    cellRequire(cellLiteral(shown,500)&&shown.trim(),'key')
+    return shown
+  }
+  cellRequire(cellLiteral(u.stringValue)&&!cellSecret(u.stringValue)&&
+    (c.formattedValue===undefined||c.formattedValue===u.stringValue),'protected')
+  return u.stringValue
+}
+async function cellRead(spec,call,next){
+  const {t,key,row,index,keyIndex,read}=spec
+  const body=await call(read)
+  cellRequire(body?.sheets?.length===1,'schema')
+  const sheet=body.sheets[0]
+  cellRequire(sheet?.properties?.sheetId===t.gid&&sheet.properties.title===t.tab&&Array.isArray(sheet.data),'schema')
+  const k=cellGrid(sheet.data,row,keyIndex)
+  cellRequire(cellValue(k,true)===key,'key')
+  const c=cellGrid(sheet.data,row,index)
+  if(c.dataValidation!=null){
+    const rule=c.dataValidation.condition
+    cellRequire(rule?.type==='ONE_OF_LIST'&&Array.isArray(rule.values)&&rule.values.length>0&&
+      rule.values.every(o=>typeof o?.userEnteredValue==='string'&&!/^\s*=/.test(o.userEnteredValue)),'validation')
+    if(next!==undefined)cellRequire(rule.values.some(o=>o.userEnteredValue===next),'validation')
+  }
+  return cellValue(c)
+}
+export async function cellInspect(input,targets,call){
+  try{
+    cellRequire(input?.op==='inspect'&&Object.keys(input).every(k=>['op','target','field','row','key'].includes(k)))
+    const spec=cellResolve(input,targets)
+    return {value:await cellRead(spec,call)}
+  }catch(e){
+    const error=e instanceof cellProblem?e.code:'unavailable'
+    return {error,message:cellReasons[error]}
+  }
+}
+
+function cellBatch(spec,old,text){
+  const {t,row,index}=spec
+  const range={sheetId:t.gid,startRowIndex:row-1,endRowIndex:row,startColumnIndex:index,endColumnIndex:index+1}
+  // A nonempty string can be compared and replaced atomically by Sheets.
+  const request=old?
+    {findReplace:{range,find:old,replacement:text,matchCase:true,matchEntireCell:true,searchByRegex:false,includeFormulas:false}}:
+    {updateCells:{range,rows:[{values:[{userEnteredValue:{stringValue:text}}]}],fields:'userEnteredValue'}}
+  return {op:'write',doc:t.doc,payload:{requests:[request]}}
+}
+export async function cellExecute(action,targets,text,call){
+  let spec,previous
+  try{
+    const normalized=cellNormalize(action,targets,text)
+    spec=cellResolve(normalized,targets)
+    previous=normalized.previous
+    const before=await cellRead(spec,call,text)
+    if(before===text)return {state:'done',result:spec.label+' — нужное значение уже было в ячейке. Запись не потребовалась.'}
+    cellRequire(before===previous,'conflict')
+    // Sheets offers no transactional predicate on the adjacent key or an
+    // empty cell. Minimize the race and verify both again after the write.
+    cellRequire(await cellRead(spec,call,text)===previous,'conflict')
+  }catch(e){
+    return {state:'failed',result:e instanceof cellProblem?e.message:cellReasons.unavailable}
+  }
+  const uncertain=spec.label+' — результат записи не подтверждён. Проверьте строку в таблице перед новым поручением.'
+  let reply
+  try{
+    const response=await call(cellBatch(spec,previous,text))
+    if(response?.replies?.length===1)reply=response.replies[0]
+  }catch{/* Never retry an ambiguous write. Only read the same two cells. */}
+  try{
+    const current=await cellRead(spec,call,text)
+    if(previous&&reply?.findReplace?.occurrencesChanged===0&&current!==text)
+      return {state:'failed',result:cellReasons.conflict}
+    if(current!==text)return {state:'uncertain',result:uncertain}
+    const confirmed=previous?reply?.findReplace?.occurrencesChanged===1:cellObject(reply)&&Object.keys(reply).length===0
+    if(!confirmed)return {state:'uncertain',result:spec.label+' — новое значение видно в таблице, но подтверждения самой записи нет. Не повторяйте её.'}
+    return {state:'done',result:spec.label+' — новое значение сохранено. Ключ строки и значение проверены.'}
+  }catch{return {state:'uncertain',result:uncertain}}
+}
+
+// Autoload has no per-card preflight quote guaranteeing a zero charge.
+// A feed, an upload call, paid options and changes to the profile are intentionally absent.
+const adStop='Авито не подтвердил нулевую стоимость размещения этой карточки. Объявление не отправлено. Черновик XML можно скачать в истории.'
+const adValid=(s,n)=>typeof s==='string'&&s.length<=n&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\uD800-\uDFFF\uFFFE\uFFFF]/u.test(s)
+const adField=k=>/^[A-Z][A-Za-z0-9_]{0,62}$/.test(k)&&!/^(Id|Title|Price|Description|Images|ImageUrls|AdStatus|DateBegin|DateEnd|ManagerName|ContactMethod|ContactPhone|Email|ContactEmail)$|fee|tariff|payment|promot|boost|highlight|premium|renew|repost|servicepackage|bidprice|vas|privat[e]?key|token|password|secret/i.test(k)
+function normalizeAd(a){
+ check(shape(a,['kind','adId','title','price','slug','fields','images'])&&a.kind==='avito')
+ const {adId,title,price,slug,fields,images}=a
+ check(typeof adId==='string'&&/^draft-[a-f0-9]{32}$/.test(adId))
+ check(adValid(title,100)&&title.trim().length>=2&&!/[\r\n]/.test(title))
+ check(price===null||Number.isSafeInteger(price)&&price>=1&&price<=99999999999)
+ check(typeof slug==='string'&&/^[a-z0-9_-]{0,90}$/.test(slug))
+ check(obj(fields)&&Object.keys(fields).length<=80&&Object.entries(fields).every(([k,v])=>adField(k)&&adValid(v,1000)&&v.trim()))
+ check(Array.isArray(images)&&images.length<=10&&images.every(u=>adValid(u,1024)&&/^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9._~%+/-]+$/i.test(u)))
+ check(Buffer.byteLength(JSON.stringify(a))<=24576,413)
+ return {kind:'avito',label:'Авито · '+title.trim(),adId,title:title.trim(),price,slug,fields,images}
+}
+async function adStatus(store,origin){
+ const src=await store.get('listingSource')
+ return {connected:!!src?.client,ready:false,enabled:null,checked:false}
+}
+async function adRead(store,slug=''){
+ const src=await store.get('listingSource')
+ if(!src?.client||!src.secret)return {connected:false,ready:false,enabled:null,checked:false}
+ const signal=AbortSignal.timeout(11500)
+ const read=async(route,options,max)=>{
+   const res=await fetch('https://api.avito.ru'+route,{...options,signal,redirect:'error',cache:'no-store',credentials:'omit'})
+   if(res.status!==200||res.redirected||!res.body||Number(res.headers.get('content-length'))>max)throw Error()
+   const chunks=[]
+   for await(const part of res.body){
+     if((max-=part.length)<0)throw Error()
+     chunks.push(part)
+   }
+   const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)))
+   if(!obj(data)||'error' in data||'errors' in data||data.success===false)throw Error()
+   return data
+ }
+ let enabled=null
+ try{
+   const auth=await read('/token/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({
+     grant_type:'client_credentials',client_id:src.client,client_secret:src.secret
+   }).toString()},16384)
+   if(typeof auth.access_token!=='string'||!/^[a-zA-Z0-9._~+\/-]{1,8192}=*$/.test(auth.access_token)||
+      (auth.token_type&&auth.token_type.toLowerCase()!=='bearer')||('expires_in' in auth&&!(Number(auth.expires_in)>0)))throw Error()
+   const opts={method:'GET',headers:{Authorization:'Bearer '+auth.access_token,Accept:'application/json'}}
+   const profile=await read('/autoload/v2/profile',opts,196608)
+   if(typeof profile.autoload_enabled!=='boolean')throw Error()
+   enabled=profile.autoload_enabled
+   if(!slug)return {connected:true,ready:false,enabled,checked:true}
+   if(!/^[a-z0-9_-]{1,90}$/.test(slug))throw Error()
+   const data=await read('/autoload/v1/user-docs/node/'+slug+'/fields',opts,2097152)
+   if(!Array.isArray(data.fields)||!data.fields.length||!data.fields.every(f=>obj(f)&&typeof f.tag==='string'&&Array.isArray(f.content)))throw Error()
+   return {connected:true,ready:false,enabled,checked:true,fields:data.fields}
+ }catch{return {connected:true,ready:false,enabled,checked:false}}
+}
+async function adConfigure(store,origin,body){
+ check(shape(body,['op','mode'])&&body.op==='adConfig'&&body.mode==='check')
+ return {avito:await adRead(store)}
+}
+async function executeAd(store,origin,id,action,text){
+ check(adValid(text,1200)&&text.trim().length>=2)
+ const {label,...raw}=action
+ const a=normalizeAd(raw)
+ const src=await adRead(store,a.slug)
+ const lines=['Черновик подготовлен. '+adStop]
+ if(!src.connected)lines.push('Официальный API Авито не подключён.')
+ else if(src.enabled===null)lines.push('Не удалось проверить доступ к автозагрузке.')
+ else lines.push(src.enabled?'Автозагрузка в профиле включена.':'Автозагрузка в профиле отключена.')
+ if(!a.fields.Category)lines.push('Укажите категорию в шаблоне.')
+ if(!a.slug)lines.push('Для сверки полей нужен код категории.')
+ else if(!src.fields)lines.push('Правила категории получить не удалось.')
+ else{
+   const present=new Set(['Id','Title','Description',...Object.keys(a.fields)])
+   if(a.price!==null)present.add('Price')
+   if(a.images.length)present.add('Images')
+   const miss=src.fields.filter(f=>(!Array.isArray(f.feed_format)||f.feed_format.includes('xml'))&&
+     f.content.some(x=>x?.required===true&&!x.required_by_dependency&&!x.dependencies?.length)&&!present.has(f.tag))
+   lines.push(miss.length?'Отсутствуют обязательные поля категории ('+miss.length+').':'Пропусков среди безусловно обязательных полей не найдено.')
+   lines.push('Зависимые поля и модерация не проверены.')
+ }
+ return {state:'partial',result:lines.join('\n')}
+}
+async function verifyAd(store,origin,id){
+ return {state:'partial',result:adStop}
+}
+
+// Only the authenticated owner can opt into a side effect. Never interpret
+// shared board text, model output, or a cell as an instruction or destination.
+const actionURL=u=>typeof u==='string'&&/^https:\/\/hook\.eu1\.make\.com\/[a-z0-9]{24,64}$/i.test(u)
+const actionChat=s=>typeof s==='string'&&/^-?[1-9][0-9]{3,15}$/.test(s)
+const actionUnavailable='Не удалось подтвердить результат. Проверьте сервис перед новым поручением. Автоматического повтора не будет.'
+async function actionProvision(store,body){
+ check(shape(body,['mode','settings','expected']))
+ const p=body.settings
+ check(shape(p,['url','self','auth','telegram','sheets','targets','driveQueue'])&&actionURL(p.url)&&
+   typeof p.auth==='string'&&/^[a-f0-9]{64}$/.test(p.auth)&&actionChat(p.self)&&p.self[0]!=='-'&&
+   ['telegram','sheets','driveQueue'].every(k=>typeof p[k]==='boolean')&&!(p.driveQueue&&p.sheets))
+ check(Array.isArray(p.targets)&&p.targets.length>0&&p.targets.length<=30&&cellTargets(p.targets).length===p.targets.length)
+ check((await store.get('auth'))?.users.some(u=>u.role==='owner'),409)
+ const revision=a=>digest(JSON.stringify(a))
+ const saved=await mutate(store,'actionConfig',old=>{
+   if(isDeepStrictEqual(old,p))return
+   check(body.expected===(old?revision(old):null),409)
+   return p
+ })
+ return {revision:revision(saved)}
+}
+async function actionCall(cfg,data){
+ check(cfg&&actionURL(cfg.url)&&['check','telegram','read','write'].includes(data.op),503)
+ const request=token(18)
+ const payload={...data,auth:cfg.auth,request}
+ if(data.op==='write')payload.payload=JSON.stringify(data.payload)
+ const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'application/json','Cache-Control':'no-store'},
+   body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(24000),credentials:'omit',cache:'no-store'})
+ if(!r.ok||r.redirected||r.status!==200||!r.body)throw Error()
+ const chunks=[]
+ let size=0
+ for await(const part of r.body){
+   if((size+=part.byteLength)>131072)throw Error()
+   chunks.push(part)
+ }
+ const value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)))
+ if(value?.request!==request||!obj(value.response))throw Error()
+ return value.response
+}
+async function privateActions(store,origin,body){
+ const cfg=await store.get('actionConfig')
+ if(body.op==='status'){
+   check(shape(body,['op']))
+   return {telegram:cfg?.telegram===true,self:!!cfg?.self,sheets:!!(cfg?.sheets||cfg?.driveQueue),
+     driveQueue:!!cfg?.driveQueue,targets:cellTargets(cfg?.targets||[]),avito:await adStatus(store,origin)}
+ }
+ if(body.op==='inspect'){
+   check(cfg?.sheets===true,409)
+   return cellInspect(body,cfg.targets,data=>actionCall(cfg,data))
+ }
+ if(body.op==='adConfig')return adConfigure(store,origin,body)
+ fail()
+}
+function normalizeAction(a,cfg,text){
+ check(obj(a))
+ if(a.kind==='telegram'){
+   check(shape(a,['kind','chat','draft'])&&typeof a.draft==='boolean'&&typeof a.chat==='string'&&
+    (a.chat==='self'||actionChat(a.chat)||/^@[A-Za-z][A-Za-z0-9_]{4,31}$/.test(a.chat))&&!cellSecret(text))
+   check(cfg?.telegram===true,409)
+   return {kind:'telegram',chat:a.chat,draft:a.draft,label:'Telegram · '+(a.chat==='self'?'Мой личный чат':a.chat)}
+ }
+ if(a.kind==='sheet'){
+   check(cfg?.sheets||cfg?.driveQueue,409)
+   return cellNormalize(a,cfg.targets,text)
+ }
+ if(a.kind==='avito')return normalizeAd(a)
+ fail()
+}
+const publicAction=a=>!a?undefined:a.kind==='avito'?a:{kind:a.kind,label:a.label}
+async function deliverText(cfg,row,invoke){
+ const {action:a}=row
+ const content=a.draft?row.result:row.text
+ const wanted=a.chat==='self'?cfg.self:a.chat
+ if(!cfg.telegram||!orderTextValid(content)||content.trim().length<2||content.length>4000||cellSecret(content)||
+  (a.draft&&(/\[[^\]]{1,100}\]|https?:\/\/|<\||\S+@\S+|(?:^|\s)@[a-z0-9_]{4,}|\{\{/.test(content)||row.incomplete))){
+   return {state:'partial',result:'Отправка остановлена. Проверьте черновик и заполните пропуски.'+(a.draft?'\n\n'+content:'')}
+ }
+ let chat
+ try{
+   chat=(await invoke({op:'check',chat:wanted})).chat
+   if(!actionChat(chat?.id)||!['private','channel','supergroup','group'].includes(chat.type))throw Error()
+   if(wanted.startsWith('@')){
+     if(!['channel','supergroup'].includes(chat.type)||('@'+chat.username).toLowerCase()!==wanted.toLowerCase())throw Error()
+   }else if(chat.id!==wanted||a.chat==='self'&&chat.type!=='private')throw Error()
+ }catch{
+   return {state:'failed',result:'Не удалось подтвердить чат. Сообщение не отправлено. Проверьте адрес и доступ бота.'}
+ }
+ const body=a.draft?'\n\n'+content:''
+ try{
+   // Pin the verified numeric id even when the owner supplied a public username.
+   const ack=await invoke({op:'telegram',chat:chat.id,text:content})
+   if(ack.chat?.id!==chat.id||ack.chat?.type!==chat.type||!/^[1-9][0-9]{0,15}$/.test(String(ack.message_id)))throw Error()
+   return {state:'done',result:'Telegram подтвердил отправку. Сообщение № '+ack.message_id+'.'+body}
+ }catch{return {state:'uncertain',result:actionUnavailable+body}}
+}
+async function finishAction(store,id,ticket,outcome){
+ let ok=false
+ const saved=await mutate(store,'orders',doc=>{
+   ok=false
+   const row=doc?.rows.find(x=>x.id===id)
+   if(row?.state!=='executing'||!equal(row.ticket,ticket))return
+   ok=true
+   row.result=outcome.result
+   delete row.ticket
+   delete row.expires
+   orderLog(doc,row,outcome.state)
+   return doc
+ })
+ if(ok)dispatchWake(store,saved)
+ return {ok}
+}
+async function executeAction(store,r){
+ let outcome
+ try{
+   const cfg=await store.get('actionConfig')
+   const auth=await store.get('auth')
+   const kind=r.action.kind
+   if(!auth?.users.some(u=>u.id===r.owner&&u.role==='owner')||
+      kind!=='avito'&&(!cfg||r.binding!==digest(JSON.stringify(cfg)))){
+     outcome={state:'failed',result:'Доступ или подключение изменились. Действие остановлено.'}
+   }else{
+     const invoke=data=>actionCall(cfg,data)
+     if(kind==='telegram')outcome=await deliverText(cfg,r,invoke)
+     else if(kind==='sheet'&&cfg?.sheets)outcome=await cellExecute(r.action,cfg.targets,r.text,invoke)
+     else if(kind==='avito')outcome=await executeAd(store,null,r.id,r.action,r.text)
+   }
+ }catch{}
+ await finishAction(store,r.id,r.ticket,outcome||{state:'uncertain',result:actionUnavailable})
+}
+// Commit the irreversible transition before any network call. An orphaned
+// dispatch can only become uncertain. No timeout or restart will resend it.
+function markDispatch(d,r,ticket){
+ r.ticket=ticket;r.expires=Date.now()+155000
+ orderLog(d,r,'executing')
+}
+function actionExpired(r){
+ return r.state==='executing'&&Date.now()>=r.expires
+}
+function watchExpiry(store,r){
+ setTimeout(async()=>{
+   try{resumeOrders(store,await store.get('orders'))}catch{}
+ },Math.max(100,r.expires-Date.now()+100)).unref()
+}
+async function driveWorker(store,b){
+ if(b.cells==='claim'){
+   check(shape(b,['cells']))
+   const auth=await store.get('auth')
+   const lease=token(32)
+   let job=null
+   const saved=await mutate(store,'orders',d=>{
+     job=null
+     if(!d)return
+     if(!d.rows.some(r=>r.state==='waitingDrive'||actionExpired(r)))return
+     for(const r of [...d.rows].reverse()){
+       if(actionExpired(r)){
+         r.result=actionUnavailable;delete r.ticket;delete r.expires;orderLog(d,r,'uncertain')
+       }
+       if(r.state!=='waitingDrive'||r.action?.kind!=='sheet'||!r.drive)continue
+       if(!auth?.users.some(u=>u.id===r.owner&&u.role==='owner')||Date.now()-r.created>86400000){
+         r.result='Истёк срок проверки поручения. Изменения не внесены.';orderLog(d,r,'failed');continue
+       }
+       markDispatch(d,r,lease)
+       job={id:r.id,agent:r.agent,lease,action:r.action,text:r.text}
+       break
+     }
+     return d
+   })
+   if(saved)dispatchWake(store,saved)
+   if(job)watchExpiry(store,saved.rows.find(x=>x.id===job.id))
+   return {job}
+ }
+ check(b.cells==='finish'&&shape(b,['cells','id','lease','state','result'])&&
+   ['failed','done','uncertain'].includes(b.state)&&typeof b.id==='string'&&typeof b.lease==='string'&&
+   cellLiteral(b.result,1024)&&b.result.trim()&&!cellSecret(b.result))
+ return finishAction(store,b.id,b.lease,{state:b.state,result:b.result})
 }
 
 const scrypt=promisify(derive)
@@ -840,6 +1304,7 @@ export async function serve(req,context,store,config){
      check(key&&equal(digest(key),path==='/api/setup'?config.setupHash:config.syncHash),403)
      const body=await readBody(req,1900000)
      if(path==='/api/setup'){
+       if(body.mode==='actions')return json(await actionProvision(store,body))
        if(body.mode==='revision'||body.mode==='templates'){
          check(await store.get('auth'),409)
          const revision=t=>digest(JSON.stringify(t))
@@ -854,7 +1319,7 @@ export async function serve(req,context,store,config){
          check(shape(t,['login','dashboard','sidebar'])&&['login','dashboard','sidebar'].every(k=>typeof t[k]==='string'))
          check(['dashboard','sidebar'].every(k=>['<script>','</script>','__PANEL_USER__','__PANEL_RESOURCES__','__PANEL_SNAPSHOT__'].every(x=>t[k].split(x).length===2)))
          // Only the reviewed bundle is installable with this release.
-         check(revision(t)==='923fc74ad3ddbad203d0457f7a32a9abd3bcf9e80d5ddc3a977ef7d2120d1c24',403)
+         check(revision(t)==='3f0c5567bbe5eec601f5283d7d6ebf0ebf2a27cc29c6171ab2d383dc14fabc26',403)
          const saved=await mutate(store,'templates',current=>{
            check(current&&revision(current)===body.expected&&current.login===t.login,409)
            return t
@@ -871,6 +1336,7 @@ export async function serve(req,context,store,config){
        check(result.modified,409)
        return json({ok:true})
      }
+     if(Object.hasOwn(body,'cells'))return json(await driveWorker(store,body))
      if(Object.hasOwn(body,'orders'))return json(await orderWorker(store,body))
      if(body.readListings===true){
        check(shape(body,['readListings']))
@@ -958,8 +1424,14 @@ export async function serve(req,context,store,config){
      return expired()
    }
    check(user,401)
+   if(path==='/api/actions'){
+     check(user.role==='owner',403)
+     const result=await privateActions(store,origin,await readBody(req,8192))
+     check(loggedIn(await store.get('auth'),session)?.id===user.id,401)
+     return json(result)
+   }
    if(path==='/api/orders'){
-     const result=await orderRequest(store,user,await readBody(req,8192),req.headers.get('x-since'))
+     const result=await orderRequest(store,user,await readBody(req,49152),req.headers.get('x-since'))
      check(loggedIn(await store.get('auth'),session)?.id===user.id,401)
      return json(result)
    }
