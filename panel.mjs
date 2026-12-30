@@ -1346,11 +1346,16 @@ async function centerFeed(req,store){
  const auth=(req.headers.get('authorization')||'').match(/^Bearer ([0-9a-f]{64})$/)?.[1]
  check(auth&&equal(digest(auth),process.env.CENTER_FEED_HASH_V1),403)
  const body=await readBody(req,2048)
- check(shape(body,['at','v','cost'])&&count(body.at)&&body.at>=ts()-3600&&body.at<=ts()+180)
- const {at,v}=body
+ check(shape(body,['at','v','cost','sales'])&&count(body.at)&&body.at>=ts()-3600&&body.at<=ts()+180)
+ const {at,v,sales}=body
  check(Array.isArray(v)&&v.length===20&&v.every((x,i)=>count(x)&&x<=(i>=4&&i<=6?1e14:10000000)))
  check(v[0]>=v[1]+v[2]+v[3]&&Math.abs(v[4]-v[5]-v[6])<=1&&v[10]>=v[11]&&v[12]>=v[13]&&v[14]>=v[15])
  check(body.cost===undefined||validCost(body.cost,v))
+ if(sales!==undefined){
+   check(Array.isArray(sales)&&sales.length===7&&sales.every(x=>count(x)&&x<=v[17]))
+   const [,links,consents,ready,sent,talks,orders]=sales
+   check(ready<=links&&ready<=consents&&ready+sent+talks+orders<=v[17])
+ }
  const saved=await mutate(store,'center/totals',prev=>{
    if(prev&&prev.at>=at){check(isDeepStrictEqual(prev,body),409);return}
    // Prevent older clients from silently dropping a verified cost snapshot.
@@ -1359,8 +1364,10 @@ async function centerFeed(req,store){
  })
  const valid=await store.get('center/totals')
  check(valid?.at>=saved.at,503)
- return {ok:true,at:saved.at,verified:isDeepStrictEqual(valid,body),count:v.length,
-   ...(body.cost?{costVerified:valid.at===at&&isDeepStrictEqual(valid.cost,body.cost)}:{})}
+ const verified=isDeepStrictEqual(valid,body)
+ return {ok:true,at:saved.at,verified,count:v.length,
+   ...(body.cost?{costVerified:valid.at===at&&isDeepStrictEqual(valid.cost,body.cost)}:{}),
+   ...(sales?{salesVerified:verified}:{})}
 }
 export async function serve(req,context,store,config){
  try{

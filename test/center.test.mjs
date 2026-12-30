@@ -273,6 +273,57 @@ test('Количество заказов, суммы в рублях и зар�
   assert.deepEqual((await request(center, 0, load)).data.feed, empty)
 })
 
+test('Продажи сверяются вместе со сводкой и не переносятся в следующую сводку без них', async t => {
+  const { request, now, feedAuth } = await fixture(t)
+  const publish = (payload, status) => request(feedPath, null, payload, status, feedAuth)
+  const current = { ...costFeed(now), sales: [10, 4, 4, 4, 3, 2, 1] }
+  const receipt = { ok: true, at: now, verified: true, count: 20, costVerified: true, salesVerified: true }
+  assert.deepEqual((await publish(current, 200)).data, receipt)
+  assert.deepEqual((await publish(current, 200)).data, receipt)
+  await publish({ ...current, sales: current.sales.with(0, 9) }, 409)
+  assert.deepEqual((await request(center, 0, load)).data.feed, current)
+
+  const next = costFeed(now + 1)
+  next.v[17]++
+  next.cost.actual[2]++
+  assert.deepEqual((await publish(next, 200)).data, {
+    ok: true, at: next.at, verified: true, count: 20, costVerified: true
+  })
+  assert.deepEqual((await request(center, 0, load)).data.feed, next)
+})
+
+test('Семь показателей продаж согласованы с числом компаний, ссылками на КП и согласиями', async t => {
+  const { request, now, feedAuth } = await fixture(t)
+  const publish = (payload, status) => request(feedPath, null, payload, status, feedAuth)
+  const empty = { at: now, v: Array(20).fill(0), sales: Array(7).fill(0) }
+  assert.deepEqual((await publish(empty, 200)).data, {
+    ok: true, at: now, verified: true, count: 20, salesVerified: true
+  })
+  const v = empty.v.with(17, 10)
+  const values = [5, 6, 4, 3, 2, 1, 4]
+  for (const sales of [
+    null, {}, values.slice(1), [...values, 0], values.with(0, -1), values.with(0, 1.5),
+    values.with(1, '6'), values.with(2, true), values.with(1, 2), values.with(2, 2),
+    values.with(6, 5), ...values.map((_, i) => values.with(i, 11))
+  ]) await publish({ at: now + 1, v, sales }, 400)
+  assert.deepEqual((await request(center, 0, load)).data.feed, empty)
+})
+
+test('При расхождении прочитанной сводки с записанной сервер не подтверждает продажи', async t => {
+  const { request, now, feedAuth, store } = await fixture(t)
+  const feed = { ...costFeed(now), sales: [2, 4, 3, 1, 2, 3, 1] }
+  const read = store.get
+  t.mock.method(store, 'get', async key => {
+    const saved = await read(key)
+    if (key === 'center/totals') saved.sales[0]++
+    return saved
+  })
+  const { data } = await request(feedPath, null, feed, 200, feedAuth)
+  assert.equal(data.verified, false)
+  assert.equal(data.salesVerified, false)
+  assert.equal(data.costVerified, true)
+})
+
 test('Выбор модели сохраняется, убыток допускается только в первой строке плана', async t => {
   const { request } = await fixture(t)
   let rev = 0
