@@ -1,1 +1,15 @@
-{"type":"module","private":true,"name":"private-portal-runtime","engines":{"node":"24.x"},"scripts":{"start":"node server.mjs"},"dependencies":{"ioredis":"5.10.0"}}
+{
+  "type": "module",
+  "private": true,
+  "name": "private-portal-runtime",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --check server.mjs && node --test"
+  },
+  "dependencies": {
+    "ioredis": "5.10.0"
+  }
+}
