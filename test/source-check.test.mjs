@@ -37,7 +37,7 @@ test('Каждый переход проверяется отдельно, за�
   const result = await checkSource(link + '?gclid=a&yclid=b&_openstat=c#about')
   assert.deepEqual(result, {
     ok: true, reason: 'ok', url: 'https://cdn.example.org/latest?id=2',
-    title: 'Модели & цены', excerpt: visible
+    title: 'Модели & цены', excerpt: visible, content: visible, heading: ''
   })
   assert.deepEqual(resolve.mock.calls.map(c => c.arguments[0]), ['example.org', 'cdn.example.org', 'cdn.example.org'])
   assert.ok(resolve.mock.calls.every(c => c.arguments[1].all))

@@ -65,12 +65,16 @@ function clean(text, limit) {
 
 // Extract plain text only. Never render the remote page, load assets or run scripts.
 function article(html) {
-  const parts = [], titles = []
-  let head = false, inTitle = false, skip = '', depth = 0, offset = 0, hasContent = false
+  const parts = [], titles = [], headings = []
+  let head = false, inTitle = false, inHeading = false, skip = '', depth = 0, offset = 0, hasContent = false
   let passwordForm = false
   const tags = /<!--[\s\S]*?(?:-->|$)|<(!|\/?)([a-z][\w:-]{0,40})(?=[\s/>])[^<>]*>/gi
   for (const { index, 0: tag, 1: prefix, 2: name } of html.matchAll(tags)) {
-    if (!skip && (inTitle || !head)) (inTitle ? titles : parts).push(html.slice(offset, index))
+    if (!skip && (inTitle || !head)) {
+      const segment = html.slice(offset, index)
+      ;(inTitle ? titles : parts).push(segment)
+      if (inHeading) headings.push(segment)
+    }
     offset = index + tag.length
     if (!name || prefix === '!') continue
     const kind = name.toLowerCase(), closing = prefix === '/'
@@ -81,6 +85,7 @@ function article(html) {
     }
     if (kind === 'head') head = !closing
     if (kind === 'title') inTitle = !closing
+    if (kind === 'h1') inHeading = !closing
     if (closing) continue
     if (kind === 'body') head = inTitle = false
     if (kind === 'meta' && /\shttp-equiv\s*=\s*['"]?refresh\b/i.test(tag)) return null
@@ -101,7 +106,8 @@ function article(html) {
   if (/access denied|just a moment|checking your browser|captcha|are you a robot|verify (?:that )?you are human|page not found|site (?:is )?under construction|enable javascript|service unavailable|too many requests|sign in to continue/i.test(start)) return null
   if (/доступ (?:ограничен|запрещ[её]н)|страница не найдена|проверка браузера|вы не робот|капч[ау]|сайт (?:находится )?в разработке|требуется авторизация|временно недоступен|домен припаркован/i.test(start)) return null
   if (/^(?:sign[ -]?in|log[ -]?in|вход|авторизация|войдите|ошибка|error|40[01349]|5\d\d)(?:\s|$|[.:|—-])/i.test(title || excerpt)) return null
-  return { title, excerpt }
+  // A long navigation menu can precede the item description.
+  return { title, excerpt, heading: clean(headings.join(' '), 280), content: clean(parts.join(' '), 32000) }
 }
 
 async function documentText(response) {
@@ -135,7 +141,8 @@ async function documentText(response) {
         /\/Encrypt\b/.test(tail)) return fail('unsupported')
     return { title: 'PDF', excerpt: '' }
   }
-  const charset = type.match(/charset\s*=\s*["']?([\w-]+)/i)?.[1] || 'utf-8'
+  const charset = type.match(/charset\s*=\s*["']?([\w-]+)/i)?.[1] ||
+    bytes.subarray(0, 2048).toString('latin1').match(/<meta\s+[^>]*charset\s*=\s*["']?([\w-]+)/i)?.[1] || 'utf-8'
   let html
   try { html = new TextDecoder(charset, { fatal: true }).decode(bytes) }
   catch { return fail('unsupported') }
@@ -168,7 +175,7 @@ async function inspect(input, signal) {
       if (response.statusCode !== 200) return fail('http')
       const doc = await documentText(response)
       if (doc.ok === false) return doc
-      return { ok: true, url: url.href, reason: 'ok', title: doc.title || url.hostname, excerpt: doc.excerpt }
+      return { ok: true, url: url.href, reason: 'ok', ...doc, title: doc.title || url.hostname }
     } finally { response.destroy() }
   }
   return fail('http')

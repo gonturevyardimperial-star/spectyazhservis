@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { verifyReport } from '../evidence.mjs'
+import { verifyReport, presentReport } from '../evidence.mjs'
 
 const body = 'Проверьте тяговое усилие барабана лебёдки перед заказом.'
 const ref = url => 'Источник: Тяговое усилие барабана | ' + url
@@ -115,4 +115,33 @@ test('Ограничение длины сохраняет целые ссылк
   assert.ok(result.sources.length > 0 && result.sources.length < urls.length)
   assert.deepEqual(result.text.match(/https:\S+/gu), result.sources)
   assert.ok(result.sources.every(url => urls.includes(url)))
+})
+
+test('Одного совпадения бренда недостаточно, артикул и короткая модель сверяются с карточкой', async () => {
+  const product = 'Подъёмник DELTA AB LX 16. Маркировка/номер детали: **888342**. ('
+  const good = 'https://example.org/items/ab-lx-16-888342'
+  const bad = 'https://example.org/items/q-series-16-8883421?item=888342'
+  const lines = [product, '**Источники:**', 'Источник: AB LX 16 Winch | '+good, 'Источник: Q Series 16 Winch | '+bad]
+  const probe = url => ({ok:true,url,title:url===good?'AB LX 16 Winch':'Q Series 16 Winch',
+    excerpt: 'DELTA производит подъёмники и подъёмное оборудование для сервиса.'})
+  const report = await verifyReport(lines.join('\n'), {probe})
+  assert.deepEqual(report.sources, [good])
+  assert.match(report.text, /«AB LX 16 Winch»/u)
+  assert.doesNotMatch(report.text, /q-series|\*\*|Источники:|\($/mu)
+  const none = await verifyReport([product,lines[3]].join('\n'), {probe})
+  assert.deepEqual(none.sources, [])
+  assert.match(none.text, /сверить артикул/u)
+  const legacy = presentReport({result:product+'\n'+bad,sources:[bad]})
+  assert.deepEqual(legacy.sources, [])
+  assert.doesNotMatch(legacy.result, /https/u)
+  assert.deepEqual(presentReport({result:report.text, sources:[good],sourceVersion:2}).sources,[good])
+})
+
+test('Одинаковая марка и другой артикул не подтверждают карточку, даже если доступен PDF',async()=>{
+  for (const title of ['PDF','Подъёмник DELTA AB LX 23']) {
+    const input='Подъёмник DELTA AB LX 16, артикул: YD-1234\nhttps://example.org/catalog'
+    const report=await verifyReport(input,{probe:url=>({ok:true,url,title,
+      excerpt:title==='PDF'?'':'Подъёмник DELTA AB LX 23 для ремонта автомобиля. Номер YD-12345.'})})
+    assert.deepEqual(report.sources,[])
+  }
 })
