@@ -1,6 +1,9 @@
 import {createHash,randomBytes,scrypt as derive,timingSafeEqual} from 'node:crypto'
 import {promisify,isDeepStrictEqual} from 'node:util'
 import {applyBoard,validateBoard,publicBoard} from './board.mjs'
+import {readFileSync} from 'node:fs'
+const centerDoc=readFileSync(new URL('./center.html',import.meta.url),'utf8')
+const centerLogin=readFileSync(new URL('./center-login.html',import.meta.url),'utf8')
 
 export async function countListings(client, secret, request = fetch) {
   // Keep the entire operation, including streamed bodies, on a single deadline.
@@ -1295,11 +1298,57 @@ async function rate(store,ip){
    return [...newer,now]
  })
 }
+// Separate owner-only planning scenarios, with optimistic concurrency.
+const allowedVolumes=[[4,5,6],[14,15,16,17,18],[3,4,5],[0,1],[90,95,100],[18,19,20]]
+function validPlan(p){
+ return shape(p,['vol','goal','inputs'])&&[2500,2700,2900,3000,3200,3500].includes(p.goal)&&
+  Array.isArray(p.vol)&&p.vol.length===6&&p.vol.every((n,i)=>allowedVolumes[i].includes(n))&&
+  Array.isArray(p.inputs)&&p.inputs.length===6&&p.inputs.every(row=>Array.isArray(row)&&row.length===4&&
+   row.every(n=>Number.isFinite(n)&&n>=0&&n<=100000&&Math.round(n*1000)/1000===n)&&
+   row[0]>Math.round(1000*(row[1]+row[2]))/1000)
+}
+async function centerRequest(store,user,b){
+ const key='center/plan/'+user.id
+ if(b.op==='save'){
+   check(shape(b,['op','rev','plan'])&&count(b.rev)&&validPlan(b.plan))
+   return mutate(store,key,last=>{
+     check((last?.rev??0)===b.rev,409)
+     return {rev:b.rev+1,plan:b.plan,at:ts()}
+   })
+ }
+ check(shape(b,['op'])&&b.op==='load')
+ const [plan,feed,panel,research]=await Promise.all([store.get(key),store.get('center/totals'),store.get('panel'),store.get(researchKey)])
+ const docs=(process.env.CENTER_SHEETS_V1||'').split(',')
+ const rows=(research?.rows||[]).filter(r=>r.owner===user.id)
+ const active=rows.filter(researchOpen).length
+ const v=panel?.snapshot?.values
+ const historic=v?{at:panel.snapshot.at,orders:v.orders,ready:v.ready,active:v.active,waiting:v.waiting,stock:v.stock,lowStock:v.lowStock,companies:v.companies}:null
+ return {...(plan||{rev:0,plan:null}),feed,historic,active,now:ts(),
+   docs:docs.length===7&&docs.every(x=>/^[a-zA-Z0-9_-]{20,100}$/.test(x))?docs:[]}
+}
+// Write-only ingestion. The bridge cannot read the portal or submit jobs.
+async function centerFeed(req,store){
+ const auth=(req.headers.get('authorization')||'').match(/^Bearer ([0-9a-f]{64})$/)?.[1]
+ check(auth&&equal(digest(auth),process.env.CENTER_FEED_HASH_V1),403)
+ const body=await readBody(req,2048)
+ check(shape(body,['at','v'])&&count(body.at)&&body.at>=ts()-3600&&body.at<=ts()+180)
+ const {at,v}=body
+ check(Array.isArray(v)&&v.length===20&&v.every((x,i)=>count(x)&&x<=(i>=4&&i<=6?1e14:10000000)))
+ check(v[0]>=v[1]+v[2]+v[3]&&Math.abs(v[4]-v[5]-v[6])<=1&&v[10]>=v[11]&&v[12]>=v[13]&&v[14]>=v[15])
+ const saved=await mutate(store,'center/totals',prev=>{
+   if(prev&&prev.at>=at){check(prev.at===at&&isDeepStrictEqual(prev.v,v),409);return}
+   return {at,v}
+ })
+ const valid=await store.get('center/totals')
+ check(valid?.at>=saved.at,503)
+ return {ok:true,at:saved.at,verified:valid.at===at&&isDeepStrictEqual(valid.v,v),count:v.length}
+}
 export async function serve(req,context,store,config){
  try{
    const {origin,pathname:path}=new URL(req.url)
    check(origin===config.origin,404)
-   const document=['/','/index.html','/sidebar','/sidebar/','/voice','/voice/'].includes(path)
+   const center=path==='/center'||path==='/center/'
+   const document=center||['/','/index.html','/sidebar','/sidebar/','/voice','/voice/'].includes(path)
    if(path==='/api/telegram-voice')return await receiveVoice(req,store)
    const post=req.method==='POST'
    if(document)check(['GET','HEAD'].includes(req.method),405)
@@ -1308,6 +1357,7 @@ export async function serve(req,context,store,config){
      check(req.headers.get('x-panel')==='sts' && (!req.headers.has('origin')||req.headers.get('origin')===origin) &&
        (!req.headers.has('sec-fetch-site')||req.headers.get('sec-fetch-site')==='same-origin'),403)
    }
+   if(path==='/api/center-feed')return json(await centerFeed(req,store))
    if(path==='/api/instant-begin')return json(await directVoiceCallback(req,store,'start'))
    if(path==='/api/instant-transcript'||path==='/api/instant-finish'){
      return json(await directVoiceCallback(req,store,path.endsWith('transcript')?'speech':'search'))
@@ -1407,6 +1457,11 @@ export async function serve(req,context,store,config){
    const session=sid?digest(sid):''
    const user=loggedIn(auth,session)
    if(user)await store.touch()
+   if(center){
+     if(!user)return html(centerLogin)
+     check(user.role==='owner',403)
+     return html(centerDoc.replace('__STS_USER__',()=>asLiteral(user.id)).replace('__STS_ROLES__',()=>asLiteral(researchTeam)))
+   }
    if(document){
      const templates=await store.get('templates')
      check(templates,503)
@@ -1423,7 +1478,7 @@ export async function serve(req,context,store,config){
      const slots={USER:publicUser(user),RESOURCES:auth.resources,SNAPSHOT:view(row,ts())}
      let source=path.startsWith('/sidebar')?templates.sidebar:templates.dashboard
      if(user.role==='owner'){
-       const link='<div style="background:#17253a;padding:8px 14px;text-align:center"><a style="display:inline-block;color:white;font:600 15px/1.5 system-ui;text-decoration:none;padding:5px" href="/voice">🎙 Интернет-поручения · 11 агентов ↗</a></div>'
+       const link='<div style="background:#17253a;padding:8px 14px;text-align:center"><a href="/center" style="color:#ffce53;font:600 15px/1.5 system-ui;padding:5px 12px">Центр управления</a> <a style="display:inline-block;color:white;font:600 15px/1.5 system-ui;text-decoration:none;padding:5px" href="/voice">🎙 Интернет-поручения · 11 агентов ↗</a></div>'
        if(/<section id="agentDirectory"[^>]*>/.test(source))source=source.replace(/<section id="agentDirectory"[^>]*>/,m=>m+link)
        else source=source.replace(/<body[^>]*>/i,m=>m+link)
      }
@@ -1455,6 +1510,12 @@ export async function serve(req,context,store,config){
      return expired()
    }
    check(user,401)
+   if(path==='/api/center'){
+     check(user.role==='owner',403)
+     const response=await centerRequest(store,user,await readBody(req,4096))
+     check(loggedIn(await store.get('auth'),session)?.id===user.id,401)
+     return json(response)
+   }
    if(path==='/api/research'){
      const result=await researchOwner(store,user,await readBody(req,8192))
      check(loggedIn(await store.get('auth'),session)?.id===user.id,401)
