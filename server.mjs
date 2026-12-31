@@ -5,6 +5,7 @@ import {isIP} from 'node:net'
 import Redis from 'ioredis'
 import {serve} from './panel.mjs'
 import {startWorkspaceSync} from './workspace-sync-runner.mjs'
+import {parkWaitingOnce} from './workspace.mjs'
 
 const env=process.env
 function key(name){
@@ -110,4 +111,10 @@ const server=http.createServer(async(req,res)=>{
 server.requestTimeout=25000
 server.headersTimeout=12000
 server.listen(Number(env.PORT||10000),env.BIND_ADDRESS||'0.0.0.0')
+try{
+ const result=await parkWaitingOnce(store,env)
+ if(result)console.info('parking-migration',JSON.stringify(result))
+}catch(error){
+ console.error('parking-migration',error.status===409?'review-required':'verification-unavailable')
+}
 startWorkspaceSync(store)

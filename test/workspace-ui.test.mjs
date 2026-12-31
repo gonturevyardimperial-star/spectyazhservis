@@ -548,6 +548,74 @@ test('План цехов различает направление, подтв�
   assert.equal(view.filterFloorRecords(floor.active, 'a987')[0].id, 'unknown')
 })
 
+test('Страницы стоянки сохраняют общую очередь, модели, номера и выбор машины для переноса', () => {
+  const controls = { 'floor-pins': { replaceChildren() {} }, 'floor-find': { value: '' } }
+  const pins = new Map()
+  let occupancy, slot = 'park0'
+  const view = browserFunctions(['matchesOrderFilter'], {
+    DIRECTIONS, STATUS: {}, RESALE_STATUS: {}, orderNumber: o => o.number,
+    vehicleModel: name => ({kind: Number(name.slice(1))}),
+    canEdit: () => true, state: { section: 'production', data: { rev: 37 } },
+    floorDirection: 'site', carry: null, $: id => controls[id] ??= {},
+    floorScene: {
+      hitAt: () => ({ spot: slot, vehicle: true }),
+      setOccupancy: (...args) => { occupancy = serial(args) }
+    },
+    addPin(id, title) {
+      const pin = { title, dataset: {}, setAttribute() {}, querySelector: () => ({}) }
+      pins.set(id,pin)
+      return pin
+    },
+    enableTransfer(pin, order, spot) { if (order) pin.source = [order.id, spot] }
+  })
+  for (const [begin, end] of [
+    ['const postIds=', 'function renderFloorOrders('],
+    ['function filterFloorRecords(', 'function drawFloorRows('],
+    ['function updateFloorPins(', 'function movementHint('],
+    ['function startTransfer(', 'function dragTransfer(']
+  ]) runInContext(source.slice(source.indexOf(begin),source.indexOf(end)),view)
+  const queue = Array.from({length: 13}, (_,i) => ({
+    id: 'test_' + (i+1), number: 'УЧ-' + (i+1), station: 'queue', vehicle: 'М' + (i%5+1),
+    queueRank: 10*(i+1), direction: 'platforms', status: 'draft'
+  }))
+  const refresh = count => {
+    view.records = [...queue.slice(0,count).reverse(), { id: 'bay', vehicle: 'М6', station: 'weld2', status: 'in_progress' }]
+    pins.clear()
+    return runInContext('liveFloor=productionOrders(records,liveFloor?.parking.page);updateFloorPins();liveFloor',view)
+  }
+  const floor = refresh(13)
+  assert.equal(controls['parking-prev'].disabled,true)
+  assert.equal(controls['parking-pages'].hidden,false)
+  view.turnParking(1)
+  assert.equal(controls['parking-range'].textContent,'В 3D · 7–12 из 13')
+  assert.equal(floor.queue.length,13)
+  assert.deepEqual(occupancy,[[0,2,0,0],6,[0,6,0,0,2,3,4,5,1,2],{}])
+  assert.deepEqual(pins.get('park0').source,['test_7','park0'])
+  assert.match(pins.get('park5').title,/Очередь · 12 · УЧ-12/)
+  const target = controls['floor-canvas'] = { closest: () => null, setPointerCapture() {} }
+  view.startTransfer({ isPrimary:true, button:0, target, stopPropagation() {} })
+  assert.equal(view.carry.order.id,'test_7')
+  assert.equal(view.carry.spot,'park0')
+  view.turnParking(1)
+  assert.equal(floor.parking.page,1)
+  view.carry=null
+  view.floorDirection='welding'
+  view.focusParkedOrder(view.filterFloorRecords(floor.queue,'уч13')[0])
+  view.updateFloorPins()
+  assert.equal(controls['parking-next'].disabled,true)
+  assert.deepEqual(occupancy,[[0,2,0,0],1,[0,6,0,0,3],{}])
+  assert.deepEqual(pins.get('park0').source,['test_13','park0'])
+  slot='park1'
+  view.startTransfer({ isPrimary:true, button:0, target, stopPropagation() {} })
+  assert.equal(view.carry,null)
+  assert.equal(refresh(12).parking.page,1)
+  assert.equal(controls['parking-range'].textContent,'В 3D · 7–12 из 12')
+  assert.equal(refresh(6).parking.page,0)
+  assert.equal(controls['parking-pages'].hidden,true)
+  assert.equal(refresh(0).parking.cars.length,0)
+  assert.deepEqual(occupancy,[[0,2,0,0],0,[0,6,0,0],{}])
+})
+
 test('При смене поста карточка не меняет единицы учтённых расходов', () => {
   const fields = { actualLabor: {}, actualOther: {}, costsComplete: { type: 'checkbox' } }
   const view = browserFunctions(['toInput', 'parseMoney', 'setFormValue'], {

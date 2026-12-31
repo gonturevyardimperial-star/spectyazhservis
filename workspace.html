@@ -591,7 +591,7 @@ body:has(#floor-dialog[open]){overflow:hidden}
 #floor-player .floor-strip{background:#26363e}
 /* A permanent entrance to the chassis queue and a fixed-size landing strip
    keep the canvas in place during a transfer. */
-#parking-bar{position:relative;background:#15364d;color:#fff;display:flex;align-items:center;padding:6px 12px;gap:8px;min-height:54px}
+#parking-bar{position:relative;background:#15364d;color:#fff;display:flex;align-items:center;flex-wrap:wrap;container-type:inline-size;padding:6px 12px;gap:8px;min-height:54px}
 #parking-bar button{min-height:40px;padding:4px 11px;font-size:14px;font-weight:780;line-height:1.15;background:#214962;color:inherit;border:1px solid #618093;border-radius:9px}
 #parking-bar #parking-open{display:flex;align-items:center;text-align:left;gap:9px;background:transparent;padding-left:0;border-color:transparent}
 #parking-open b{display:grid;place-items:center;min-width:30px;height:30px;border-radius:6px;border:2px solid white;color:white;background:#126dc2;font-size:19px}
@@ -601,6 +601,14 @@ body:has(#floor-dialog[open]){overflow:hidden}
 #parking-count{font-variant-numeric:tabular-nums;color:#ffda69}
 #parking-bar #parking-add{background:#ffcb54;color:#102d40;border-color:#ffcb54}
 #parking-bar button:enabled:hover{box-shadow:inset 0 0 0 2px #8fe5d3}
+#parking-pages{display:flex;align-items:center;gap:6px;padding-left:9px;border-left:1px solid #547085}
+#parking-bar #parking-pages button{display:grid;place-items:center;min-width:44px;min-height:44px;padding:4px}
+#parking-pages button:disabled{opacity:.42;cursor:default}
+#parking-pages button:focus-visible{outline:2px solid #ffda69;outline-offset:1px}
+#parking-range{min-width:110px;text-align:center;white-space:nowrap;font-size:13px;font-weight:720;font-variant-numeric:tabular-nums}
+@container(max-width:636px){
+  #parking-pages{flex:1 0 100%;justify-content:space-between;border-left:0;border-top:1px solid #456279;padding:4px 0 0}
+}
 #move-dock:empty{display:none}
 #move-dock{position:absolute;inset:0;display:grid;grid-template-columns:1.4fr repeat(4,.6fr) repeat(6,1.3fr);gap:4px;align-items:stretch;background:#15364d;padding:5px 8px;z-index:3}
 #move-dock span{display:grid;place-items:center;text-align:center;border-radius:7px;color:#0d3140;background:#91e7cf;line-height:1.05;font-size:clamp(10px,.87vw,14px);font-weight:770}
@@ -667,7 +675,11 @@ body:has(#floor-dialog[open]){overflow:hidden}
   #floor-dialog #parking-open small{display:none}
   #floor-dialog #move-dock{grid-template-columns:1.4fr repeat(4,.55fr) repeat(6,1.35fr);gap:2px;padding:3px}
   #floor-dialog #move-dock span{display:grid;font-size:10px;overflow-wrap:anywhere}
-  #floor-dialog #floor-compact,#floor-dialog .floor-tools{top:43px}
+  #floor-dialog #parking-bar #parking-pages button{min-height:32px}
+  #floor-dialog .floor-tools{top:8px}
+}
+@media(max-height:610px) and (orientation:landscape) and (min-width:540px){
+  #floor-dialog #parking-pages{flex:0 0 auto;padding:0 0 0 6px;border-left:1px solid #547085;border-top:0}
 }
 @container(min-width:840px){
   #floor-player[data-station=site] .order-pin.post-mark:not(.vacant) small{display:block;font-size:10px}
@@ -1021,16 +1033,21 @@ button.vehicle-item:focus-visible{outline:3px solid var(--blue);outline-offset:-
     <div id="floor-slot">
       <div id="floor-player">
         <div id="floor-departments" role="group" aria-label="Направление в 3D"></div>
-        <select id="floor-compact" data-player disabled aria-label="Направление в 3D"></select>
         <div id="parking-bar">
           <button type="button" id="parking-open" data-player disabled><b aria-hidden="true">P</b><span>Стоянка шасси<small>Показать в 3D</small></span></button>
           <button type="button" id="parking-list" disabled>Очередь · <span id="parking-count">—</span></button>
           <button type="button" id="parking-add" hidden>+ В очередь</button>
+          <div id="parking-pages" role="group" aria-label="Машины на стоянке в 3D" hidden>
+            <button type="button" id="parking-prev" aria-label="Предыдущие машины на стоянке" title="Предыдущие машины"><svg class="wi" aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+            <span id="parking-range" role="status" aria-atomic="true"></span>
+            <button type="button" id="parking-next" aria-label="Следующие машины на стоянке" title="Следующие машины"><svg class="wi" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+          </div>
           <div id="move-dock" aria-hidden="true"></div>
         </div>
         <div id="move-ghost" hidden aria-hidden="true"></div>
         <div id="move-notice" hidden role="status"></div>
         <div class="floor-stage">
+          <select id="floor-compact" data-player disabled aria-label="Направление в 3D"></select>
           <canvas id="floor-canvas" tabindex="0" role="img" aria-label="Трёхмерная модель цеха сборки эвакуаторов. Стрелки поворачивают камеру, плюс и минус меняют масштаб."></canvas>
           <div id="floor-pins"></div>
           <div class="floor-badge"><span aria-hidden="true"></span><span id="floor-mode">3D-модель</span></div>
@@ -1304,7 +1321,16 @@ function floorPlacement(o){
   return stationNames.get(o.station)||'Цех не указан';
 }
 function silhouette(o){return o?.vehicle?vehicleModel(o.vehicle)?.kind||0:0}
-function productionOrders(records){
+// A slot such as park0 always refers to the same visible order for the label,
+// the numeric model code and the canvas hit test. The complete queue stays sorted.
+const parkingSize=6;
+function parkingPage({queue,posts},requested=0){
+  const last=Math.max(0,Math.ceil(queue.length/parkingSize)-1);
+  const page=Math.min(last,Math.max(0,requested)),start=page*parkingSize;
+  const cars=queue.slice(start,start+parkingSize);
+  return {page,start,cars,models:[...posts,...cars].map(silhouette)};
+}
+function productionOrders(records,page=0){
   const active=records.filter(o=>matchesOrderFilter(o,'active'));
   const queue=active.filter(o=>o.station==='queue').sort((a,b)=>a.queueRank-b.queueRank);
   const rank=new Map(queue.map((o,i)=>[o.id,i+1]));
@@ -1316,11 +1342,28 @@ function productionOrders(records){
     zones.get(key).push(order);
   }
   for(const group of zones.values())group.sort((a,b)=>Number(!a.station)-Number(!b.station));
-  const vehicles=[...posts,...queue.slice(0,6)].map(silhouette);
-  return {active,queue,rank,posts,zones,vehicles};
+  return {active,queue,rank,posts,zones,parking:parkingPage({posts,queue},page)};
+}
+function focusParkedOrder(order){
+  const rank=liveFloor?.rank.get(order?.id);
+  if(rank)liveFloor.parking=parkingPage(liveFloor,Math.floor((rank-1)/parkingSize));
+}
+function turnParking(delta){
+  if(!liveFloor||carry)return;
+  liveFloor.parking=parkingPage(liveFloor,liveFloor.parking.page+delta);
+  updateFloorPins();
+}
+function renderParkingPages(supported){
+  const controls=$('parking-pages');
+  controls.hidden=!supported||!floorScene||!liveFloor||liveFloor.queue.length<=parkingSize;
+  if(controls.hidden)return;
+  const {start,cars}=liveFloor.parking,end=start+cars.length,total=liveFloor.queue.length;
+  $('parking-prev').disabled=start===0;
+  $('parking-next').disabled=end===total;
+  $('parking-range').textContent='В 3D · '+(start+1)+(cars.length>1?'–'+end:'')+' из '+total;
 }
 function renderFloorOrders(){
-  liveFloor=productionOrders(orders());
+  liveFloor=productionOrders(orders(),liveFloor?.parking.page);
   const counts=floorOrders(orders());
   $('floor-count').textContent=fmt(liveFloor.active.length);
   $('parking-count').textContent=fmt(liveFloor.queue.length);
@@ -1349,7 +1392,7 @@ function renderFloorOrders(){
     if(o)enableTransfer(button,o,id);
     $('bay-list').append(button);
   });
-  $('bay-note').textContent='Посты заполняются по карточкам заказов. Движения техники условны. '+(queue.length>6?'В 3D видны первые 6 шасси. Весь список откроется по кнопке «Стоянка».':'Очередь идёт по времени постановки на стоянку.');
+  $('bay-note').textContent='Посты заполняются по карточкам заказов. Движения техники условны. '+(queue.length>parkingSize?'Листайте стоянку стрелками над сценой. Кнопка «Очередь» открывает весь список.':'Очередь идёт по времени постановки на стоянку.');
   renderFloorList();
   updateFloorPins();
 }
@@ -1436,7 +1479,7 @@ function showFloorGroup(label,caption,records,assign='',allowQueue=false){
 function openBay(id){
   if(!liveFloor)return;
   if(id==='queue'){
-    showFloorGroup('Стоянка · '+liveFloor.queue.length,'Шасси по порядку поступления. Первые шесть машин видны на стоянке.',liveFloor.queue,'',true);
+    showFloorGroup('Стоянка · '+liveFloor.queue.length,'Шасси по порядку поступления. В 3D они показаны по шесть машин.',liveFloor.queue,'',true);
     return;
   }
   const order=liveFloor.posts[postIds.indexOf(id)];
@@ -1453,7 +1496,12 @@ $('bay-title').onclick=()=>{
   $('floor-slot').scrollIntoView({block:'start'});
 };
 for(const item of DIRECTIONS)$('floor-filter').add(new Option(item.name,item.id));
-$('floor-find').oninput=()=>{renderFloorList();updateFloorPins()};
+$('floor-find').oninput=()=>{
+  const term=$('floor-find').value.trim();
+  if(term&&liveFloor&&!carry)focusParkedOrder(filterFloorRecords(liveFloor.queue,term)[0]);
+  renderFloorList();
+  updateFloorPins();
+};
 $('floor-filter').onchange=renderFloorList;
 // The server decides the stage. Movement requests contain only an order ID
 // and a destination and are checked against the revision visible at pickup.
@@ -1494,6 +1542,7 @@ async function moveTo(order,station,rev){
     const saved=data.orders.find(o=>o.id===order.id);
     if(saved?.station!==station){moveNotice('Заказ уже перемещён. Показаны последние данные.',true);return}
     lastMovedId=saved.id;
+    if(station==='queue')focusParkedOrder(saved);
     const place=floorPlacement(saved);
     moveNotice('№ '+orderNumber(saved)+' · '+place+(place.startsWith(saved.stage)?'':' · '+saved.stage));
     if($('floor-find').value&&!filterFloorRecords([saved],$('floor-find').value).length)$('floor-find').value='';
@@ -1545,6 +1594,8 @@ $('parking-open').onclick=()=>{
   $('floor-cameras').querySelector('[data-camera=parking]').click();
 };
 $('parking-list').onclick=()=>openBay('queue');
+$('parking-prev').onclick=()=>turnParking(-1);
+$('parking-next').onclick=()=>turnParking(1);
 function enableTransfer(button,order,spot=''){
   if(!canEdit()||!order)return;
   button.dataset.carry=order.id;
@@ -1617,7 +1668,7 @@ function startTransfer(e){
     if(!hit?.vehicle)return;
     spot=hit.spot;
     if(postIds.includes(spot))order=liveFloor.posts[postIds.indexOf(spot)];
-    else if(spot?.startsWith('park'))order=liveFloor.queue[Number(spot.slice(4))];
+    else if(spot?.startsWith('park'))order=liveFloor.parking.cars[Number(spot.slice(4))];
     else{
       order=liveFloor.displayed?.get(spot);
       if(order?.station!==spot)order=null;
@@ -1711,6 +1762,7 @@ function updateFloorPins(){
   $('floor-pins').replaceChildren();
   const supported=['site','welding'].includes(floorDirection);
   $('floor-tags').hidden=!supported;
+  renderParkingPages(supported);
   if(!floorScene||!liveFloor)return;
   const {posts,queue,zones}=liveFloor;
   const assigned={};
@@ -1722,7 +1774,8 @@ function updateFloorPins(){
     if(selected)liveFloor.displayed.set(zone,selected);
     if(selected?.station)assigned[selected.station]=silhouette(selected);
   }
-  floorScene.setOccupancy(posts.map(o=>!o?0:o.status==='in_progress'?2:1),queue.length,liveFloor.vehicles,assigned);
+  const {cars,models}=liveFloor.parking;
+  floorScene.setOccupancy(posts.map(o=>!o?0:o.status==='in_progress'?2:1),cars.length,models,assigned);
   if(!supported)return;
   const campus=floorDirection==='site';
   if(campus){
@@ -1763,10 +1816,10 @@ function updateFloorPins(){
   const parking=addPin('queue','Стоянка · '+queue.length,queue.length?'Открыть очередь':canEdit()?'+ Добавить шасси':'Нет назначений',
     ()=>!queue.length&&canEdit()?chooseChassis():openBay('queue'),'parking');
   parking.dataset.dest='queue';
-  queue.slice(0,6).forEach((order,i)=>{
+  cars.forEach((order,i)=>{
     const spot='park'+i;
     const pin=addPin(spot,orderNumber(order),floorStage(order),()=>openFloorRecord(order),'parking');
-    pin.title='Очередь · '+(i+1)+' · '+pin.title+' · '+order.vehicle;
+    pin.title='Очередь · '+liveFloor.rank.get(order.id)+' · '+pin.title+' · '+order.vehicle;
     pin.setAttribute('aria-label',pin.title);
     pin.dataset.dest='queue';
     enableTransfer(pin,order,spot);

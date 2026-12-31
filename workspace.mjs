@@ -243,6 +243,57 @@ function rememberReceipt(state,receipt){
   if(state.receipts.length>2000)state.receipts.splice(0,state.receipts.length-2000)
 }
 
+// Operator-initiated data migration. This is not a workspaceRequest operation.
+// The deployment is pinned to one service, release, revision and reviewed
+// set of numbers. A restart or concurrent edit cannot reapply the transfer.
+export async function parkWaitingOnce(store,env){
+  const plan=env.WORKSPACE_PARK_WAITING_ONCE
+  if(!plan||plan==='off')return
+  const match=/^([a-f0-9]{40})[.](\d+)[.]([a-f0-9]{64})$/.exec(plan)
+  if(!match||match[1]!==env.RENDER_GIT_COMMIT||!env.RENDER_SERVICE_ID)return {status:'inactive'}
+  const [,commit,revision,expected]=match,actor='system-parking'
+  const nonce='park_'+commit
+  const at=nowSeconds()
+  const result=await atomic(store,state=>{
+    if(state.receipts.some(row=>row.actor===actor&&row.nonce===nonce))return
+    check(state.rev===Number(revision),409)
+    const orders=state.orders.filter(order=>order.status==='waiting_parts'&&
+      order.vehicle?.trim()&&order.vehicle.trim().toLowerCase()!=='машина не указана')
+    check(orders.length>0&&orders.every(o=>o.number&&idOK(o.id)),409)
+    const numbers=orders.map(o=>o.number).sort()
+    check(new Set(numbers).size===numbers.length,409)
+    const scope=JSON.stringify([env.RENDER_SERVICE_ID,numbers])
+    check(createHash('sha256').update(scope).digest('hex')===expected,409)
+    const selected=new Map(orders.map(order=>[order.number,order]))
+    const changes=[]
+    for(const number of numbers){
+      const previous=selected.get(number)
+      if(previous.station==='queue')continue
+      const record={...previous}
+      applyProduction(record,{station:'queue'},previous,state)
+      changes.push({id:previous.id,from:previous.station??'',rank:record.queueRank})
+      put(state,'orders',record,actor,at)
+      state.rev++
+    }
+    if(!changes.length)return
+    state.updatedAt=at
+    rememberReceipt(state,{nonce,actor,at,request:{op:'parkWaitingOnce',changes}})
+    return state
+  })
+  // Verify the committed document separately. Only totals go to the server log.
+  const saved=stateOf(await store.get(WORKSPACE_KEY))
+  const receipt=saved.receipts.find(row=>row.actor===actor&&row.nonce===nonce)
+  if(!isDeepStrictEqual(saved,result))return {status:'changed-after-read'}
+  const waiting=saved.orders.filter(order=>order.status==='waiting_parts')
+  const parked=waiting.filter(order=>order.station==='queue')
+  const ranks=new Set(saved.orders.filter(o=>o.station==='queue').map(o=>o.queueRank))
+  const changes=receipt?.request.changes??[]
+  const verified=changes.every(row=>parked.some(o=>o.id===row.id&&o.queueRank===row.rank))&&
+    ranks.size===saved.orders.filter(o=>o.station==='queue').length
+  return {status:verified?'verified':'changed-since-migration',moved:changes.length,
+    parked:parked.length,unassigned:waiting.filter(o=>!o.station).length,total:ranks.size,rev:saved.rev}
+}
+
 function purchaseFromLegacyEstimate(state,sourceId,id,actor,at){
   check(idOK(sourceId)&&idOK(id))
   const source=state.materials.find(row=>row.id===sourceId)
