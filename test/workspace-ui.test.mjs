@@ -340,3 +340,127 @@ test('Ошибка обновления списка доступов не ст�
   assert.equal(messages[0][0], 'account-feedback')
   assert.equal(messages[0][1], 'Temporary failure')
 })
+
+const syntheticAddendum = () => ({
+  format: 'sts-legacy-addendum-v1', sourceKey: 'fixture_addendum_001',
+  notes: [{ id: 'fixture_note_001', orderId: 'fixture_order_001', text: 'Уточнить комплектацию.' }],
+  clients: [{ id: 'fixture_client_001', name: 'Тестовое обращение', phone: '', email: '', note: 'Синтетическая запись' }],
+  materials: [], source: { fixture: true }
+})
+
+test('Дополнение проверяется по формату, счётчикам и размеру UTF-8 до записи', () => {
+  const browser = browserFunctions(['addendumSummary'], { TextEncoder })
+  assert.deepEqual(serial(browser.addendumSummary(syntheticAddendum())), { notes: 1, clients: 1, materials: 0 })
+  assert.throws(() => browser.addendumSummary({ ...syntheticAddendum(), format: 'sts-legacy-import-v1' }), /не подходит/)
+  assert.throws(() => browser.addendumSummary({ ...syntheticAddendum(), sourceKey: '' }), /источник/)
+  assert.throws(() => browser.addendumSummary({ ...syntheticAddendum(), notes: null }), /примечаний/)
+  assert.throws(() => browser.addendumSummary({ ...syntheticAddendum(), clients: Array(10001).fill({}) }), /клиентов/)
+  assert.throws(() => browser.addendumSummary({ ...syntheticAddendum(), notes: [], clients: [] }), /нет записей/)
+  assert.throws(() => browser.addendumSummary({ ...syntheticAddendum(), source: { fixture: 'я'.repeat(250000) } }), /500 КБ/)
+})
+
+test('Форма дополнения доступна только владельцу в рабочей уже импортированной базе', async () => {
+  let owner = false, reads = 0
+  const form = { setAttribute() {} }, file = { files: [{ text() { reads++; return '{}' } }] }, button = {}
+  const nodes = { 'legacy-addendum-form': form, 'legacy-addendum-file': file, 'legacy-addendum-submit': button }
+  const state = { data: { migration: { status: 'imported' } } }, CONFIG = { preview: false }
+  const browser = browserFunctions(['addendumAvailable', 'renderAddendumState', 'readAddendumFile', 'importLegacyAddendum'], {
+    $: id => nodes[id], state, CONFIG, isOwner: () => owner
+  })
+  browser.renderAddendumState(); assert.equal(form.hidden, true); assert.equal(button.disabled, true)
+  await browser.readAddendumFile(); await browser.importLegacyAddendum({ preventDefault() {} }); assert.equal(reads, 0)
+  owner = true; CONFIG.preview = true
+  browser.renderAddendumState(); assert.equal(form.hidden, true)
+  await browser.readAddendumFile(); await browser.importLegacyAddendum({ preventDefault() {} }); assert.equal(reads, 0)
+  CONFIG.preview = false; state.data.migration.status = 'not_imported'
+  browser.renderAddendumState(); assert.equal(form.hidden, true)
+  state.data.migration.status = 'imported'
+  browser.renderAddendumState(); assert.equal(form.hidden, false); assert.equal(file.disabled, false); assert.equal(button.disabled, true)
+  state.addendumPayload = syntheticAddendum(); browser.renderAddendumState(); assert.equal(button.disabled, false)
+  state.addendumImporting = true; browser.renderAddendumState(); assert.equal(button.disabled, true); assert.equal(file.disabled, true)
+})
+
+test('Запоздалое чтение прежнего файла не заменяет выбранное дополнение и его счётчики', async () => {
+  let resolveFirst
+  const firstText = new Promise(resolve => { resolveFirst = resolve })
+  const first = syntheticAddendum(), second = { ...syntheticAddendum(), sourceKey: 'fixture_addendum_002', notes: [] }
+  let file = { size: 100, text: () => firstText }
+  const form = { id: 'legacy-addendum-form' }, preview = { hidden: true }
+  const state = { pending: new Map() }, messages = []
+  const nodes = { 'legacy-addendum-form': form, 'legacy-addendum-preview': preview, 'legacy-addendum-file': { get files() { return [file] } } }
+  const browser = browserFunctions(['addendumSummary', 'readAddendumFile'], {
+    $: id => nodes[id], state, TextEncoder, addendumAvailable: () => true,
+    feedback: (...args) => messages.push(args), markClean() {}, markDirty() {}, renderAddendumState() {}, fmt: String
+  })
+  const waiting = browser.readAddendumFile()
+  file = { size: 100, text: async () => JSON.stringify(second) }
+  await browser.readAddendumFile()
+  resolveFirst(JSON.stringify(first)); await waiting
+  assert.equal(state.addendumPayload.sourceKey, second.sourceKey)
+  assert.match(preview.innerHTML, /Примечаний: 0/)
+  assert.equal(state.addendumReading, false)
+  assert.equal(preview.hidden, false)
+  file = { size: 500001, text: () => assert.fail('Oversized file must not be read') }
+  await browser.readAddendumFile()
+  assert.equal(state.addendumPayload, null); assert.equal(preview.hidden, true)
+  assert.match(messages.at(-1)[1], /500 КБ/)
+})
+
+function addendumSubmitHarness(request) {
+  const form = { id: 'legacy-addendum-form' }, payload = syntheticAddendum()
+  const nodes = { 'legacy-addendum-form': form, 'legacy-addendum-file': { value: 'synthetic-addendum.json', files: [{ size: 200, text: async () => JSON.stringify(payload) }] }, 'legacy-addendum-preview': { hidden: false }, conflict: { hidden: true } }
+  const state = { data: { rev: 8, clients: [], orders: [], materials: [] }, pending: new Map(), dirty: new Set([form.id]), addendumPayload: payload }
+  let sequence = 0
+  const browser = browserFunctions(['addendumSummary', 'mutate', 'readAddendumFile', 'importLegacyAddendum'], {
+    $: id => nodes[id], state, TextEncoder, addendumAvailable: () => true, canEdit: () => true,
+    workApi: '/synthetic-only', uuid: () => 'fixture_nonce_' + ++sequence, request,
+    formBusy() {}, feedback() {}, verifyData() {}, renderData() {}, setSync() {}, timeText: () => '', notify() {}, renderAddendumState() {}, fmt: String,
+    markClean: f => state.dirty.delete(f.id), markDirty: f => state.dirty.add(f.id)
+  })
+  return { browser, state, nodes, payload }
+}
+
+test('Неопределённый ответ дополнения сохраняет файл и тот же rev/nonce даже после повторного выбора файла', async () => {
+  const requests = []
+  const { browser, state, nodes, payload } = addendumSubmitHarness(async (path, body) => {
+    assert.equal(path, '/synthetic-only'); requests.push(structuredClone(body))
+    if (requests.length === 1) throw new Error('Uncertain request')
+    return { rev: 9, clients: [], orders: [], materials: [] }
+  })
+  await browser.importLegacyAddendum({ preventDefault() {} })
+  assert.equal(state.addendumPayload, payload); assert.equal(state.pending.size, 1)
+  assert.equal(nodes['legacy-addendum-file'].value, 'synthetic-addendum.json')
+  await browser.readAddendumFile()
+  assert.equal(state.pending.size, 1)
+  await browser.importLegacyAddendum({ preventDefault() {} })
+  assert.deepEqual(requests[1], requests[0])
+  assert.equal(requests[0].op, 'importLegacyAddendum'); assert.equal(requests[0].rev, 8)
+  assert.deepEqual(requests[0].payload, payload)
+  assert.equal(state.addendumPayload, null); assert.equal(state.pending.size, 0)
+  assert.equal(nodes['legacy-addendum-file'].value, ''); assert.equal(nodes['legacy-addendum-preview'].hidden, true)
+  assert.equal(state.addendumImporting, false)
+})
+
+test('Конфликт дополнения сохраняет выбранные записи; после сверки используется новая версия', async () => {
+  const requests = []
+  const { browser, state, nodes, payload } = addendumSubmitHarness(async (_path, body) => {
+    requests.push(structuredClone(body))
+    if (requests.length === 1) throw Object.assign(new Error('Conflict'), { status: 409 })
+    return { rev: 11, clients: [], orders: [], materials: [] }
+  })
+  await browser.importLegacyAddendum({ preventDefault() {} })
+  assert.equal(state.addendumPayload, payload); assert.equal(state.pending.size, 0)
+  assert.equal(nodes.conflict.hidden, false); assert.equal(nodes['legacy-addendum-preview'].hidden, false)
+  state.data.rev = 10
+  await browser.importLegacyAddendum({ preventDefault() {} })
+  assert.equal(requests[1].rev, 10); assert.notEqual(requests[1].nonce, requests[0].nonce)
+  assert.deepEqual(requests[1].payload, requests[0].payload)
+})
+
+test('Неподтверждённая архивная закупка не называется сметой или полученным фактом', () => {
+  const browser = browserFunctions(['materialStatus'], { STATUS: { estimate: 'В смете', ordered: 'Заказано', received: 'Получено' } })
+  assert.equal(browser.materialStatus({ importMode: 'actual_only', status: 'estimate' }), 'Статус уточняется')
+  assert.equal(browser.materialStatus({ importMode: 'estimate_only', status: 'estimate' }), 'В смете')
+  assert.equal(browser.materialStatus({ importMode: 'actual_only', status: 'ordered' }), 'Заказано')
+  assert.equal(browser.materialStatus({ importMode: 'actual_only', status: 'received' }), 'Получено')
+})

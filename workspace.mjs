@@ -1,4 +1,5 @@
 import {isDeepStrictEqual} from 'node:util'
+import {createHash} from 'node:crypto'
 
 // Operational records share one versioned document in the existing private store.
 // Store encryption, authentication, sessions and HTTP CSRF checks remain in panel/server.
@@ -169,6 +170,10 @@ function put(state,key,record,actor,at){
   const old=index>=0?state[key][index]:null
   const row={...record,createdAt:old?.createdAt??at,createdBy:old?.createdBy??actor,updatedAt:at,updatedBy:actor}
   if(index<0)state[key].push(row);else state[key][index]=row
+}
+function rememberReceipt(state,receipt){
+  state.receipts.push(receipt)
+  if(state.receipts.length>2000)state.receipts.splice(0,state.receipts.length-2000)
 }
 
 function purchaseFromLegacyEstimate(state,sourceId,id,actor,at){
@@ -372,6 +377,68 @@ function applyLegacyImport(state,payload,actor,at){
       needsReview:state.orders.filter(row=>row.reviewNotes.length>0).length}}
 }
 
+function legacyAddendumInput(payload){
+  check(shape(payload,['format','sourceKey','notes','clients','materials','source'])&&
+    payload.format==='sts-legacy-addendum-v1'&&idOK(payload.sourceKey))
+  for(const key of ['notes','clients','materials']){
+    check(Array.isArray(payload[key])&&payload[key].length<=MAX_ROWS,413)
+    check(payload[key].every(object)&&new Set(payload[key].map(row=>row.id)).size===payload[key].length)
+  }
+  check(payload.notes.length+payload.clients.length+payload.materials.length>0)
+  const source=importSource(payload.source)
+  let encoded
+  // This digest identifies a migration payload, including private provenance.
+  // Sorting object keys makes a re-encoded JSON file the same import. Array
+  // order remains significant because it determines the order of review notes.
+  try{encoded=JSON.stringify(payload,(_,value)=>object(value)?
+    Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value)}catch{fail()}
+  check(Buffer.byteLength(encoded,'utf8')<=500000,413)
+  return {payload,source,payloadHash:createHash('sha256').update(encoded).digest('hex')}
+}
+function applyLegacyAddendum(state,batch,actor,at){
+  const {payload,source,payloadHash}=batch
+  check(state.legacyImport?.format==='sts-legacy-import-v1',409)
+  const ledger=state.legacyAddenda??[]
+  check(Array.isArray(ledger),503);check(ledger.length<100,413)
+  const noteIds=new Set(ledger.flatMap(row=>row.notes.map(note=>note.id)))
+  const notes=[],clientIds=[],materialSources=[]
+  for(const raw of payload.notes){
+    check(shape(raw,['id','orderId','text'])&&idOK(raw.id)&&idOK(raw.orderId))
+    check(!noteIds.has(raw.id),409)
+    const order=state.orders.find(row=>row.id===raw.orderId)
+    check(order,404)
+    const note=text(raw.text,1000,true),previous=order.reviewNotes??[]
+    check(previous.length<30,413);check(!previous.includes(note),409)
+    order.reviewNotes=[...previous,note];order.updatedAt=at;order.updatedBy=actor
+    notes.push({id:raw.id,orderId:order.id,text:note});noteIds.add(raw.id)
+  }
+  for(const raw of payload.clients){
+    const client=clientRecord(raw)
+    check(!state.clients.some(row=>row.id===client.id),409)
+    put(state,'clients',client,actor,at);clientIds.push(client.id)
+  }
+  for(const raw of payload.materials){
+    check(shape(raw,['id','orderId','sourceEstimateId','name','quantity','unit','unitPrice','status','note','source'])&&
+      idOK(raw.id)&&idOK(raw.orderId)&&idOK(raw.sourceEstimateId))
+    check(['estimate','ordered','received'].includes(raw.status))
+    check(!state.materials.some(row=>row.id===raw.id),409)
+    const estimate=state.materials.find(row=>row.id===raw.sourceEstimateId)
+    check(estimate,404)
+    check(estimate.importMode==='estimate_only'&&estimate.status==='estimate'&&estimate.orderId===raw.orderId,409)
+    const order=state.orders.find(row=>row.id===raw.orderId)
+    check(order,404);check(order.status!=='cancelled',409)
+    const {source:origin,sourceEstimateId,...record}=raw
+    const material=materialRecord({...record,estimatedQuantity:null,estimatedUnitPrice:null},state)
+    put(state,'materials',{...material,importMode:'actual_only',sourceEstimateId},actor,at)
+    materialSources.push({id:material.id,sourceEstimateId,source:importSource(origin,10000)})
+  }
+  // A durable per-source ledger survives the ordinary receipt retention limit.
+  // It also keeps raw source details out of operational rows and staff views.
+  state.legacyAddenda=[...ledger,{format:payload.format,sourceKey:payload.sourceKey,payloadHash,
+    at,by:actor,source,notes,clientIds,materialSources,
+    counts:{notes:notes.length,clients:clientIds.length,materials:materialSources.length}}]
+}
+
 export function workspaceView(raw,user,{month}={}){
   check(roleOf(user),403)
   const state=stateOf(raw),role=roleOf(user)
@@ -385,7 +452,15 @@ export function workspaceView(raw,user,{month}={}){
       {status:'not_imported',message:'Новые записи сохраняются в общей базе. Данные прежних таблиц ещё не перенесены и не сверены; автоматическая запись в Google Таблицы не подключена.'},
     now:nowSeconds(),updatedAt:state.updatedAt}
   if(role==='owner'){
-    if(state.legacyImport)result.migration.totals=clone(state.legacyImport.totals)
+    if(state.legacyImport){
+      result.migration.totals=clone(state.legacyImport.totals)
+      const addenda=state.legacyAddenda??[]
+      result.migration.addenda={batches:addenda.length,
+        notes:amountSum(addenda.map(row=>row.counts.notes)),
+        clients:amountSum(addenda.map(row=>row.counts.clients)),
+        materials:amountSum(addenda.map(row=>row.counts.materials)),
+        lastImportedAt:addenda.at(-1)?.at??null}
+    }
     result.scenario=clone(state.scenario)
     const costing=state.orders.map(order=>orderCosting(order,state.materials))
     const forecast=forecastScenario(state.scenario)
@@ -411,20 +486,34 @@ export async function workspaceRequest(store,user,body){
   const operations={upsertClient:['clients',clientRecord],upsertOrder:['orders',orderRecord],upsertMaterial:['materials',materialRecord],upsertPayment:['payments',paymentRecord]}
   const isScenario=body?.op==='saveScenario'
   const isImport=body?.op==='importLegacy'
+  const isAddendum=body?.op==='importLegacyAddendum'
   const isPurchase=body?.op==='purchaseFromLegacyEstimate'
-  check(isScenario||isImport||isPurchase||Object.hasOwn(operations,body?.op??''))
-  if(isScenario||isImport)check(user.role==='owner',403)
-  check(shape(body,isScenario?['op','rev','nonce','scenario']:isImport?['op','rev','nonce','payload']:
+  check(isScenario||isImport||isAddendum||isPurchase||Object.hasOwn(operations,body?.op??''))
+  if(isScenario||isImport||isAddendum)check(user.role==='owner',403)
+  check(shape(body,isScenario?['op','rev','nonce','scenario']:isImport||isAddendum?['op','rev','nonce','payload']:
     isPurchase?['op','rev','nonce','sourceId','id']:['op','rev','nonce','record'])&&count(body.rev)&&idOK(body.nonce))
   if(isPurchase)check(idOK(body.sourceId)&&idOK(body.id))
   const at=nowSeconds()
+  const addendum=isAddendum?legacyAddendumInput(body.payload):null
   const saved=await atomic(store,state=>{
     const receipt=state.receipts.find(x=>x.nonce===body.nonce&&x.actor===user.id)
-    const request={op:body.op,payload:isScenario?body.scenario:isImport?body.payload:
+    const request={op:body.op,payload:isAddendum?{sourceKey:body.payload.sourceKey,payloadHash:addendum.payloadHash}:
+      isScenario?body.scenario:isImport?body.payload:
       isPurchase?{sourceId:body.sourceId,id:body.id}:body.record}
     if(receipt){check(isDeepStrictEqual(receipt.request,request),409);return undefined}
+    if(isAddendum){
+      const previous=(state.legacyAddenda??[]).find(row=>row.sourceKey===body.payload.sourceKey)
+      if(previous){
+        check(previous.payloadHash===addendum.payloadHash,409)
+        // A new nonce replay is bound to this same source without another
+        // business revision or a second copy of the large imported payload.
+        rememberReceipt(state,{nonce:body.nonce,actor:user.id,request,at})
+        return state
+      }
+    }
     check(state.rev===body.rev,409)
     if(isImport)applyLegacyImport(state,body.payload,user.id,at)
+    else if(isAddendum)applyLegacyAddendum(state,addendum,user.id,at)
     else if(isPurchase)purchaseFromLegacyEstimate(state,body.sourceId,body.id,user.id,at)
     else if(isScenario)state.scenario=scenarioRecord(body.scenario)
     else {
@@ -439,8 +528,7 @@ export async function workspaceRequest(store,user,body){
     for(const month of months)actualSummary(state,costs,month)
     goalScenarios(state.scenario,forecastScenario(state.scenario))
     state.rev++;state.updatedAt=at
-    state.receipts.push({nonce:body.nonce,actor:user.id,request,at})
-    if(state.receipts.length>2000)state.receipts.splice(0,state.receipts.length-2000)
+    rememberReceipt(state,{nonce:body.nonce,actor:user.id,request,at})
     return state
   })
   return workspaceView(saved,user)

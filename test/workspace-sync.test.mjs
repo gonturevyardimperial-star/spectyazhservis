@@ -162,6 +162,24 @@ test('Режимы импорта материалов разделяют сто
   assert.equal(material['Факт материалов, ₽'], 30.02)
 })
 
+test('Неизвестный статус фактической закупки отличается от сметы и не подтверждает поставку', () => {
+  const value = state()
+  value.materials[0] = { ...value.materials[0], importMode: 'actual_only', status: 'estimate',
+    quantity: 6, unitPrice: 24000, estimatedQuantity: null, estimatedUnitPrice: null }
+  let row = cells(buildWorkspaceProjection(value), sheets[2], 'material_test_01')
+  assert.equal(row['Статус'], 'Статус уточняется')
+  assert.equal(row['Сумма позиции, ₽'], 1440)
+  assert.equal(row['Сумма сметы, ₽'], '')
+  assert.equal(row['Получено, количество'], '')
+  assert.equal(row['Факт материалов, ₽'], '')
+  value.materials[0] = { ...value.materials[0], importMode: 'estimate_only',
+    estimatedQuantity: 6, estimatedUnitPrice: 24000 }
+  row = cells(buildWorkspaceProjection(value), sheets[2], 'material_test_01')
+  assert.equal(row['Статус'], 'В смете')
+  assert.equal(row['Сумма сметы, ₽'], 1440)
+  assert.equal(row['Факт материалов, ₽'], '')
+})
+
 test('Успех подтверждается всеми диапазонами и значениями, пустые хвосты ответа нормализуются', async t => {
   const store = setup(t)
   const original = await store.get(WORKSPACE_KEY)

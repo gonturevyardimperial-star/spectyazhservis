@@ -102,7 +102,8 @@ export function buildWorkspaceProjection(state) {
     const estimateIncluded = row.importMode !== 'actual_only' && row.status !== 'cancelled'
     const actualIncluded = row.importMode !== 'estimate_only' && row.status === 'received'
     return [row.id, row.orderId, orderLabel(row.orderId), direction(order?.direction), order?.vehicle || '', row.name,
-      materialStatuses[row.status] || row.status, row.unit, row.quantity, money(row.unitPrice), money(row.amount),
+      row.importMode === 'actual_only' && row.status === 'estimate' ? 'Статус уточняется' : materialStatuses[row.status] || row.status,
+      row.unit, row.quantity, money(row.unitPrice), money(row.amount),
       estimateIncluded ? row.estimatedQuantity : '', estimateIncluded ? money(row.estimatedUnitPrice) : '', estimateIncluded ? money(row.estimatedAmount) : '',
       actualIncluded ? row.quantity : '', actualIncluded ? money(row.unitPrice) : '', actualIncluded ? money(row.amount) : '',
       row.importMode || '', row.note, iso(row.updatedAt)]

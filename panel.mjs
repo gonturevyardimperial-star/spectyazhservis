@@ -1570,7 +1570,7 @@ export async function serve(req,context,store,config){
      const scoped=scopedPreviewStore(store,user.id)
      await seedPreview(scoped)
      const body=await readBody(req,65536)
-     check(body.op!=='importLegacy',403)
+     check(!['importLegacy','importLegacyAddendum'].includes(body.op),403)
      const result=await workspaceRequest(scoped,{...user,role:previewAPI},body)
      check(loggedIn(await store.get('auth'),session)?.id===user.id,401)
      return json(result)
