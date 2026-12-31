@@ -30,6 +30,25 @@ const scenario = () => ({
 
 const serial = value => JSON.parse(JSON.stringify(value))
 
+test('У каждого направления и раздела есть своя встроенная иллюстрация', () => {
+  const { departmentArt, workshopIcon } = browserFunctions(['departmentArt', 'workshopIcon'])
+  const symbols = [...html.matchAll(/<symbol\b[^>]*\bid="([^"]+)"/g)].map(match => match[1])
+  const navigation = html.match(/<nav\b[^>]*>[\s\S]*?<\/nav>/)[0]
+  const sections = [...navigation.matchAll(/data-section="([^"]+)"/g)].map(match => match[1])
+  assert.ok(sections.length > 0)
+  const drawings = [
+    ...DIRECTIONS.map(({ id }) => departmentArt(id)),
+    ...sections.map(section => workshopIcon(section))
+  ]
+  const targets = drawings.map(drawing => {
+    assert.match(drawing, /aria-hidden="true"/)
+    const target = drawing.match(/<use\b[^>]*href="#([^"]+)"/)[1]
+    assert.equal(symbols.filter(id => id === target).length, 1, target)
+    return target
+  })
+  assert.equal(new Set(targets).size, targets.length)
+})
+
 test('Предпросмотр прибыли совпадает с сервером для налогов, потерь и неизвестных данных', () => {
   const browser = browserFunctions(['roundTax', 'calculateScenario'], {
     validNumber: value => Number.isSafeInteger(value) && Math.abs(value) <= 9000000000000000

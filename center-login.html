@@ -1,18 +1,174 @@
 <!doctype html>
 <html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0e2c42"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>Вход · Центр управления Спецтяжсервис</title>
+<meta name="theme-color" content="#f6f4ec"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>Вход в CRM · Спецтяжсервис</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0e2c42;color:white;font:16px/1.45 system-ui,-apple-system,Arial,sans-serif;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:20px}
-main{width:min(100%,405px);margin:auto}header{font-weight:750;display:flex;align-items:center;gap:12px;font-size:20px;letter-spacing:-.7px;margin:12px 0 24px 4px}header:before{content:"";width:31px;height:20px;background:linear-gradient(90deg,#ffce53 0 25%,transparent 25% 37.5%,#ffce53 37.5% 62.5%,transparent 62.5% 75%,#ffce53 75%);transform:skewX(-19deg);border-radius:3px}
-form{padding:clamp(20px,5vw,32px);border-radius:22px;background:#fff;color:#102e45}h1{font-size:clamp(21px,5.6vw,27px);line-height:1.13;margin:0 0 12px;letter-spacing:-.8px}p{font-size:14px;color:#51697b;margin:0 0 24px}
-label{display:block;font-size:14px;font-weight:600;margin:15px 0 0}input,button{display:block;width:100%;border:1px solid #cad6df;background:#f6f9fc;padding:12px;font:inherit;font-size:16px;color:#102e45;border-radius:11px;margin-top:6px;min-height:48px}button{background:#ffce53;border:none;font-weight:700;cursor:pointer;margin-top:24px}button:disabled{opacity:.7}#err{font-size:14px;color:#952c1d}#err:not(:empty){margin-top:14px}a{display:block;text-align:center;margin-top:20px;color:#d4e4ef;font-size:14px}
+:root{--ink:#142f45;--sun:#ffbf36;--teal:#48c8ae;--bg:#f6f4ec}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:16px/1.45 system-ui,-apple-system,Arial,sans-serif;background:var(--bg);min-height:100vh;min-height:100svh;display:grid;place-items:center;
+  padding:max(24px,env(safe-area-inset-top)) max(5vw,env(safe-area-inset-right)) max(30px,env(safe-area-inset-bottom)) max(5vw,env(safe-area-inset-left))}
+main{display:grid;grid-template-columns:1.55fr 1fr;align-items:center;gap:clamp(24px,4vw,70px);width:min(100%,1150px)}
+.scene{display:block;width:100%;height:auto}
+form{min-width:0;padding:clamp(24px,3vw,40px);border:3px solid var(--ink);border-radius:26px;box-shadow:6px 7px 0 var(--ink);background:white}
+header{display:flex;align-items:center;gap:10px;font-size:clamp(16px,1.45vw,20px);font-weight:850;letter-spacing:-.04em}
+.logo{display:flex;align-items:center;gap:5px;border:2px solid var(--ink);background:var(--sun);border-radius:6px;padding:2px 8px;transform:skew(-9deg);font:1000 1.15em/1.24 Arial,sans-serif;letter-spacing:-.055em}
+.logo:after{content:"";height:.8em;width:4px;box-shadow:6px 0 var(--ink);margin-right:5px;transform:skew(-10deg);background:var(--ink)}
+h1{font-size:clamp(30px,3.5vw,42px);line-height:1.12;margin:28px 0 25px;letter-spacing:-.045em;font-weight:850}
+label{display:block;font-size:15px;font-weight:700;margin:17px 0 0}
+.field{display:block;position:relative;margin-top:7px}
+.field svg{position:absolute;left:15px;top:50%;transform:translateY(-50%);pointer-events:none;color:#375670}
+input,button{display:block;width:100%;border:2px solid var(--ink);padding:12px 14px;font:inherit;font-size:16px;color:var(--ink);border-radius:12px;min-height:52px}
+input{font-weight:500;padding-left:47px;background:#fafbf9}
+button{display:flex;align-items:center;justify-content:center;gap:12px;background:var(--sun);box-shadow:0 4px var(--ink);font-size:17px;font-weight:800;cursor:pointer;margin-top:26px}
+button:disabled{opacity:.68;cursor:progress}button:enabled:hover{background:#ffcf61}
+button:enabled:active{transform:translateY(3px);box-shadow:0 1px var(--ink)}
+:focus-visible{outline:3px solid #087c96;outline-offset:3px}
+#err{font-size:15px;color:#a03124;font-weight:550}#err:not(:empty){margin-top:20px}
+a{display:flex;align-items:center;justify-content:center;min-height:44px;margin:17px 0 -12px;text-align:center;color:#395872;font-size:14px;font-weight:600;text-underline-offset:4px}
+a:hover{color:var(--ink)}
+@media(max-width:970px) and (min-width:761px){main{grid-template-columns:1fr minmax(325px,.9fr);gap:20px}body{padding-inline:4vw}}
+@media(max-width:760px){
+  body{padding-inline:max(18px,env(safe-area-inset-left)) max(21px,env(safe-area-inset-right))}
+  main{grid-template-columns:1fr;gap:0;max-width:405px}
+  .scene{width:min(100%,48vh);width:min(100%,48svh);margin:0 auto -2%}
+  form{padding:24px;border-radius:22px;box-shadow:4px 5px var(--ink)}header{font-size:18px}
+  h1{margin:20px 0 16px;font-size:32px}label{margin-top:12px}button{margin-top:20px}
+}
+@media(max-width:360px){form{padding:18px}header{font-size:16px;gap:8px}h1{font-size:28px}}
+@media(max-height:735px) and (max-width:760px){
+  body{padding-block:max(8px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-bottom))}
+  .scene{max-width:40svh}h1{margin-block:14px 12px}a{margin-top:11px}
+}
+@media(max-height:570px) and (max-width:760px){.scene{display:none}}
+@media(prefers-color-scheme:dark){
+  :root{color-scheme:dark;--bg:#102332}
+  body{color:#f2f6fa}
+  form{background:#1b3347;border-color:#071724;box-shadow:4px 5px #071724}
+  .logo{color:var(--ink)}
+  input{color:#f2f6fa;background:#102332;border-color:#87a8b8}
+  .field svg{color:#b9cddd}
+  button{border-color:#071724;box-shadow:0 4px #071724}
+  :focus-visible{outline-color:#89e4d6}
+  #err{color:#ffb4a2}
+  a{color:#9edbff}a:hover{color:white}
+}
 </style></head>
-<body><main><header>Спецтяжсервис</header><form method="post" action="/api/login" id="login"><h1>Центр управления</h1><p>Войдите с логином и паролем владельца действующего кабинета.</p>
-<label>Логин<input required name="name" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32"></label>
-<label>Пароль<input required name="password" type="password" autocomplete="current-password" maxlength="128"></label>
-<button type="submit">Войти в кабинет</button><div id="err" role="alert"></div></form><a href="/">Открыть основной кабинет</a></main>
+<body><main>
+<svg class="scene" viewBox="0 0 680 464" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" stroke="#142f45" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+ <defs>
+  <g id="tyre">
+   <ellipse cx="-11" cy="-2" rx="43" ry="48" fill="#142f45"/>
+   <ellipse rx="43" ry="48" fill="#364f65"/>
+   <ellipse rx="33" ry="38" fill="#142f45" stroke="none"/>
+   <ellipse rx="25" ry="29" fill="#f3f5e8" stroke-width="3"/>
+   <ellipse rx="10" ry="12" fill="#6ba6c8" stroke-width="4"/>
+   <path d="M-1-20v1m0 38v1m15-30v1m0 18v1m-28 0v1m0-21v1" stroke-width="6"/>
+   <path d="M-35-9q4-22 23-29" stroke="#70889a" fill="none" stroke-width="4"/>
+  </g>
+  <path id="glint" fill="#fffdf3" d="M0-14Q1-2 12 0Q1 2 0 14Q-1 2-12 0Q-1-2 0-14Z"/>
+ </defs>
+ <!-- Yard, workshop and overhead hoist -->
+ <g stroke="none">
+  <path fill="#bbece1" d="M62 294C13 175 139 99 235 127C316 9 506 12 562 111Q698 163 621 279Z"/>
+  <path fill="#fffef9" d="M133 120h85q-3-15-16-15c-10-28-43-25-49-2q-18-1-20 17M325 56h78q-3-10-17-10c-12-24-36-16-39-3q-16-2-22 13"/>
+  <path fill="#8bdac8" d="M55 295v-88h25v-37h22v24h25v96m453 4v-99l50-35v47l28-19v101"/>
+  <ellipse cx="346" cy="345" rx="314" ry="59" fill="#d2e7db" transform="rotate(-5 346 345)"/>
+  <path d="M30 328l135-18m396 66l85-13m-297 46l86-11m30-5l20-3M70 400l58-7" stroke="#9ebfb9" stroke-width="5"/>
+ </g>
+ <g stroke="#31606c" stroke-width="4">
+  <path fill="#75cebf" d="M249 284V141l194-67 162 25v184Z"/>
+  <path fill="#48c8ae" d="M364 116h241v163H364Z"/>
+  <path fill="#f6f4ec" d="M377 280V136h210v147Z"/>
+  <path fill="#7aa3ac" d="M389 280V149h186v133Z"/>
+  <path fill="#bce9dd" d="M389 150h186v28H389Z"/>
+  <path d="M389 163h186m-167 15v55m146-55v104" fill="none" stroke-width="3"/>
+  <path fill="#ffbf36" d="M402 191h158v14H402Z"/>
+  <path d="M513 205v15m-8 9q0 11 8 11t8-8q0-5-8-7v-6" fill="none"/>
+  <path fill="#f7fcf4" d="M235 144l190-79 196 31v21H367l-132 50Z"/>
+  <path fill="#48c8ae" d="M367 117v-17l58-35 196 31v21Z"/>
+  <path fill="#142f45" d="M449 99h70v30h-70Z"/>
+  <text x="484" y="121" text-anchor="middle" fill="#fff" stroke="none" font-family="Arial,sans-serif" font-size="21" font-weight="900">ЦЕХ</text>
+ </g>
+ <path d="M75 366l406-78 147 17q25 4-2 12L260 400q-26 5-39 1L70 381q-38-8 5-15" stroke="none" fill="#7da39e"/>
+ <!-- Chassis and hydraulic tilt platform -->
+ <use href="#tyre" transform="translate(133 347) scale(.91)"/>
+ <use href="#tyre" transform="translate(456 298) scale(.81)"/>
+ <path fill="#354c60" d="M217 307l390-48 5 35-383 67Z"/>
+ <path fill="#668297" d="M271 309l246-35 16 25-266 43Z"/>
+ <path d="M365 314l101-30m-85-7l66 29" stroke="#142f45" stroke-width="17"/>
+ <path d="M365 314l101-30m-85-7l66 29" stroke="#ffbf36" stroke-width="7"/>
+ <path fill="#f66b47" d="M597 261l40-5v21l-40 7Z"/>
+ <path fill="#2c6eae" d="M320 260l198-36 125 20-9 24-306 45Z"/>
+ <path fill="#77cbff" d="M272 252l245-34 126 21-311 47Z"/>
+ <path d="M383 270l188-29m-236 17l182-25" stroke="#3085bf" stroke-width="6"/>
+ <path fill="#359be3" d="M325 285l318-46-2 17-316 48Z"/>
+ <path d="M374 288l22-3m50-8l21-3m49-7l21-3m48-7l19-3" stroke="#fff4ce" stroke-width="5"/>
+ <path fill="#3c9ce5" d="M300 180l57 2v92l-22 8Zm57 94l28 2-28-60" />
+ <path fill="#164e79" d="M452 342q-3-76 52-83 55-7 58 61l-23 4-71 15Z"/>
+ <use href="#tyre" transform="translate(514 319) scale(.91)"/>
+ <path fill="#359be3" d="M442 325l18-47 15-10 56-8 17 7 22 42-15 2-20-32-59 8-17 36Z"/>
+ <path fill="#e1eff0" d="M350 323l82-12v30l-82 14Z"/>
+ <path d="M366 323v28m51-35v25" fill="none"/>
+ <!-- Cab, beacon and rear-view mirrors -->
+ <path fill="#ffbf36" d="M81 234l12-48q4-19 24-23l104-17 95 6q18 1 19 24l7 135-11 24-112 33-149-23-1-61Z"/>
+ <path fill="#e99723" stroke="none" d="M222 332l116-25 1 12-10 16-104 25Z"/>
+ <path fill="#ffda59" d="M113 163l112-19 96 10-100 19Z"/>
+ <path fill="#ffbf36" d="M64 254l22-67q5-21 25-21l107 7q19 1 19 21l-7 61-4 96-155-15q-16-2-15-15l1-43Z"/>
+ <path fill="#fff0a0" d="M82 187q5-24 23-24l116 7q17 1 18 26l-155-8Z"/>
+ <path fill="#17344c" d="M143 157l90 6-1-12-85-5Z"/>
+ <path fill="#ff8040" d="M150 146l3-14q1-8 9-7l58 4q8 1 8 8l1 14Z"/>
+ <path d="M163 138v-6m54 8v-4" stroke="#fff9cd" stroke-width="6"/>
+ <path d="M185 108l1-13m-44 17l-12-11m96 12l12-11" stroke="#df831f" stroke-width="6"/>
+ <path fill="#55899d" d="M80 212l-28-4-1 28 20 1Z"/>
+ <path fill="#142f45" d="M82 200q1-6 10-6l128 8q9 1 8 10l-4 48-158-13Z"/>
+ <path fill="#81d3ef" stroke="none" d="M87 201l133 8-4 42-141-11Z"/>
+ <path fill="#d4f4f4" stroke="none" d="M113 203l24 2-38 37-21-2Zm34 3h8l-35 38-9-1Z"/>
+ <path d="M89 239l38-5m25 10l42-4" stroke-width="4"/>
+ <path fill="#81d3ef" d="M249 199q0-7 8-9l50-8q10-2 11 9l2 55-74 12Z"/>
+ <path fill="#d4f4f4" stroke="none" d="M258 193l25-4-34 45 2-34Zm33-4l8-1-46 66-4 1v-8Z"/>
+ <path d="M320 246v48m-77-37-4 57m55-44l13-2" fill="none" stroke-width="4"/>
+ <path d="M247 207l-14 3-9 21m17 13 3 19" fill="none"/>
+ <rect x="227" y="212" width="21" height="39" rx="7" fill="#46617a"/>
+ <path fill="#fff1bc" d="M245 285l77-13v16l-77 12Z" stroke="none"/>
+ <path d="M266 280l-8 19m21-21-9 19" stroke="#f08e24"/>
+ <path d="M82 272l118 8" stroke="#ffe888" stroke-width="6"/>
+ <path fill="#ff9e22" d="M58 303l169 13-1 26-168-17Z" stroke="none"/>
+ <path fill="#142f45" d="M99 292l76 6-5 24-61-5Z"/>
+ <path stroke="#8197a9" stroke-width="3" d="M111 300l52 4m-48 4l46 4"/>
+ <path fill="#fffbe4" d="M61 287l30 4 3 25-34-4Zm123 11 33 2-3 23-36-2Z"/>
+ <path stroke="#ff9724" stroke-width="6" d="M68 293l1 11m137 2v9"/>
+ <path fill="#e3e9e9" d="M55 317l174 16 12-4-5 33-15 8-170-21Z"/>
+ <path fill="#6a90a7" d="M223 334l21-5-7 29-16 12Z"/>
+ <path fill="#142f45" d="M68 331l18 2v10l-18-2Zm118 12 22 2v11l-22-2Z"/>
+ <path fill="#fff" d="M104 330l63 6v18l-63-7Z" stroke-width="3"/>
+ <text x="136" y="345" transform="rotate(6 136 345)" fill="#142f45" font-family="Arial,sans-serif" font-size="14" font-weight="900" stroke="none" text-anchor="middle">СТС</text>
+ <path fill="#142f45" d="M230 362q0-58 52-64 50-7 61 46l-94 24Z"/>
+ <use href="#tyre" transform="translate(288 356)"/>
+ <path d="M230 357q3-52 47-58 47-8 65 37" stroke="#142f45" fill="none" stroke-width="15"/>
+ <path d="M230 357q3-52 47-58 47-8 65 37" stroke="#ffbf36" fill="none" stroke-width="6"/>
+ <g stroke-width="3">
+  <use href="#glint" x="68" y="161" fill="#fff"/>
+  <use href="#glint" x="626" y="159"/>
+  <use href="#glint" x="591" y="341"/>
+ </g>
+</svg>
+<form method="post" action="/api/login" id="login">
+ <header><span class="logo">СТС</span>Спецтяжсервис</header>
+ <h1>Вход в CRM</h1>
+ <label>Логин<span class="field">
+  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>
+  <input required name="name" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32">
+ </span></label>
+ <label>Пароль<span class="field">
+  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 4v3"/></svg>
+  <input required name="password" type="password" autocomplete="current-password" maxlength="128">
+ </span></label>
+ <button type="submit">Войти в кабинет <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+ <div id="err" role="alert"></div>
+ <a href="/">Открыть основной кабинет</a>
+</form>
+</main>
 <script>
 const form=document.getElementById('login'),msg=document.getElementById('err'),btn=form.querySelector('button')
 form.onsubmit=async e=>{
