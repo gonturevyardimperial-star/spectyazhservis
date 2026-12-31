@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {runInNewContext} from 'node:vm'
+import {readFileSync} from 'node:fs'
+import {DIRECTIONS} from '../workspace.mjs'
 import {serve} from '../panel.mjs'
 import {productionAsset,productionPath} from '../production-asset.mjs'
 
@@ -42,7 +44,7 @@ test('Только точный путь скрипта и запросы с р�
   assert.equal((await request(productionPath,{headers:{'sec-fetch-site':'cross-site'}})).status,403)
 })
 
-test('Без WebGL модель рисует пять ракурсов, учитывает паузу и прекращает работу вне раздела',async()=>{
+async function workshopHarness(){
   let next=null,pixels=null,now=100
   const context={
     fillText(){},fillRect(){},createRadialGradient(){return {addColorStop(){}}},
@@ -67,16 +69,20 @@ test('Без WebGL модель рисует пять ракурсов, учит
     assert.ok(pixels.some(value=>value!==0))
     return pixels
   }
-  const scene=window.createProductionScene(canvas())
+  return {create:direction=>window.createProductionScene(canvas(),{direction}),step,get next(){return next}}
+}
+
+test('Без WebGL модель рисует пять ракурсов, учитывает паузу и прекращает работу вне раздела',async()=>{
+  const harness=await workshopHarness(),scene=harness.create(),step=harness.step
   assert.equal(scene.simplified,true)
   assert.equal(scene.playing,false)
-  assert.equal(next,null)
+  assert.equal(harness.next,null)
   scene.active(true)
   const frames=[]
   for(const name of ['all','truck','weld','crane','lift']){
     scene.select(name)
     const snapshot=step()
-    assert.equal(next,null)
+    assert.equal(harness.next,null)
     assert.ok(!frames.some(previous=>previous.equals(snapshot)))
     frames.push(snapshot)
   }
@@ -84,13 +90,52 @@ test('Без WebGL модель рисует пять ракурсов, учит
   const first=step()
   assert.ok(!first.equals(step()))
   scene.active(false)
-  assert.equal(next,null)
+  assert.equal(harness.next,null)
   scene.active(true)
   scene.setPlaying(false)
   const paused=step()
-  assert.equal(next,null)
+  assert.equal(harness.next,null)
   scene.rotate(.3,.12)
   assert.ok(!paused.equals(step()))
   scene.dispose()
-  assert.equal(next,null)
+  assert.equal(harness.next,null)
+})
+
+test('Все направления CRM имеют прямую ссылку, разные 3D-модели и рабочие кнопки камеры',async()=>{
+  const html=readFileSync(new URL('../workspace.html',import.meta.url),'utf8')
+  const definitions=html.slice(html.indexOf('const floorCatalog='),html.indexOf('let floorDirection='))
+  const {catalog,route}=runInNewContext(definitions+';({catalog:floorCatalog,route:floorRoute})')
+  assert.deepEqual(Object.keys(catalog),DIRECTIONS.map(d=>d.id))
+  assert.equal(route('#production'),'platforms')
+  assert.equal(route('#production/constructor'),null)
+  assert.equal(route('#production/paint/other'),null)
+  const harness=await workshopHarness(),scene=harness.create('paint')
+  const frames=[]
+  scene.active(true)
+  for(const {id} of DIRECTIONS){
+    const link='#production/'+id
+    assert.equal(route(link),id)
+    assert.equal(scene.setDirection(id),true)
+    assert.equal(scene.direction,id)
+    assert.equal(scene.playing,false)
+    const keys=Object.keys(catalog[id].cameras)
+    assert.deepEqual(Array.from(scene.cameras),keys)
+    assert.ok(keys.length>=4)
+    for(const key of keys){
+      scene.select(key)
+      const frame=harness.step()
+      assert.ok(!frames.some(previous=>previous.equals(frame)),id+' / '+key)
+      frames.push(frame)
+    }
+    scene.select('all')
+    scene.setPlaying(true)
+    const start=harness.step()
+    assert.ok(!harness.step().equals(start),'Анимация '+id)
+    scene.setPlaying(false)
+    harness.step()
+  }
+  assert.equal(scene.setDirection('unknown'),false)
+  assert.equal(scene.direction,'electrics')
+  scene.dispose()
+  assert.equal(harness.next,null)
 })

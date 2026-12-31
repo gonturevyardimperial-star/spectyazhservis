@@ -11,7 +11,10 @@ function buildScript(){
   const entry=createRequire(import.meta.url).resolve('three')
   const license=readFileSync(resolve(dirname(entry),'../LICENSE'),'utf8')
   const three=readFileSync(entry,'utf8')
-  const scene=readFileSync(new URL('./production.js',import.meta.url),'utf8')
+  // Static allowlist, independent of the requested URL and the current user.
+  const scene=['production.js','production/car.js','production/resale.js','production/electrics.js',
+    'production/paint.js','production/pneuma.js','production/towing.js']
+    .map(file=>readFileSync(new URL(file,import.meta.url),'utf8')).join('\n')
   return Buffer.from(`/*! Three.js
 ${license}
 */

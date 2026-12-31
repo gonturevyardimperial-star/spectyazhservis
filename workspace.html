@@ -426,6 +426,49 @@ body:has(#floor-dialog[open]){overflow:hidden}
   .floor-stage:before{opacity:.26}
 }
 
+/* Choose a diorama independently of the CRM order filters. */
+#floor-departments{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;padding:10px;background:var(--paper);border-bottom:2px solid var(--rim)}
+#floor-departments button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;padding:5px 1px 6px;border:2px solid transparent;border-radius:12px;background:var(--head-bg);color:var(--ink);font-weight:770;font-size:clamp(12px,1vw,15px);letter-spacing:-.3px;line-height:1.23}
+#floor-departments .dept-svg{display:block;width:75px;max-width:90%;height:39px;margin:0}
+#floor-departments button:hover{border-color:var(--field-border)}
+#floor-departments button[aria-pressed=true]{color:#102d40;background:#ffca52;border-color:#153349;box-shadow:0 2px #153349}
+#floor-player[data-station=paint] .floor-stage{background:linear-gradient(150deg,#fff1d9,#ffd2c9)}
+#floor-player[data-station=pneuma] .floor-stage{background:linear-gradient(155deg,#e2fbf6,#99dfcf)}
+#floor-player[data-station=resale] .floor-stage{background:linear-gradient(155deg,#fff5d5,#efd7a9)}
+#floor-player[data-station=towing] .floor-stage{background:linear-gradient(155deg,#dcf0ff,#b6c8ff)}
+#floor-player[data-station=electrics] .floor-stage{background:linear-gradient(155deg,#d9faff,#98d2e7)}
+#floor-jobs button.floor-selected{background:var(--pale);box-shadow:inset 4px 0 var(--amber)}
+#floor-compact{display:none}
+.direction-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#direction-scene{white-space:nowrap;display:inline-flex;align-items:center;gap:7px;min-height:44px}
+@media(min-width:761px) and (max-width:1130px){
+  #floor-departments{gap:4px;padding:8px 6px}
+  #floor-departments button{font-size:12px}
+  .floor-cameras button{font-size:13px;padding:6px 3px}
+}
+@media(max-width:760px){
+  #floor-departments{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:7px}
+  #floor-departments button{padding:3px 1px 5px;font-size:12px;gap:2px}
+  #floor-departments .dept-svg{width:53px;height:28px}
+  #floor-cameras:has(:nth-child(4):last-child){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .direction-actions{width:100%;justify-content:space-between}
+}
+@media(max-width:365px){
+  #floor-departments button{font-size:11px;letter-spacing:-.55px}
+  #floor-cameras button{font-size:12px}
+}
+@media(max-height:610px) and (orientation:landscape){
+  #floor-dialog #floor-departments{display:none}
+  #floor-dialog #floor-compact{display:block;position:absolute;z-index:2;left:8px;top:8px;max-width:46%;min-height:42px;font-size:16px;border:2px solid #142f45;border-radius:10px;background:#ffca52;color:#102d40;font-weight:720;padding:4px 8px}
+  #floor-dialog .floor-badge{display:none}
+  #floor-dialog #floor-cameras{display:flex;flex-wrap:nowrap;gap:3px;padding:6px}
+  #floor-dialog #floor-cameras button{font-size:12px;flex:1;padding:2px;white-space:normal;line-height:1.08;overflow-wrap:anywhere;letter-spacing:-.35px}
+  #floor-dialog .floor-strip{bottom:62px}
+}
+@media(prefers-color-scheme:dark){
+  #floor-player[data-station] .floor-stage{background:radial-gradient(ellipse at center,#386487,#19374b 83%)}
+}
+
 </style>
 </head>
 <body>
@@ -706,6 +749,8 @@ body:has(#floor-dialog[open]){overflow:hidden}
   <div class="floor-layout">
     <div id="floor-slot">
       <div id="floor-player">
+        <div id="floor-departments" role="group" aria-label="Направление в 3D"></div>
+        <select id="floor-compact" data-player disabled aria-label="Направление в 3D"></select>
         <div class="floor-stage">
           <canvas id="floor-canvas" tabindex="0" role="img" aria-label="Трёхмерная модель цеха сборки эвакуаторов. Стрелки поворачивают камеру, плюс и минус меняют масштаб."></canvas>
           <div class="floor-badge"><span aria-hidden="true"></span><span id="floor-mode">3D-модель</span></div>
@@ -725,26 +770,20 @@ body:has(#floor-dialog[open]){overflow:hidden}
           <button type="button" id="floor-speed" class="floor-key" data-player aria-label="Скорость анимации" title="Изменить скорость" disabled>1×</button>
           <span class="floor-hint"><svg class="wi" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 13-4 4 4 4M2 17h8m8-14 4 4-4 4m4-4h-8M7 10a5 5 0 1 1 10 4"/></svg>Потяните, чтобы повернуть</span>
         </div>
-        <div class="floor-cameras" role="group" aria-label="Ракурс камеры">
-          <button type="button" disabled data-player data-camera="all" aria-pressed="true">Весь цех</button>
-          <button type="button" disabled data-player data-camera="truck" aria-pressed="false">Платформа</button>
-          <button type="button" disabled data-player data-camera="weld" aria-pressed="false">Сварка</button>
-          <button type="button" disabled data-player data-camera="crane" aria-pressed="false">Кран-балка</button>
-          <button type="button" disabled data-player data-camera="lift" aria-pressed="false">Погрузчик</button>
-        </div>
+        <div class="floor-cameras" id="floor-cameras" role="group" aria-label="Ракурс камеры"></div>
       </div>
     </div>
     <aside class="panel floor-orders">
       <div class="panel-heading"><div><h2>Заказы в CRM</h2><p>Открытые заказы по направлениям</p></div></div>
       <div class="floor-total">Всего активных <strong id="floor-count">—</strong></div>
       <div id="floor-jobs"></div>
-      <div class="floor-foot">Выберите направление, чтобы открыть его заказы.</div>
+      <div class="floor-foot">Нажмите на строку, чтобы открыть активные заказы. Анимация показывает пример работы.</div>
     </aside>
   </div>
 </section>
 <dialog id="floor-dialog" aria-label="Модель цеха на весь экран"></dialog>
 <section id="section-directions" data-view="directions" class="section-stack" hidden aria-label="Направления">
-<div><div class="direction-tabs" id="direction-tabs" role="group" aria-label="Направление бизнеса"></div><div class="mini-metrics" id="direction-metrics"></div><div class="panel"><div class="panel-heading"><div><h2 id="direction-title">Платформы</h2><p id="direction-description">Клиент, машина и работы в одной карточке заказа</p></div><span class="status" id="direction-total">Заказов: 0</span></div><div class="toolbar"><label class="visually-hidden" for="order-search">Поиск заказов</label><input class="grow" id="order-search" type="search" placeholder="Клиент, машина, номер или VIN"><label class="visually-hidden" for="order-status-filter">Статус заказа</label><select id="order-status-filter"><option value="">Все статусы</option><option value="draft">Новые</option><option value="in_progress">В работе</option><option value="waiting_parts">Ждут материалы</option><option value="ready">Готовы к выдаче</option><option value="overdue">Просроченные</option><option value="active">Все активные</option><option value="completed">Все завершённые</option><option value="completed_month">Завершены в месяце</option><option value="cancelled">Отменены</option></select><button id="new-client" class="button" type="button" data-edit>Добавить клиента</button><button id="new-order" class="button primary" type="button" data-edit>+ Новый заказ</button></div><div id="orders-list"></div></div></div>
+<div><div class="direction-tabs" id="direction-tabs" role="group" aria-label="Направление бизнеса"></div><div class="mini-metrics" id="direction-metrics"></div><div class="panel"><div class="panel-heading"><div><h2 id="direction-title">Платформы</h2><p id="direction-description">Клиент, машина и работы в одной карточке заказа</p></div><div class="direction-actions"><span class="status" id="direction-total">Заказов: 0</span><button class="button" type="button" id="direction-scene"><svg class="wi" aria-hidden="true"><use href="#wi-production"/></svg>Смотреть в 3D</button></div></div><div class="toolbar"><label class="visually-hidden" for="order-search">Поиск заказов</label><input class="grow" id="order-search" type="search" placeholder="Клиент, машина, номер или VIN"><label class="visually-hidden" for="order-status-filter">Статус заказа</label><select id="order-status-filter"><option value="">Все статусы</option><option value="draft">Новые</option><option value="in_progress">В работе</option><option value="waiting_parts">Ждут материалы</option><option value="ready">Готовы к выдаче</option><option value="overdue">Просроченные</option><option value="active">Все активные</option><option value="completed">Все завершённые</option><option value="completed_month">Завершены в месяце</option><option value="cancelled">Отменены</option></select><button id="new-client" class="button" type="button" data-edit>Добавить клиента</button><button id="new-order" class="button primary" type="button" data-edit>+ Новый заказ</button></div><div id="orders-list"></div></div></div>
 </section>
 <section id="section-clients" data-view="clients" class="section-stack" hidden aria-label="Клиенты"><div class="panel"><div class="panel-heading"><div><h2>Карточки клиентов</h2><p>Обращения и история заказов по всем направлениям</p></div><button id="new-client-directory" class="button primary" type="button" data-edit>+ Добавить клиента</button></div><div class="toolbar"><label class="visually-hidden" for="client-search">Поиск клиентов</label><input id="client-search" class="grow" type="search" placeholder="Имя, организация, телефон или примечание"><label class="visually-hidden" for="client-direction">Направление клиентов</label><select id="client-direction"><option value="">Все направления</option><option value="no_orders">Пока без заказа</option></select><span id="client-count" class="small muted"></span></div><div id="clients-list"></div></div></section>
 <section id="section-purchases" data-view="purchases" class="section-stack" hidden aria-label="Закупки"><div class="metrics" id="purchase-metrics"></div><div class="panel"><div class="panel-heading"><div><h2>Материалы и комплектующие</h2><p>Каждая позиция привязана к заказу, машине и направлению</p></div><button id="new-material" class="button primary" type="button" data-edit>+ Добавить позицию</button></div><div class="toolbar"><label class="visually-hidden" for="purchase-direction">Направление закупок</label><select id="purchase-direction"><option value="">Все направления</option></select><label class="visually-hidden" for="purchase-status">Статус материала</label><select id="purchase-status"><option value="">Все статусы</option><option value="estimate">Смета / уточнение</option><option value="ordered">Заказано</option><option value="received">Получено</option><option value="cancelled">Отменено</option></select></div><div id="materials-list"></div></div></section>
@@ -828,6 +867,71 @@ const state={data:null,section:CURRENT_USER.role==='owner'?'overview':'direction
 const floorNonce=document.currentScript.nonce;
 let floorScene=null,floorPending=false,floorSpeed=1,floorCamera='all';
 const floorDialog=$('floor-dialog');
+const floorCatalog={
+  platforms:{note:'Сборка платформы эвакуатора, сварка и подача деталей.',cameras:{all:'Весь цех',truck:'Платформа',weld:'Сварка',crane:'Кран-балка',lift:'Погрузчик'}},
+  paint:{note:'Распылитель наносит краску на боковую дверь фургона.',cameras:{all:'Вся камера',body:'Фургон',gun:'Краскопульт',fans:'Вентиляция'}},
+  pneuma:{note:'Стенд показывает работу пневмобаллонов и изменение давления.',cameras:{all:'Весь стенд',bellows:'Пневмобаллоны',pressure:'Манометр',compressor:'Компрессор'}},
+  resale:{note:'Автосалон с поворотным подиумом, осмотром и выдачей ключа.',cameras:{all:'Автосалон',podium:'Подиум',lot:'Площадка',keys:'Выдача ключа'}},
+  towing:{note:'Лебёдка затягивает автомобиль на платформу по аппарелям.',cameras:{all:'Общий вид',truck:'Эвакуатор',winch:'Лебёдка',car:'Погрузка'}},
+  electrics:{note:'Проверка аккумулятора, фар и указателей поворота на стенде 12 В.',cameras:{all:'Весь стенд',battery:'Аккумулятор',meter:'Мультиметр',lights:'Фары'}}
+};
+function floorRoute(hash){
+  if(hash==='#production')return 'platforms';
+  if(!hash.startsWith('#production/'))return null;
+  const id=hash.slice('#production/'.length);
+  return Object.hasOwn(floorCatalog,id)?id:null;
+}
+let floorDirection=floorRoute(location.hash)||'platforms';
+function floorPath(id){return id==='platforms'?'#production':'#production/'+id;}
+function highlightFloor(){
+  const direction=DIRECTIONS.find(d=>d.id===floorDirection),info=floorCatalog[floorDirection];
+  if(state.section==='production')$('page-description').textContent=info.note;
+  $('floor-player').dataset.station=floorDirection;
+  $('floor-canvas').setAttribute('aria-label',direction.name+'. '+info.note+' Стрелки поворачивают камеру, плюс и минус меняют масштаб.');
+  $('floor-dialog').setAttribute('aria-label','3D · '+direction.name);
+  $('floor-compact').value=floorDirection;
+  document.querySelectorAll('[data-floor]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.floor===floorDirection)));
+  $('floor-jobs').querySelectorAll('button').forEach((button,i)=>button.classList.toggle('floor-selected',DIRECTIONS[i].id===floorDirection));
+  if(state.section==='production'&&location.hash!==floorPath(floorDirection))history.replaceState(history.state,'',floorPath(floorDirection));
+}
+function floorCameraButtons(){
+  const container=$('floor-cameras');
+  container.replaceChildren();
+  for(const [name,text] of Object.entries(floorCatalog[floorDirection].cameras)){
+    const button=document.createElement('button');
+    button.type='button';button.textContent=text;button.dataset.camera=name;button.dataset.player='';
+    button.disabled=!floorScene;
+    button.setAttribute('aria-pressed',String(name===floorCamera));
+    button.onclick=()=>{
+      floorCamera=name;
+      for(const item of container.children)item.setAttribute('aria-pressed',String(item===button));
+      floorScene.select(name);
+    };
+    container.append(button);
+  }
+}
+function selectFloor(id){
+  if(!Object.hasOwn(floorCatalog,id))return;
+  if(floorDirection!==id){
+    if(floorScene)floorScene.setDirection(id);
+    floorDirection=id;floorCamera='all';
+    floorCameraButtons();
+  }
+  highlightFloor();
+}
+DIRECTIONS.forEach(d=>{
+  const button=document.createElement('button');
+  button.type='button';button.dataset.floor=d.id;button.dataset.player='';button.disabled=true;
+  button.innerHTML=departmentArt(d.id)+'<span>'+d.name+'</span>';
+  button.onclick=()=>selectFloor(d.id);
+  $('floor-departments').append(button);
+  $('floor-compact').append(new Option(d.name,d.id));
+});
+$('floor-compact').onchange=event=>selectFloor(event.target.value);
+$('direction-scene').onclick=()=>{selectFloor(state.direction);navigate('production')};
+floorCameraButtons();
+
+
 function floorOrders(records){
   return DIRECTIONS.map(({id})=>records.filter(o=>o.direction===id&&matchesOrderFilter(o,'active')).length);
 }
@@ -864,7 +968,7 @@ function floorStart(){
   const fail=()=>{floorPending=false;floorStatus('Не удалось загрузить модель. Заказы доступны в списке.',true);};
   function init(){
     try{
-      floorScene=window.createProductionScene($('floor-canvas'),{onLoss:lost=>floorStatus(lost?'Восстанавливаем изображение…':'',lost)});
+      floorScene=window.createProductionScene($('floor-canvas'),{direction:floorDirection,onLoss:lost=>floorStatus(lost?'Восстанавливаем изображение…':'',lost)});
       $('floor-mode').textContent=floorScene.simplified?'3D · Лайт':'3D-модель';
       floorScene.setSpeed(floorSpeed);floorScene.select(floorCamera);
       floorScene.active(state.section==='production');
@@ -890,12 +994,6 @@ $('floor-speed').onclick=()=>{
 $('floor-plus').onclick=()=>floorScene.magnify(1.2);
 $('floor-minus').onclick=()=>floorScene.magnify(1/1.2);
 $('floor-center').onclick=()=>floorScene.select(floorCamera);
-const floorCameras=document.querySelectorAll('[data-camera]');
-floorCameras.forEach(button=>button.onclick=()=>{
-  floorCamera=button.dataset.camera;
-  floorCameras.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
-  floorScene.select(floorCamera);
-});
 function changeFloorSize(expanded){
   const button=$('floor-expand');
   button.title=expanded?'Свернуть цех':'Развернуть цех';button.setAttribute('aria-label',button.title);
@@ -913,12 +1011,14 @@ function showFloor(visible){
   if(visible&&!floorScene)floorStart();
   else floorScene?.active(visible);
   if(!visible&&floorDialog.open)floorDialog.close();
-  if(visible&&location.hash!=='#production')history.replaceState(history.state,'','#production');
-  if(!visible&&location.hash==='#production')history.replaceState(history.state,'',location.pathname+location.search);
+  if(visible)highlightFloor();
+  else if(floorRoute(location.hash))history.replaceState(history.state,'',location.pathname+location.search);
 }
-window.addEventListener('hashchange',()=>{if(location.hash==='#production')navigate('production')});
-
-const titles={production:['Производство','Сборка эвакуатора в 3D. Выберите ракурс, чтобы рассмотреть работу цеха.'],overview:['Обзор предприятия','Статусы заказов и план на месяц.'],directions:['Работа по направлениям','Клиенты, машины и заказы — без повторного ввода данных.'],clients:['Клиенты и обращения','Одна карточка клиента связывает контакты, примечания и все его заказы.'],purchases:['Закупки и материалы','Позиции, сроки и готовность материалов по каждому заказу.'],costing:['Себестоимость заказов','Смета, фактические расходы и отклонения.'],plan:['План прибыли','Объёмы работ, затраты и цель на выбранный месяц.'],agents:['Рабочие агенты','Поручения на подбор материалов с привязкой к заказу.'],access:['Настройки и доступ','Сотрудники, общая база и обновление связанных таблиц.']};
+window.addEventListener('hashchange',()=>{
+  const id=floorRoute(location.hash);
+  if(id){selectFloor(id);navigate('production')}
+});
+const titles={production:['Производство','Выберите направление и ракурс.'],overview:['Обзор предприятия','Статусы заказов и план на месяц.'],directions:['Работа по направлениям','Клиенты, машины и заказы — без повторного ввода данных.'],clients:['Клиенты и обращения','Одна карточка клиента связывает контакты, примечания и все его заказы.'],purchases:['Закупки и материалы','Позиции, сроки и готовность материалов по каждому заказу.'],costing:['Себестоимость заказов','Смета, фактические расходы и отклонения.'],plan:['План прибыли','Объёмы работ, затраты и цель на выбранный месяц.'],agents:['Рабочие агенты','Поручения на подбор материалов с привязкой к заказу.'],access:['Настройки и доступ','Сотрудники, общая база и обновление связанных таблиц.']};
 function navigate(section,showOrders=false){if(!titles[section])return;if(['costing','plan','access'].includes(section)&&CURRENT_USER.role!=='owner')return;state.section=section;document.body.dataset.current=section;document.querySelectorAll('[data-view]').forEach(x=>x.hidden=x.dataset.view!==section);document.querySelectorAll('.nav-button').forEach(x=>{if(x.dataset.section===section)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});$('page-title').textContent=titles[section][0];$('page-description').textContent=titles[section][1];
   showFloor(section==='production');
   const nav=$('main-nav'),active=nav.querySelector('[aria-current=page]');
@@ -937,7 +1037,7 @@ $('direction-tabs').innerHTML=DIRECTIONS.map(d=>`<button type="button" class="di
 $('direction-cards').innerHTML=DIRECTIONS.map(d=>`<button class="direction-card" type="button" data-direction="${d.id}"><span class="direction-art">${departmentArt(d.id)}</span><span class="direction-card-head">${d.name}</span><span class="direction-card-line">В работе <span class="direction-card-value">—</span></span><span class="bar-track"><span class="bar-fill"></span></span><small>Заказы из общей базы</small></button>`).join('');
 for(const id of ['order-direction','purchase-direction','client-direction','cost-direction'])$(''+id).insertAdjacentHTML('beforeend',DIRECTIONS.map(d=>`<option value="${d.id}">${d.name}</option>`).join(''));
 $('scenario-rows').innerHTML=DIRECTIONS.map(d=>`<tr data-plan-direction="${d.id}"><td class="direction-cell">${departmentArt(d.id)}${d.name}</td>${['volume','price','materials','labor','other','capacity'].map(key=>`<td><input aria-label="${d.name}: ${{volume:'объём за месяц',price:'цена',materials:'материалы',labor:'труд',other:'прочее',capacity:'предел в месяц'}[key]}" data-plan-field="${key}" class="${key==='volume'?'volume-input':key==='capacity'?'capacity-input':''}" type="${key==='volume'||key==='capacity'?'number':'text'}" ${key==='volume'||key==='capacity'?'min="0" step="1"':'inputmode="decimal"'} placeholder="${key==='volume'?'0':'—'}"></td>`).join('')}</tr>`).join('');
-navigate(location.hash==='#production'?'production':state.section);
+navigate(floorRoute(location.hash)?'production':state.section);
 const STATUS={draft:'Новый',in_progress:'В работе',waiting_parts:'Ждём материалы',ready:'Готов к выдаче',completed:'Завершён',cancelled:'Отменён',estimate:'В смете',ordered:'Заказано',received:'Получено',queued:'В очереди',working:'Выполняется',checking:'Проверяется',sending:'Доставка отчёта',done:'Готово',proposal:'Результат',failed:'Ошибка',error:'Ошибка',expired:'Срок истёк',uncertain:'Требует проверки',undelivered:'Доставка не подтверждена'};
 const RESALE_STATUS={draft:'Покупка / подготовка',in_progress:'Переоборудование',waiting_parts:'Ждём комплектующие',ready:'Готов к продаже',completed:'Продано',cancelled:'Отменено'};
 const DATE_FORMAT=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',year:'numeric'});

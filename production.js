@@ -739,15 +739,42 @@ function buildWelder(root,kit){
 }
 
 
-// The viewer never receives order records. Its simulation clock is local,
-// independent of the CRM sync timer, and stops when the section is hidden.
-window.createProductionScene=function(canvas,{onLoss}={}){
-  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,100)
-  const kit=makeKit(),root=kit.group(scene)
+function buildPlatforms(root,kit){
   const forklift=moving(kit.group(root,0,.013,4.35))
   kit.shadow(forklift,4.7,1.94,-.44,0,.96)
   kit.shadow(root,1.56,1.21,-6.1,1.1,.98)
   const animations=[buildForeman(kit.group(root,-6.1,0,1.1),kit),buildShop(root,kit),buildTruck(root,kit),buildWelder(root,kit),buildHoist(root,kit),buildForklift(forklift,kit)]
+  const views={
+    all:[0,2.45,0,-.335,.46,22.58,14.4],
+    truck:[-1.42,1.44,.05,-.65,.32,11.8,6.6],
+    weld:[4.45,1.6,1.27,-.19,.56,7.3,4.54],
+    crane:[0,3.54,-2.61,-.12,.155,15.2,6.85],
+    lift:[-.47,1.24,4.38,-.54,.29,6.68,4.26]
+  }
+  return {views,animate(clock){
+    const cycle=clock%18
+    forklift.position.x=5.5-10*smooth(cycle/7)+10*smooth((cycle-9)/7)
+    for(const animate of animations)animate(clock)
+    views.lift[0]=forklift.position.x-.47
+  }}
+}
+
+const workcells={platforms:buildPlatforms,paint:buildPaint,pneuma:buildPneuma,
+  resale:buildResale,towing:buildTowing,electrics:buildElectrics}
+
+function disposeModel(node){
+  const resources=new Set()
+  node.traverse(o=>{
+    for(const item of [o.geometry,o.material?.map,o.material,o.shadow])if(item)resources.add(item)
+  })
+  for(const item of resources)item.dispose()
+  node.removeFromParent()
+}
+
+// The viewer never receives order records. Its simulation clock is local,
+// independent of the CRM sync timer, and stops when the section is hidden.
+window.createProductionScene=function(canvas,{onLoss,direction='platforms'}={}){
+  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,100)
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'})
   let renderer
   if(gl){
@@ -761,18 +788,28 @@ window.createProductionScene=function(canvas,{onLoss}={}){
     key.shadow.mapSize.set(1024,1024);key.shadow.normalBias=.021;key.shadow.bias=-.00032
     const rim=new T.DirectionalLight('#b7e7ff',1.22);rim.position.set(6,7,-4)
     scene.add(new T.HemisphereLight('#fffaff','#b5defa',1.85),key,rim)
-    batch(root)
-  }else renderer=makeSoftwareRenderer(canvas,root)
-  const views={
-    all:[0,2.45,0,-.335,.46,22.58,14.4],
-    truck:[-1.42,1.44,.05,-.65,.32,11.8,6.6],
-    weld:[4.45,1.6,1.27,-.19,.56,7.3,4.54],
-    crane:[0,3.54,-2.61,-.12,.155,15.2,6.85],
-    lift:[-.47,1.24,4.38,-.54,.29,6.68,4.26]
+  }
+  let root,model,current,views
+  // Keep the WebGL context, lights and controls. Only the selected diorama is
+  // retained. The CPU renderer's depth cache belongs to the current model.
+  function setDirection(id){
+    if(!Object.hasOwn(workcells,id)||id===current)return false
+    const nextRoot=new T.Group()
+    const next=workcells[id](nextRoot,makeKit())
+    if(gl)batch(nextRoot)
+    else renderer=makeSoftwareRenderer(canvas,nextRoot)
+    if(root)disposeModel(root)
+    root=nextRoot;scene.add(root)
+    current=id;model=next;views=next.views;view='all'
+    settings=[...views.all];start=null;transition=angle=tilt=0
+    zoom=1;clock=1.6
+    renderWidth=renderHeight=0
+    sync()
+    return true
   }
   const motion=window.matchMedia('(prefers-reduced-motion: reduce)')
   let playing=!motion.matches,active=false,inView=true,lost=false,disposed=false,speed=1
-  let view='all',settings=[...views.all],start,transition=0
+  let view,settings,start,transition=0
   let angle=0,tilt=0,zoom=1,clock=1.6,last=0,frame=0,width=0,height=0,quality=1
   let slowFrames=0,requiredWidth=0,requiredHeight=0,renderWidth=0,renderHeight=0
   const canRun=()=>active&&inView&&!document.hidden&&!lost&&!disposed
@@ -790,14 +827,11 @@ window.createProductionScene=function(canvas,{onLoss}={}){
       renderWidth=requiredWidth;renderHeight=requiredHeight
       renderer.setSize(renderWidth,renderHeight,false)
     }
-    const cycle=clock%18
-    forklift.position.x=5.5-10*smooth(cycle/7)+10*smooth((cycle-9)/7)
-    for(const animate of animations)animate(clock)
+    model.animate(clock)
     const target=[...views[view]]
     if(view==='all' && height>width*1.23){
       target[3]=-.92;target[4]=.86;target[5]=22.9
     }
-    if(view==='lift')target[0]+=forklift.position.x
     if(transition>0){
       transition=Math.max(0,transition-dt/.65)
       settings=target.map((n,i)=>n+(start[i]-n)*smooth(transition))
@@ -805,7 +839,7 @@ window.createProductionScene=function(canvas,{onLoss}={}){
     const [x,y,z,az,el,span,minHeight]=settings
     const yaw=clamp(az+angle,-1.34,1.34),pitch=clamp(el+tilt,.105,1.15)
     const aspect=width/height
-    const fit=view==='all'?Math.max(14.4,8.35+Math.sin(pitch)*10+Math.abs(Math.sin(yaw))*5.2):minHeight
+    const fit=view==='all'?Math.max(minHeight,8.35+Math.sin(pitch)*10+Math.abs(Math.sin(yaw))*5.2):minHeight
     const half=Math.max(span/aspect,fit)*.5/zoom
     Object.assign(camera,{left:-half*aspect,right:half*aspect,top:half,bottom:-half})
     camera.position.set(x+32*Math.sin(yaw)*Math.cos(pitch),y+32*Math.sin(pitch),z+32*Math.cos(yaw)*Math.cos(pitch))
@@ -845,6 +879,7 @@ window.createProductionScene=function(canvas,{onLoss}={}){
     tilt=clamp(tilt+dy,.11-views[view][4],1.14-views[view][4]);request()
   }
   function magnify(ratio){zoom=clamp(zoom*ratio,.77,2.75);request()}
+  if(!setDirection(direction))setDirection('platforms')
   const events=new AbortController(),listen=(target,name,fn,opts={})=>target.addEventListener(name,fn,{...opts,signal:events.signal})
   let drag
   listen(canvas,'pointerdown',e=>{
@@ -874,12 +909,14 @@ window.createProductionScene=function(canvas,{onLoss}={}){
     active(value){active=value;sync()},
     setPlaying(value){playing=value;sync()},
     setSpeed(value){speed=value},
-    select,magnify,rotate,
+    select,magnify,rotate,setDirection,
+    get direction(){return current},
+    get cameras(){return Object.keys(views)},
     get playing(){return playing},
     get simplified(){return !gl},
     dispose(){
       disposed=true;sync();sizeObserver.disconnect();visibility.disconnect();events.abort()
-      scene.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose();o.shadow?.dispose()})
+      disposeModel(scene)
       renderer.dispose?.()
     }
   }
