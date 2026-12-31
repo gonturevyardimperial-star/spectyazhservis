@@ -6,6 +6,7 @@
     "node": "24.x"
   },
   "scripts": {
+    "dev": "node _tools/preview.mjs",
     "start": "node server.mjs",
     "test": "node --check server.mjs && node --test"
   },

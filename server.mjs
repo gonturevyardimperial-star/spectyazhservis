@@ -4,6 +4,7 @@ import {gzipSync} from 'node:zlib'
 import {isIP} from 'node:net'
 import Redis from 'ioredis'
 import {serve} from './panel.mjs'
+import {startWorkspaceSync} from './workspace-sync-runner.mjs'
 
 const env=process.env
 function key(name){
@@ -78,7 +79,7 @@ const server=http.createServer(async(req,res)=>{
    if((req.headers.host||'').split(':')[0]!==hostname)return end(res,404)
    if(!['POST','GET','HEAD'].includes(req.method))return end(res,405)
    const chunks=[]
-   const maxBytes=['/api/sync','/api/setup'].includes(pathname)?1900000:65536
+   const maxBytes=['/api/sync','/api/setup'].includes(pathname)?1900000:pathname==='/api/workspace'?512000:65536
    let size=0
    if(Number(req.headers['content-length']||0)>maxBytes)return end(res,413)
    for await (const chunk of req){
@@ -109,3 +110,4 @@ const server=http.createServer(async(req,res)=>{
 server.requestTimeout=25000
 server.headersTimeout=12000
 server.listen(Number(env.PORT||10000),env.BIND_ADDRESS||'0.0.0.0')
+startWorkspaceSync(store)

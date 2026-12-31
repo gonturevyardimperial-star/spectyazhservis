@@ -3,8 +3,13 @@ import {promisify,isDeepStrictEqual} from 'node:util'
 import {applyBoard,validateBoard,publicBoard} from './board.mjs'
 import {verifyReport,presentReport} from './evidence.mjs'
 import {readFileSync} from 'node:fs'
+import {workspaceRequest,readOrderForSupply,addTrustedSupplyReport} from './workspace.mjs'
+import {integrationStatus,syncWorkspace} from './workspace-sync.mjs'
+import {requestWorkspaceSync} from './workspace-sync-runner.mjs'
+import {scopedPreviewStore,seedPreview} from './workspace-preview.mjs'
 const centerDoc=readFileSync(new URL('./center.html',import.meta.url),'utf8')
 const centerLogin=readFileSync(new URL('./center-login.html',import.meta.url),'utf8')
+const workspaceDoc=readFileSync(new URL('./workspace.html',import.meta.url),'utf8')
 
 export async function countListings(client, secret, request = fetch) {
   // Keep the entire operation, including streamed bodies, on a single deadline.
@@ -1373,8 +1378,11 @@ export async function serve(req,context,store,config){
  try{
    const {origin,pathname:path}=new URL(req.url)
    check(origin===config.origin,404)
-   const center=path==='/center'||path==='/center/'
-   const document=center||['/','/index.html','/sidebar','/sidebar/','/voice','/voice/'].includes(path)
+   const center=['/center','/center/','/legacy-center'].includes(path)
+   const workspace=['/workspace','/workspace/'].includes(path)
+   const previewRole=/^\/preview\/(owner|manager|viewer)$/.exec(path)?.[1]
+   const main=['/','/index.html','/sidebar','/sidebar/'].includes(path)
+   const document=!!previewRole||workspace||center||main||['/legacy','/voice','/voice/'].includes(path)
    if(path==='/api/telegram-voice')return await receiveVoice(req,store)
    const post=req.method==='POST'
    if(document)check(['GET','HEAD'].includes(req.method),405)
@@ -1483,6 +1491,25 @@ export async function serve(req,context,store,config){
    const session=sid?digest(sid):''
    const user=loggedIn(auth,session)
    if(user)await store.touch()
+   if(previewRole){
+     if(!user)return html(centerLogin)
+     check(user.role==='owner',403)
+     return html(workspaceDoc.replace('__WORKSPACE_USER__',()=>asLiteral({...publicUser(user),role:previewRole}))
+       .replace('__WORKSPACE_CONFIG__',()=>asLiteral({preview:true,legacyAvailable:false,
+         agentAvailable:/^[0-9a-f]{64}$/.test(process.env.RESEARCH_KEY_HASH||''),activated:false,
+         workspaceApi:'/api/preview-'+previewRole,supplyApi:'/api/preview-supply'})))
+   }
+   // The new shared workspace can be reviewed before the verified data cutover.
+   // Non-owners always use its restricted projection, never the old full snapshot.
+   if(document&&(workspace||(main&&user?.role!=='owner')||
+       (process.env.WORKSPACE_ENABLED==='1'&&(main||path==='/center'||path==='/center/')))){
+     if(!user)return html(centerLogin.replace("location.replace('/center')","location.replace('/workspace')"))
+     check(['owner','manager','editor','viewer'].includes(user.role),403)
+     return html(workspaceDoc.replace('__WORKSPACE_USER__',()=>asLiteral(publicUser(user)))
+       .replace('__WORKSPACE_CONFIG__',()=>asLiteral({legacyAvailable:user.role==='owner',
+         agentAvailable:/^[0-9a-f]{64}$/.test(process.env.RESEARCH_KEY_HASH||''),
+         preview:false,activated:process.env.WORKSPACE_ENABLED==='1'})))
+   }
    if(center){
      if(!user)return html(centerLogin)
      check(user.role==='owner',403)
@@ -1492,6 +1519,7 @@ export async function serve(req,context,store,config){
      const templates=await store.get('templates')
      check(templates,503)
      if(!user)return html(templates.login)
+     check(user.role==='owner',403)
      if(path==='/voice'||path==='/voice/'){
        check(user.role==='owner',403)
        const res=html(researchHTML.replace('__VOICE_USER__',()=>asLiteral(user.id)).replace('__VOICE_TEAM__',()=>asLiteral(researchTeam)))
@@ -1536,6 +1564,50 @@ export async function serve(req,context,store,config){
      return expired()
    }
    check(user,401)
+   const previewAPI=/^\/api\/preview-(owner|manager|viewer)$/.exec(path)?.[1]
+   if(previewAPI){
+     check(user.role==='owner',403)
+     const scoped=scopedPreviewStore(store,user.id)
+     await seedPreview(scoped)
+     const body=await readBody(req,65536)
+     check(body.op!=='importLegacy',403)
+     const result=await workspaceRequest(scoped,{...user,role:previewAPI},body)
+     check(loggedIn(await store.get('auth'),session)?.id===user.id,401)
+     return json(result)
+   }
+   if(path==='/api/preview-supply'){
+     check(user.role==='owner',403)
+     const scoped=scopedPreviewStore(store,user.id)
+     await seedPreview(scoped)
+     const result=await supplyRequest(store,user,await readBody(req,8192),{store:scoped,ownerId:user.id})
+     check(loggedIn(await store.get('auth'),session)?.id===user.id,401)
+     return json(result)
+   }
+   if(path==='/api/workspace'){
+     const result=await workspaceRequest(store,user,await readBody(req,512000))
+     check(loggedIn(await store.get('auth'),session)?.id===user.id,401)
+     result.integration=await integrationStatus(store)
+     requestWorkspaceSync(store)
+     return json(result)
+   }
+   if(path==='/api/workspace-sync'){
+     check(user.role==='owner',403)
+     const body=await readBody(req,1024)
+     check(shape(body,['op'])&&body.op==='sync')
+     const integration=await syncWorkspace(store)
+     check(loggedIn(await store.get('auth'),session)?.id===user.id,401)
+     requestWorkspaceSync(store)
+     return json({integration})
+   }
+   if(path==='/api/supply'){
+     const result=await supplyRequest(store,user,await readBody(req,8192))
+     check(loggedIn(await store.get('auth'),session)?.id===user.id,401)
+     return json(result)
+   }
+   // Historic dashboards/agents carry company-wide costs and cannot be a back door
+   // into owner data for a manager, editor or read-only operator.
+   if(['/api/orders','/api/activity','/api/run','/api/live','/api/watch','/api/tasks'].includes(path))
+     check(user.role==='owner',403)
    if(path==='/api/center'){
      check(user.role==='owner',403)
      const response=await centerRequest(store,user,await readBody(req,4096))
@@ -1627,7 +1699,7 @@ export async function serve(req,context,store,config){
    if(path==='/api/accounts')return json({users:auth.users.map(publicUser)})
    if(path==='/api/create'){
      const name=typeof body.name==='string'?body.name.toLowerCase().trim():''
-     check(loginOK(name)&&['editor','viewer'].includes(body.role))
+     check(loginOK(name)&&['manager','editor','viewer'].includes(body.role))
      const password=token(18)
      const added=await userSecret(name,password,body.role)
      await editAuth(a=>{
@@ -1679,7 +1751,7 @@ function researchSignal(d){
  console.info('sts_research_v1 '+(d?.rows.some(researchOpen)?'ready':'idle'))
 }
 function researchList(d,user){
- return {rows:(d?.rows||[]).filter(r=>r.owner===user.id).map(r=>({
+ return {rows:(d?.rows||[]).filter(r=>r.owner===user.id&&r.source!=='supply').map(r=>({
    id:r.id,agent:r.agent,text:r.text,created:r.created,...presentReport(r),
    state:r.state==='sending'&&Date.now()-r.sentAt>120000?'uncertain':r.state,
    stage:r.state==='working'?r.voiceStage:undefined,
@@ -1687,7 +1759,50 @@ function researchList(d,user){
    receipt:r.receipt||''
  }))}
 }
-async function researchOwner(store,user,b){
+function researchResponse(d,user,b){
+ const result=researchList(d,user)
+ if(b.op==='send'){
+   const key=d?.keys?.find(item=>item.tag===digest(user.id+'|'+b.nonce))
+   check(key?.jobId&&d.rows.some(row=>row.id===key.jobId&&row.owner===user.id),409)
+   result.accepted={id:key.jobId,nonce:b.nonce}
+ }
+ return result
+}
+const publicSupply=r=>({id:r.id,orderId:r.orderId,text:r.text,state:r.state,
+ created:r.created,finishedAt:r.finishedAt,receipt:r.receipt||'',...presentReport(r)})
+async function supplyRequest(store,user,b,preview=null){
+ check(['owner','manager','editor','viewer'].includes(user.role),403)
+ const records=preview?.store||store
+ if(b.op==='list'){
+   check(shape(b,['op','orderId'])&&(b.orderId===undefined||typeof b.orderId==='string'))
+   if(b.orderId&&user.role!=='viewer')await readOrderForSupply(records,user,b.orderId)
+   return {rows:((await store.get(researchKey))?.rows||[])
+     .filter(r=>r.source==='supply'&&(r.previewOwner||null)===(preview?.ownerId||null)&&
+       (!b.orderId||r.orderId===b.orderId)).map(publicSupply)}
+ }
+ check(['owner','manager','editor'].includes(user.role),403)
+ check(b.op==='send'&&shape(b,['op','orderId','text','nonce'])&&typeof b.orderId==='string'&&
+   cellLiteral(b.text,850)&&b.text.trim().length>=4&&!cellSecret(b.text)&&
+   typeof b.nonce==='string'&&/^[a-zA-Z0-9_-]{16,80}$/.test(b.nonce))
+ await readOrderForSupply(records,user,b.orderId)
+ const owner=(await store.get('auth'))?.users.find(u=>u.role==='owner')
+ check(owner,503)
+ // Only the explicit supply specification enters web research. Never attach the
+ // client, phone, registration, VIN, company balances or the order's selling price.
+ const text='Снабжение. Подбери до трёх вариантов по спецификации, сравни характеристики, цену, наличие и доставку. '+b.text.trim()
+ const nonce=digest('supply:'+user.id+':'+(preview?.ownerId||'live')+':'+b.nonce).slice(0,40)
+ const submitted=await researchOwner(store,owner,{op:'send',agent:4,text,nonce},
+   {source:'supply',orderId:b.orderId,requestedBy:user.id,...(preview?{previewOwner:preview.ownerId}:{})})
+ const rows=(await store.get(researchKey))?.rows||[]
+ const accepted=rows.find(r=>r.id===submitted.accepted?.id&&r.source==='supply'&&
+   r.orderId===b.orderId&&r.requestedBy===user.id&&
+   (r.previewOwner||null)===(preview?.ownerId||null))
+ check(accepted,409)
+ return {rows:rows.filter(r=>r.source==='supply'&&r.orderId===b.orderId&&
+   (r.previewOwner||null)===(preview?.ownerId||null)).map(publicSupply),
+   accepted:{id:accepted.id,orderId:b.orderId,nonce:b.nonce}}
+}
+async function researchOwner(store,user,b,link=null){
  check(user.role==='owner',403)
  if(b.op==='list')return researchList(await store.get(researchKey),user)
  check(b.op==='send'||b.op==='cancel')
@@ -1696,7 +1811,9 @@ async function researchOwner(store,user,b){
     cellLiteral(b.text,1100)&&b.text.trim().length>=4&&!cellSecret(b.text)&&
     typeof b.nonce==='string'&&/^[a-zA-Z0-9_-]{16,80}$/.test(b.nonce))
    check(/^[0-9a-f]{64}$/.test(process.env.RESEARCH_KEY_HASH||''),503)
-   await researchChannel(store)
+   // Supply reports are persisted in the order. They do not depend on, or send
+   // anything to, the owner's Telegram delivery channel.
+   if(!link)await researchChannel(store)
  }else check(shape(b,['op','id'])&&typeof b.id==='string')
  const url=process.env.TG_TEXT_GATEWAY, auth=process.env.TG_VOICE_AUTH
  const instant=b.op==='send'&&actionURL(url)&&/^[a-f0-9]{64}$/.test(auth||'')
@@ -1707,22 +1824,36 @@ async function researchOwner(store,user,b){
      const item=d.rows.find(r=>r.owner===user.id&&r.id===b.id)
      check(item,404)
      if(item.state==='cancelled')return
-     check(researchOpen(item),409)
+     check(researchOpen(item)&&!item.supplyCommit,409)
      item.state='cancelled';item.finishedAt=Date.now();delete item.lease
      return d
    }
    const text=b.text.trim(),now=Date.now()
    d.keys=(d.keys||[]).filter(x=>x.expires>now)
-   const tag=digest(user.id+'|'+b.nonce),signature=digest(JSON.stringify([b.agent,text]))
+   const tag=digest(user.id+'|'+b.nonce),signature=digest(JSON.stringify(link?[b.agent,text,link.orderId]:[b.agent,text]))
    const old=d.keys.find(x=>x.tag===tag)
-   if(old){check(old.signature===signature,409);return}
-   check(!d.rows.some(r=>r.owner===user.id&&r.text===text&&r.agent===b.agent&&researchOpen(r)),409)
+   if(old){
+     check(old.signature===signature,409)
+     // Compatibility for unexpired receipts created before job IDs were stored.
+     const candidates=d.rows.filter(r=>r.owner===user.id&&r.agent===b.agent&&r.text===text&&
+       (r.orderId||null)===(link?.orderId||null)&&(r.previewOwner||null)===(link?.previewOwner||null)&&
+       (r.requestedBy||null)===(link?.requestedBy||null)&&(!old.jobId||r.id===old.jobId))
+     check(candidates.length===1,409)
+     const prior=candidates[0]
+     if(!old.jobId){old.jobId=prior.id;return d}
+     return
+   }
+   check(!d.rows.some(r=>r.owner===user.id&&r.text===text&&r.agent===b.agent&&
+     (r.orderId||null)===(link?.orderId||null)&&(r.previewOwner||null)===(link?.previewOwner||null)&&researchOpen(r)),409)
    check(d.rows.filter(researchOpen).length<11&&d.keys.length<500,429)
-   d.keys.push({tag,signature,expires:now+86400000})
-   d.rows.unshift({owner:user.id,id:token(15),created:now,agent:b.agent,text,source:'cabinet',
+   const jobId=token(15)
+   d.keys.push({tag,signature,jobId,expires:now+86400000})
+   d.rows.unshift({owner:user.id,id:jobId,created:now,agent:b.agent,text,source:link?.source||'cabinet',
+     ...(link?{orderId:link.orderId,requestedBy:link.requestedBy,...(link.previewOwner?{previewOwner:link.previewOwner}:{})}:{}),
      ...(instant?{state:'working',tries:1,lease:ticket,until:now+120000,voiceStage:'start'}:{state:'queued',tries:0})})
    while(d.rows.length>40){
-     const n=d.rows.findLastIndex(r=>!researchOpen(r)&&(r.state!=='sending'||now-r.sentAt>120000))
+     const n=d.rows.findLastIndex(r=>!researchOpen(r)&&(r.state!=='sending'||now-r.sentAt>120000)&&
+       !d.keys.some(key=>key.jobId===r.id))
      if(n<0)break
      d.rows.splice(n,1)
    }
@@ -1747,15 +1878,55 @@ async function researchOwner(store,user,b){
      if(!res.ok)await release()
    }catch{}
    setTimeout(()=>release().catch(()=>{}),45000).unref()
-   return researchList(await store.get(researchKey),user)
+   return researchResponse(await store.get(researchKey),user,b)
  }
- return researchList(saved,user)
+ return researchResponse(saved,user,b)
+}
+
+const supplyFinishSignature=b=>digest(JSON.stringify([b.stage??null,b.result.trim()]))
+const supplyFinishReceipt=row=>({ok:true,state:row.state,receipt:row.receipt||''})
+async function finishSupplyCommit(store,id){
+ const row=(await store.get(researchKey))?.rows.find(r=>r.id===id)
+ check(row?.source==='supply'&&row.supplyCommit,409)
+ if(row.state==='done'||row.state==='cancelled')return supplyFinishReceipt(row)
+ check(row.state==='working',409)
+ const records=row.previewOwner?scopedPreviewStore(store,row.previewOwner):store
+ let state='done',receipt='Предложения сохранены в заказе.'
+ try{
+   // The reservation in research/v1 has already won against cancellation and
+   // lease replacement. A retry of this local append is safe by jobId.
+   await addTrustedSupplyReport(records,{jobId:row.id,orderId:row.orderId,
+     createdBy:row.requestedBy,title:'Предложения снабжения',text:row.result,sources:row.sources})
+   if(!row.previewOwner)requestWorkspaceSync(store)
+ }catch(error){
+   // A concurrent cancellation of the order is enforced inside the workspace
+   // CAS too. Other conflicts/storage failures stay retryable and never claim
+   // that a proposal was saved.
+   if(error.status!==404&&error.status!==409)throw error
+   let unavailable=false
+   try{await readOrderForSupply(records,{id:row.requestedBy,role:'owner'},row.orderId)}
+   catch(orderError){
+     if(![404,409].includes(orderError.status))throw error
+     unavailable=true
+   }
+   if(!unavailable)throw error
+   state='cancelled';receipt='Заказ отменён или недоступен. Предложения не сохранены.'
+ }
+ const final=await mutate(store,researchKey,d=>{
+   const current=d?.rows.find(r=>r.id===row.id)
+   check(current?.supplyCommit?.signature===row.supplyCommit.signature,409)
+   if(current.state==='done'||current.state==='cancelled')return
+   check(current.state==='working',409)
+   current.state=state;current.receipt=receipt;current.finishedAt=Date.now();delete current.lease
+   return d
+ })
+ researchSignal(final)
+ return supplyFinishReceipt(final.rows.find(r=>r.id===row.id))
 }
 async function researchWorker(store,b){
  const auth=await store.get('auth')
  const owner=auth?.users.find(u=>u.role==='owner')
  check(owner,503)
- const cfg=await researchChannel(store)
  if(b.op==='status'){
    check(shape(b,['op']))
    const d=await store.get(researchKey)
@@ -1764,6 +1935,11 @@ async function researchWorker(store,b){
  }
  if(b.op==='claim'){
    check(shape(b,['op']))
+   // A process may have stopped between the two private-store writes. Finish
+   // only already reserved, verified results before issuing another lease.
+   const pending=(await store.get(researchKey))?.rows.filter(r=>r.owner===owner.id&&
+     r.source==='supply'&&r.state==='working'&&r.supplyCommit)||[]
+   for(const row of pending)await finishSupplyCommit(store,row.id)
    let job=null
    const d=await mutate(store,researchKey,d=>{
      job=null
@@ -1785,16 +1961,42 @@ async function researchWorker(store,b){
  }
  check(['finish','renew'].includes(b.op)&&shape(b,['op','id','lease','result','stage'])&&
    typeof b.id==='string'&&typeof b.lease==='string')
- let verified
+ let verified,linked
  if(b.op==='finish'){
    check(cellLiteral(b.result,3600)&&b.result.trim().length>=12&&!cellSecret(b.result))
    // Check the lease before outbound requests. Never repeat I/O in a CAS retry.
    const r=(await store.get(researchKey))?.rows.find(x=>x.id===b.id)
+   if(r?.owner===owner.id&&r.source==='supply'&&r.supplyCommit){
+     check(equal(r.supplyCommit.leaseHash,digest(b.lease))&&
+       r.supplyCommit.signature===supplyFinishSignature(b),409)
+     return finishSupplyCommit(store,r.id)
+   }
    check(r?.owner===owner.id&&r.state==='working'&&equal(r.lease,b.lease)&&r.until>Date.now()&&b.stage===r.voiceStage,409)
+   linked=r.source==='supply'?{jobId:r.id,orderId:r.orderId,createdBy:r.requestedBy,previewOwner:r.previewOwner}:null
    verified=b.stage==='speech'?{text:b.result.trim(),sources:[]}:
      await verifyReport(b.result.trim(),{timeoutMs:Math.min(5000,Math.max(1,r.until-Date.now()-100))})
    check(cellLiteral(verified.text,3800)&&!cellSecret(verified.text))
  }
+ if(linked){
+   // Reserve completion before touching the order. Cancellation or an expired
+   // lease winning this CAS prevents the append altogether. Once reserved, the
+   // result is immutable and only its idempotent local write can be retried.
+   await mutate(store,researchKey,d=>{
+     const r=d?.rows.find(x=>x.id===b.id)
+     check(r?.owner===owner.id&&r.source==='supply',409)
+     if(r.supplyCommit){
+       check(equal(r.supplyCommit.leaseHash,digest(b.lease))&&
+         r.supplyCommit.signature===supplyFinishSignature(b),409)
+       return
+     }
+     check(r.state==='working'&&equal(r.lease,b.lease)&&r.until>Date.now()&&b.stage===r.voiceStage,409)
+     r.result=verified.text;r.sources=verified.sources;r.sourceVersion=2
+     r.supplyCommit={signature:supplyFinishSignature(b),leaseHash:digest(b.lease),at:Date.now()}
+     return d
+   })
+   return finishSupplyCommit(store,b.id)
+ }
+ const cfg=b.op==='finish'?await researchChannel(store):null
  let content
  await mutate(store,researchKey,d=>{
    const r=d?.rows.find(x=>x.id===b.id)
@@ -2070,7 +2272,8 @@ async function receiveVoice(req,store){
    d.rows.unshift({owner:owner.id,id,agent:-1,text:'Голосовое из Telegram · распознавание',created:now,
       state:'working',tries:1,lease:ticket,until:now+300000,voiceStage:'speech',source:'telegram'})
    while(d.rows.length>40){
-     const n=d.rows.findLastIndex(r=>!researchOpen(r)&&(r.state!=='sending'||now-r.sentAt>120000))
+     const n=d.rows.findLastIndex(r=>!researchOpen(r)&&(r.state!=='sending'||now-r.sentAt>120000)&&
+       !d.keys.some(key=>key.jobId===r.id))
      if(n<0)break
      d.rows.splice(n,1)
    }
@@ -2101,14 +2304,17 @@ async function directVoiceCallback(req,store,stage){
  const ticket=(req.headers.get('authorization')||'').match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1]
  check(ticket,403)
  const d=await store.get(researchKey)
- const job=d?.rows.find(r=>r.state==='working'&&r.voiceStage===stage&&equal(r.lease,ticket))
- if(!job||job.until<=Date.now())return {ok:false,stopped:true}
+ const job=d?.rows.find(r=>r.voiceStage===stage&&(
+   r.state==='working'&&equal(r.lease,ticket)||
+   stage==='search'&&r.source==='supply'&&r.supplyCommit&&['done','cancelled'].includes(r.state)&&
+     equal(r.supplyCommit.leaseHash,digest(ticket))))
+ if(!job||!job.supplyCommit&&job.until<=Date.now())return {ok:false,stopped:true}
  const raw=(await req.text()).normalize('NFC').replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/gu,' ').trim()
  if(stage==='start'){
    if(raw!=='begin')return {ok:false,stopped:true}
    const next=await mutate(store,researchKey,d=>{
      const r=d.rows.find(x=>x.id===job.id)
-     check(r?.state==='working'&&r.source==='cabinet'&&r.voiceStage==='start'&&equal(r.lease,ticket)&&r.until>Date.now(),409)
+     check(r?.state==='working'&&['cabinet','supply'].includes(r.source)&&r.voiceStage==='start'&&equal(r.lease,ticket)&&r.until>Date.now(),409)
      r.voiceStage='search';r.searchAt=Date.now();r.until=Date.now()+600000
      return d
    })
