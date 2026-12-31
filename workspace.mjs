@@ -76,6 +76,11 @@ function clientRecord(raw){
   check(!email||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
   return {id:raw.id,name:text(raw.name,160,true),phone:text(raw.phone??'',80),email,note:text(raw.note??'',2000)}
 }
+const actualMaterial=row=>row&&row.status!=='cancelled'&&row.importMode!=='estimate_only'
+function reopenReview(order){
+  order.costsComplete=false
+  order.costReview.noMaterials=false
+}
 function orderRecord(raw,state){
   check(shape(raw,['id','direction','clientId','vehicle','plate','vin','workDescription','status','price','estimatedLabor','actualLabor','estimatedOther','actualOther','costsComplete','materialsComplete','dueDate','completedDate','purchasePrice','purchaseDate'])&&idOK(raw.id))
   check(directionIds.includes(raw.direction)&&orderStatuses.includes(raw.status))
@@ -91,7 +96,7 @@ function orderRecord(raw,state){
   const previous=state.orders.find(x=>x.id===raw.id)
   // Reclassifying an order after procurement would silently change its accounting context.
   check(!previous||previous.direction===raw.direction||!state.materials.some(x=>x.orderId===raw.id)&&!state.payments.some(x=>x.orderId===raw.id),409)
-  return {id:raw.id,direction:raw.direction,clientId:raw.clientId,
+  const record={id:raw.id,direction:raw.direction,clientId:raw.clientId,
     vehicle:text(raw.vehicle,240,true),plate:text(raw.plate??'',40),vin:text(raw.vin??'',40),
     workDescription:text(raw.workDescription??'',5000),status:raw.status,
     price:raw.price??null,estimatedLabor:raw.estimatedLabor??null,actualLabor:raw.actualLabor??null,
@@ -102,6 +107,19 @@ function orderRecord(raw,state){
     // Import-only facts cannot be forged or erased by an ordinary order edit.
     number:previous?.number??null,reviewNotes:clone(previous?.reviewNotes??[]),
     openingPaid:previous?.openingPaid??0}
+  if(previous?.costReview){
+    // Only the owner's review can replace its item totals or attest them again.
+    for(const key of ['actualLabor','actualOther','costsComplete']){
+      check(!Object.hasOwn(raw,key)||record[key]===previous[key])
+      record[key]=previous[key]
+    }
+    record.costReview=clone(previous.costReview)
+    if(['purchasePrice','materialsComplete','direction'].some(key=>record[key]!==previous[key]))reopenReview(record)
+  }else if(record.number&&record.costsComplete){
+    // Imported budgets alone cannot establish that materials cost zero.
+    check(state.materials.some(row=>row.orderId===record.id&&actualMaterial(row)))
+  }
+  return record
 }
 function materialRecord(raw,state){
   check(shape(raw,['id','orderId','name','quantity','unit','unitPrice','estimatedQuantity','estimatedUnitPrice','status','note'])&&idOK(raw.id)&&idOK(raw.orderId))
@@ -168,6 +186,15 @@ function put(state,key,record,actor,at){
   const index=state[key].findIndex(x=>x.id===record.id)
   check(index>=0||state[key].length<MAX_ROWS,413)
   const old=index>=0?state[key][index]:null
+  if(key==='materials'&&(actualMaterial(old)||actualMaterial(record))&&
+      ['status','name','unit','quantity','unitPrice'].some(field=>record[field]!==old?.[field])){
+    // All material writes, including linked purchases and addenda, come through put.
+    const order=state.orders.find(row=>row.id===record.orderId)
+    if(order?.costReview){
+      reopenReview(order)
+      order.updatedAt=at;order.updatedBy=actor
+    }
+  }
   const row={...record,createdAt:old?.createdAt??at,createdBy:old?.createdBy??actor,updatedAt:at,updatedBy:actor}
   if(index<0)state[key].push(row);else state[key][index]=row
 }
@@ -219,14 +246,40 @@ export function orderCosting(order,materials){
       if(amount===null)missing.push('materialPrice:'+row.id);else parts.push(amount)
     }
     if(!order.materialsComplete)missing.push('materialsUnconfirmed')
+    if(actual&&(order.number||order.costReview)&&!relevant.some(actualMaterial)&&!order.costReview?.noMaterials)missing.push('noMaterialsUnconfirmed')
     if(actual&&!order.costsComplete)missing.push('costsUnconfirmed')
     const known=amountSum(parts),complete=missing.length===0
-    return {known,total:complete?known:null,complete,missing}
+    return {known,hasKnown:parts.length>0,total:complete?known:null,complete,missing}
   }
   const estimated=group(false),actual=group(true)
   return {orderId:order.id,estimated,actual,
     variance:estimated.complete&&actual.complete?actual.total-estimated.total:null,
     grossProfit:order.status==='completed'&&order.price!==null&&actual.complete?order.price-actual.total:null}
+}
+
+function reviewCosts(state,raw,actor,at){
+  check(shape(raw,['orderId','items','materialsComplete','noMaterials','confirm'])&&idOK(raw.orderId))
+  check(['materialsComplete','noMaterials','confirm'].every(key=>typeof raw[key]==='boolean'))
+  check(Array.isArray(raw.items)&&raw.items.length<=100)
+  const order=state.orders.find(row=>row.id===raw.orderId)
+  check(order,404)
+  const items=raw.items.map(row=>{
+    check(shape(row,['kind','name','amount'])&&['labor','other'].includes(row.kind))
+    check(row.amount!==null&&money(row.amount))
+    return {kind:row.kind,name:text(row.name,240,true),amount:row.amount}
+  })
+  const subtotal=kind=>{
+    const amounts=items.filter(row=>row.kind===kind).map(row=>row.amount)
+    const total=amounts.length?amountSum(amounts):null
+    check(money(total))
+    return total
+  }
+  check(!raw.noMaterials||!state.materials.some(row=>row.orderId===order.id&&actualMaterial(row)))
+  const record={...order,actualLabor:subtotal('labor'),actualOther:subtotal('other'),
+    materialsComplete:raw.materialsComplete,costsComplete:raw.confirm,
+    costReview:{items,noMaterials:raw.noMaterials,at,by:actor}}
+  if(raw.confirm)check(orderCosting(record,state.materials).actual.complete)
+  put(state,'orders',record,actor,at)
 }
 
 export function forecastScenario(scenario){
@@ -451,6 +504,12 @@ export function workspaceView(raw,user,{month}={}){
       message:'Исторические записи перенесены и сверены. Исходные данные сохранены. Состояние обмена с Google Таблицами показывается отдельно.'}:
       {status:'not_imported',message:'Новые записи сохраняются в общей базе. Данные прежних таблиц ещё не перенесены и не сверены; автоматическая запись в Google Таблицы не подключена.'},
     now:nowSeconds(),updatedAt:state.updatedAt}
+  if(role!=='owner')for(const order of result.orders){
+    if(order.costReview){
+      delete order.costReview
+      order.hasCostReview=true
+    }
+  }
   if(role==='owner'){
     if(state.legacyImport){
       result.migration.totals=clone(state.legacyImport.totals)
@@ -488,8 +547,9 @@ export async function workspaceRequest(store,user,body){
   const isImport=body?.op==='importLegacy'
   const isAddendum=body?.op==='importLegacyAddendum'
   const isPurchase=body?.op==='purchaseFromLegacyEstimate'
-  check(isScenario||isImport||isAddendum||isPurchase||Object.hasOwn(operations,body?.op??''))
-  if(isScenario||isImport||isAddendum)check(user.role==='owner',403)
+  const isReview=body?.op==='reviewCosts'
+  check(isScenario||isImport||isAddendum||isPurchase||isReview||Object.hasOwn(operations,body?.op??''))
+  if(isScenario||isImport||isAddendum||isReview)check(user.role==='owner',403)
   check(shape(body,isScenario?['op','rev','nonce','scenario']:isImport||isAddendum?['op','rev','nonce','payload']:
     isPurchase?['op','rev','nonce','sourceId','id']:['op','rev','nonce','record'])&&count(body.rev)&&idOK(body.nonce))
   if(isPurchase)check(idOK(body.sourceId)&&idOK(body.id))
@@ -515,6 +575,7 @@ export async function workspaceRequest(store,user,body){
     if(isImport)applyLegacyImport(state,body.payload,user.id,at)
     else if(isAddendum)applyLegacyAddendum(state,addendum,user.id,at)
     else if(isPurchase)purchaseFromLegacyEstimate(state,body.sourceId,body.id,user.id,at)
+    else if(isReview)reviewCosts(state,body.record,user.id,at)
     else if(isScenario)state.scenario=scenarioRecord(body.scenario)
     else {
       const [key,validate]=operations[body.op]

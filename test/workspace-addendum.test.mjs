@@ -230,19 +230,24 @@ test('An archived cancellation and the per-order note limit reject the whole sup
   }
 })
 
-test('New pending or unpriced purchases make a previously complete actual cost incomplete without rewriting order finances',async()=>{
+test('New pending or unpriced purchases reopen the owner review without rewriting itemized labor or other expenses',async()=>{
   const {store}=await fixture()
   let view=await workspaceRequest(store,owner,{op:'load'})
   for(const order of view.orders){
     const {number,reviewNotes,openingPaid,createdAt,createdBy,updatedAt,updatedBy,...record}=order
-    view=await workspaceRequest(store,manager,{op:'upsertOrder',rev:view.rev,nonce:'complete_'+order.id,
-      record:{...record,actualLabor:1000,actualOther:2000,costsComplete:true}})
+    await assert.rejects(workspaceRequest(store,manager,{op:'upsertOrder',rev:view.rev,nonce:'complete_'+order.id,
+      record:{...record,actualLabor:1000,actualOther:2000,costsComplete:true}}),rejects(400))
+    view=await workspaceRequest(store,owner,{op:'reviewCosts',rev:view.rev,nonce:'review_'+order.id,
+      record:{orderId:order.id,materialsComplete:true,noMaterials:true,confirm:true,
+        items:[{kind:'labor',name:'Работы',amount:1000},{kind:'other',name:'Доставка',amount:2000}]}})
   }
   const before=await store.get(WORKSPACE_KEY)
   const complete=await workspaceRequest(store,owner,{op:'load'})
   assert.deepEqual(complete.summary.costing.map(row=>row.actual.total),[3000,3000])
   const result=await workspaceRequest(store,owner,input(before.rev))
-  assert.deepEqual(result.orders.map(unchangedOrder),before.orders.map(unchangedOrder))
+  assert.deepEqual(result.orders.map(unchangedOrder),before.orders.map(order=>({
+    ...unchangedOrder(order),costsComplete:false,costReview:{...order.costReview,noMaterials:false}
+  })))
   assert.deepEqual(result.summary.costing.map(row=>row.actual.total),[null,null])
   assert.deepEqual(result.summary.costing.map(row=>row.actual.known),[3000,3000])
   assert.equal(result.summary.actual.grossProfit,null)

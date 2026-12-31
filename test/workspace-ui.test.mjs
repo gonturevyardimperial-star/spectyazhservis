@@ -464,3 +464,38 @@ test('Неподтверждённая архивная закупка не на
   assert.equal(browser.materialStatus({ importMode: 'actual_only', status: 'ordered' }), 'Заказано')
   assert.equal(browser.materialStatus({ importMode: 'actual_only', status: 'received' }), 'Получено')
 })
+
+function reviewFunctions(){
+  const start=source.indexOf('function costRank(')
+  const end=source.indexOf('function replaceOptions(',start)
+  assert.ok(start>=0&&end>start)
+  const context=createContext({money:n=>String(n)})
+  runInContext(source.slice(start,end),context)
+  return context
+}
+
+test('Сверка выводит завершённые без факта первыми и отдельно от перерасхода и проблем с материалами',()=>{
+  const {costMatch,costRank,costCell}=reviewFunctions()
+  const order={status:'completed'}
+  const pending={actual:{complete:false,known:0,hasKnown:true,missing:['noMaterialsUnconfirmed']},variance:null}
+  const reviewed={actual:{complete:true,missing:[],total:1000},variance:250}
+  assert.ok(costRank(order,pending)<costRank({status:'ready'},pending))
+  assert.ok(costRank(order,pending)<costRank(order,reviewed))
+  assert.ok(costMatch(order,pending,'closed'))
+  assert.ok(costMatch(order,pending,'materials'))
+  assert.ok(!costMatch(order,pending,'over'))
+  assert.ok(costMatch(order,reviewed,'over'))
+  assert.ok(!costMatch(order,reviewed,'closed'))
+  assert.match(costCell('Факт',pending.actual),/<strong>0<\/strong>/)
+  assert.match(costCell('Факт',{...pending.actual,hasKnown:false}),/<strong>—<\/strong>/)
+})
+
+test('Прежние фактические суммы переносятся в форму один раз, пропуски остаются неизвестными',()=>{
+  const {initialItems,reviewTotals,materialFacts}=reviewFunctions()
+  const old={actualLabor:null,actualOther:0}
+  assert.deepEqual(serial(reviewTotals(initialItems(old))),{labor:null,other:0})
+  const items=[{kind:'labor',name:'Тест',amount:420},{kind:'labor',name:'Тест 2',amount:55}]
+  assert.deepEqual(serial(reviewTotals(initialItems({...old,actualLabor:475,costReview:{items}}))),{labor:475,other:null})
+  assert.deepEqual(serial(materialFacts([{status:'ordered',amount:900},{status:'received',amount:null},
+    {status:'received',amount:0},{status:'received',amount:101}])),{total:101,known:2,pending:1,noPrice:1})
+})
