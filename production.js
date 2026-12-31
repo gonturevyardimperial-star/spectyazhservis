@@ -761,7 +761,7 @@ function buildPlatforms(root,kit){
   }}
 }
 
-const workcells={site:buildSite,platforms:buildPlatforms,paint:buildPaint,pneuma:buildPneuma,
+const workcells={site:buildSite,welding:buildWelding,platforms:buildPlatforms,paint:buildPaint,pneuma:buildPneuma,
   resale:buildResale,towing:buildTowing,electrics:buildElectrics}
 
 function disposeModel(node){
@@ -773,9 +773,9 @@ function disposeModel(node){
   node.removeFromParent()
 }
 
-// The viewer never receives order records. Its simulation clock is local,
+// Only occupancy codes enter the model. The simulation clock is local,
 // independent of the CRM sync timer, and stops when the section is hidden.
-window.createProductionScene=function(canvas,{onLoss,onSelect,direction='platforms'}={}){
+window.createProductionScene=function(canvas,{onLoss,onSelect,onProject,direction='platforms'}={}){
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,100)
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'})
   let renderer
@@ -791,13 +791,23 @@ window.createProductionScene=function(canvas,{onLoss,onSelect,direction='platfor
     const rim=new T.DirectionalLight('#b7e7ff',1.22);rim.position.set(6,7,-4)
     scene.add(new T.HemisphereLight('#fffaff','#b5defa',1.85),key,rim)
   }
-  let root,model,current,views
+  let root,model,current,views,anchors=[]
+  let occupancy=[0,0,0,0],waiting=0
+  const projected=new T.Vector3()
+  function setOccupancy(posts,count){
+    occupancy=posts.slice(0,4)
+    waiting=Math.min(count,6)
+    model.setOccupancy?.(occupancy,waiting)
+    request()
+  }
   // Keep the WebGL context, lights and controls. Only the selected diorama is
   // retained. The CPU renderer's depth cache belongs to the current model.
   function setDirection(id){
     if(!Object.hasOwn(workcells,id)||id===current)return false
     const nextRoot=new T.Group()
     const next=workcells[id](nextRoot,makeKit(id==='site'))
+    next.setOccupancy?.(occupancy,waiting)
+    anchors=Object.entries(next.anchors||{}).map(([id,point])=>[id,new T.Vector3(...point)])
     if(gl)batch(nextRoot)
     else renderer=makeSoftwareRenderer(canvas,nextRoot)
     if(root)disposeModel(root)
@@ -844,7 +854,7 @@ window.createProductionScene=function(canvas,{onLoss,onSelect,direction='platfor
       settings=target.map((n,i)=>n+(start[i]-n)*smooth(transition))
     }else settings=target
     const [x,y,z,az,el,span,minHeight]=settings
-    const campus=current==='site',yawLimit=campus?1.52:1.34,pitchLimit=campus?1.5:1.15
+    const campus=current==='site',yawLimit=campus?1.52:1.34,pitchLimit=campus||current==='welding'?1.5:1.15
     const yaw=clamp(az+angle,-yawLimit,yawLimit),pitch=clamp(el+tilt,.105,pitchLimit)
     const aspect=width/height
     let fit=view==='all'&&!campus?Math.max(minHeight,8.35+Math.sin(pitch)*10+Math.abs(Math.sin(yaw))*5.2):minHeight
@@ -860,6 +870,10 @@ window.createProductionScene=function(canvas,{onLoss,onSelect,direction='platfor
     camera.position.set(x+32*Math.sin(yaw)*Math.cos(pitch),y+32*Math.sin(pitch),z+32*Math.cos(yaw)*Math.cos(pitch))
     camera.lookAt(x,y,z);camera.updateProjectionMatrix()
     renderer.render(scene,camera)
+    if(onProject)for(const [id,point] of anchors){
+      projected.copy(point).project(camera)
+      onProject(id,(1+projected.x)*width/2,(1-projected.y)*height/2,width,height)
+    }
   }
   function request(){
     if(!frame&&canRun()&&width&&height)frame=requestAnimationFrame(tick)
@@ -890,7 +904,7 @@ window.createProductionScene=function(canvas,{onLoss,onSelect,direction='platfor
     view=name;angle=tilt=0;zoom=1;request()
   }
   function rotate(dx,dy){
-    const yawLimit=current==='site'?1.52:1.34,pitchLimit=current==='site'?1.5:1.14
+    const yawLimit=current==='site'?1.52:1.34,pitchLimit=current==='site'||current==='welding'?1.5:1.14
     const [,,,yaw,pitch]=cameraTarget()
     angle=clamp(clamp(yaw+angle,-yawLimit,yawLimit)+dx,-yawLimit,yawLimit)-yaw
     tilt=clamp(clamp(pitch+tilt,.11,pitchLimit)+dy,.11,pitchLimit)-pitch;request()
@@ -938,7 +952,7 @@ window.createProductionScene=function(canvas,{onLoss,onSelect,direction='platfor
     active(value){active=value;sync()},
     setPlaying(value){playing=value;sync()},
     setSpeed(value){speed=value},
-    select,magnify,rotate,setDirection,
+    select,magnify,rotate,setDirection,setOccupancy,
     get direction(){return current},
     get cameras(){return Object.keys(views)},
     get playing(){return playing},

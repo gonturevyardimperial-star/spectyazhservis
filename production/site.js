@@ -6,14 +6,18 @@ function buildSite(root,kit){
   const site=group(root,0,0,-2.46*scale)
   site.scale.setScalar(scale)
   const sections=[
-    ['paint',-19.7,-10.65],['platforms',0,-10.65],['pneuma',19.7,-10.65],
+    ['paint',-19.7,-10.65],['welding',0,-10.65],['pneuma',19.7,-10.65],
     ['resale',-19.7,11.44],['towing',0,11.44],['electrics',19.7,11.44]
   ]
-  const activities=[]
+  const activities=[],anchors={}
+  let welding
   for(const [id,x,z] of sections){
     const hall=group(site,x,.045,z)
     hall.userData.station=id
-    activities.push(workcells[id](hall,kit).animate)
+    const model=workcells[id](hall,kit)
+    if(id==='welding')welding=model
+    activities.push(model.animate)
+    anchors[id]=[x*scale,3.98*scale,(z-2.46)*scale]
   }
   const road='#536e87',lawn='#55ba95',grass='#6ad18d',stone='#92b1bf',paint='#fff3c8'
   const bright=glow('#f8ffff')
@@ -114,6 +118,8 @@ function buildSite(root,kit){
   shadow(van,6.8,3.15,0,0,.99,.049)
   const raycaster=new T.Raycaster()
   return {
+    anchors,
+    setOccupancy(posts,waiting){welding.setOccupancy(posts,waiting)},
     views:{
       all:[0,.59,0,-.145,.735,23.36,12.6],
       top:[0,.52,0,0,1.37,21.73,13.7],

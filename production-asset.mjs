@@ -14,7 +14,7 @@ function buildScript(){
   // Static allowlist, independent of the requested URL and the current user.
   const scene=['production.js','production/car.js','production/resale.js','production/electrics.js',
     'production/paint.js','production/pneuma.js','production/towing.js',
-    'production/transit.js','production/site.js']
+    'production/transit.js','production/welding.js','production/site.js']
     .map(file=>readFileSync(new URL(file,import.meta.url),'utf8')).join('\n')
   return Buffer.from(`/*! Three.js
 ${license}

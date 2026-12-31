@@ -427,7 +427,7 @@ body:has(#floor-dialog[open]){overflow:hidden}
 }
 
 /* Choose a diorama independently of the CRM order filters. */
-#floor-departments{display:grid;grid-template-columns:1.2fr repeat(6,minmax(0,1fr));gap:7px;padding:10px;background:var(--paper);border-bottom:2px solid var(--rim)}
+#floor-departments{display:grid;grid-template-columns:1.23fr repeat(7,minmax(0,1fr));gap:7px;padding:10px;background:var(--paper);border-bottom:2px solid var(--rim)}
 #floor-departments button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;padding:5px 1px 6px;border:2px solid transparent;border-radius:12px;background:var(--head-bg);color:var(--ink);font-weight:770;font-size:clamp(12px,1vw,15px);letter-spacing:-.3px;line-height:1.23}
 #floor-departments .dept-svg{display:block;width:75px;max-width:90%;height:39px;margin:0}
 #floor-departments button:hover{border-color:var(--field-border)}
@@ -470,6 +470,109 @@ body:has(#floor-dialog[open]){overflow:hidden}
   #floor-player[data-station] .floor-stage{background:radial-gradient(ellipse at center,#386487,#19374b 83%)}
 }
 
+/* Labels contain private CRM text and are projected onto the public geometry. */
+#floor-slot{scroll-margin-top:82px}
+#floor-pins{position:absolute;inset:0;pointer-events:none;overflow:hidden;container-type:inline-size}
+.order-pin{position:absolute;top:0;left:0;max-width:16%;min-width:76px;padding:4px 9px;border-radius:9px;border:2px solid #142f45;background:#fffcf3;color:#0c2c44;line-height:1.15;text-align:center;pointer-events:auto;font-size:13px;box-shadow:0 3px 0 #142f4540;cursor:pointer}
+.order-pin::after{content:"";position:absolute;top:100%;left:calc(50% - 6px);border:6px solid transparent;border-top:8px solid #142f45}
+.order-pin small,.order-pin b,.bay-tile>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.order-pin b{font-weight:850}
+.order-pin small{font-size:11px;margin-top:1px;font-weight:650}
+.order-pin:not(.unknown):not(.parking):not(.vacant){background:#9df4d7}
+.order-pin.unknown{border-style:dashed}
+.order-pin.vacant{background:#e2eef6}
+.order-pin.parking{background:#ffd163;max-width:13.6%;min-width:60px;font-size:12px;padding-inline:5px}
+.order-pin.dim{opacity:.42}
+.order-pin:not(:disabled):hover,.order-pin:focus-visible{z-index:2;opacity:1;outline:3px solid #ff8b2f}
+#floor-tags{font-size:13px}
+#floor-tags[aria-pressed=true]{color:#102d40;background:#8fe5d3}
+@container(max-width:620px){
+ .order-pin,.order-pin.parking{min-height:29px;font-size:11px;max-width:19%;min-width:0;padding:4px;border-radius:6px}
+ .order-pin small{display:none}
+ .order-pin[data-pin=queue]{max-width:45%}
+}
+.floor-orders{padding:0;overflow:hidden}
+.floor-total{border-top:0}
+.floor-total h2,.bay-heading h2{color:inherit;margin:0;font-size:18px}
+.floor-query{display:grid;gap:8px;padding:12px 14px 8px}
+.floor-query input,.floor-query select,#bay-search{width:100%;min-width:0;background:var(--paper);color:var(--ink);border:1.5px solid var(--field-border);border-radius:10px;padding:8px 10px;min-height:42px}
+#floor-summary,.bay-heading span,.bay-panel p,#station-hint{font-size:13px;color:var(--muted)}
+.floor-records{overflow:auto;max-height:clamp(360px,43vw,595px);scrollbar-width:thin}
+.floor-record{display:block;width:100%;padding:12px 13px;background:var(--paper);color:var(--ink);border:0;border-bottom:1px solid var(--divider);text-align:left;overflow-wrap:anywhere;line-height:1.34;font-size:14px;cursor:pointer}
+.floor-record:first-child{border-top:1px solid var(--divider)}
+.floor-record:focus-visible{outline-offset:-3px}
+.floor-record:hover,.bay-tile:enabled:hover{background:var(--hover-bg)}
+.floor-record>span,.floor-record strong{display:block}
+.floor-record b{display:inline-block;background:var(--head-bg);border-radius:5px;font-weight:800;padding:3px 6px;margin-right:6px}
+.floor-record strong{font-size:14px;color:var(--green);margin:5px 0 2px}
+.floor-record[data-placed=false] strong{color:var(--muted);border-bottom:1px dashed currentColor;width:fit-content}
+.floor-record>span:last-child{font-size:13px;color:var(--muted)}
+.floor-foot{margin:0}
+#bay-dialog{max-width:min(100vw - 24px,540px)}
+#bay-records{max-height:50dvh;margin:10px 0}
+#bay-add{width:100%}
+.bay-panel,.job-links{margin-top:17px;padding:15px}
+.bay-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-bottom:12px}
+#bay-title{padding:0;border:0;background:none;color:var(--ink);font-weight:800;font-size:18px}
+#bay-title span{background:var(--mint);color:var(--green);font-size:13px;border-radius:6px;padding:3px 6px}
+#bay-title:hover{text-decoration:underline}
+#bay-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.bay-tile{border:2px solid var(--rim);border-radius:11px;background:var(--head-bg);padding:9px;text-align:left;color:var(--ink);line-height:1.5}
+.bay-tile.vacant{border:2px dashed var(--field-border)}
+.bay-tile span{font-size:12px;font-weight:770}
+.bay-tile b{font-size:14px}
+.bay-tile small{font-size:12px;color:var(--muted)}
+.bay-tile.assigned{background:var(--mint)}
+.bay-tile.assigned span{color:var(--green)}
+.bay-tile.parking{background:#ffcf61;color:#142f45}
+.bay-tile.parking small{color:#142f45}
+.bay-tile.parking:hover{background:#ffdd88}
+.bay-panel p{margin:11px 0 0}
+#floor-jobs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+#floor-jobs button{border:0;border-radius:10px;background:var(--head-bg);padding:8px;font-size:13px;gap:5px}
+#floor-jobs .dept-svg{width:42px}
+#floor-jobs .wi{display:none}
+#floor-departments button{font-size:clamp(11px,.96vw,14px)}
+@media(max-width:1230px){
+  #floor-jobs{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #floor-departments button{letter-spacing:-.55px}
+}
+@media(min-width:981px) and (max-width:1100px){
+  #floor-departments{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #floor-departments button{flex-direction:row;gap:4px}
+  #floor-departments .dept-svg{width:48px}
+}
+@media(max-width:980px){
+  #floor-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .floor-query{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #floor-summary{grid-column:1/-1}
+}
+@media(max-width:760px){
+  #floor-departments{grid-template-columns:repeat(6,minmax(0,1fr))}
+  #floor-departments button{grid-column:span 2;font-size:12px}
+  #floor-departments button[data-floor=site],#floor-departments button[data-floor=welding]{grid-column:span 3;flex-direction:row;gap:4px;font-size:13px}
+  #floor-departments button[data-floor=site] .dept-svg{width:42px}
+  #floor-jobs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #bay-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bay-tile.parking{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  #floor-tags{font-size:12px;padding-inline:7px}
+  #floor-player:is([data-station=site],[data-station=welding]) .floor-hint{display:none}
+  .floor-orders input,.floor-orders select{font-size:16px}
+}
+@media(max-width:560px){
+  .bay-panel,.job-links{padding:12px}
+  #floor-list,.floor-query{grid-template-columns:minmax(0,1fr)}
+  #floor-jobs .dept-svg{width:31px;height:26px}
+  #floor-jobs button{font-size:12px}
+}
+@media(max-width:365px){
+  #floor-departments button,#floor-departments button[data-floor=site]{font-size:11px}
+  #floor-departments button[data-floor=site] .dept-svg{display:none}
+  #floor-jobs .dept-svg{display:none}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #floor-dialog #floor-tags{min-width:36px;font-size:11px;padding:2px 6px}
+}
 </style>
 </head>
 <body>
@@ -497,6 +600,21 @@ body:has(#floor-dialog[open]){overflow:hidden}
 </g>
 <g id="ws-spark" fill="#fffcee" stroke="#142f45" stroke-width="2.4" stroke-linejoin="round"><path d="M0-10 3-3 10 0 3 3 0 10 -3 3 -10 0 -3-3Z"/></g>
 <g id="ws-shadow"><ellipse cx="110" cy="101" rx="91" ry="5.6" fill="#142f45" opacity=".17" stroke="none"/></g>
+<symbol id="ws-welding" viewBox="0 0 220 112">
+ <g stroke="#142f45" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+ <use href="#ws-shadow"/>
+ <path d="M37 78Q12 93 36 96h92q21 0 21-15" fill="none" stroke-width="7"/>
+ <path d="M41 20h82l11 12v54H30V31Z" fill="#ffb823"/>
+ <path d="M34 33h95v51H34Z" fill="#ff8d34" stroke="none"/>
+ <path d="M59 20V10h42v10m-64 25h34m-34 10h34m-34 10h34" fill="none"/>
+ <circle cx="105" cy="50" r="13" fill="#f3fffb"/><path d="m105 50 7-6M84 72h13m10 0h13"/>
+ <circle cx="50" cy="91" r="10" fill="#6589a0"/><circle cx="111" cy="91" r="10" fill="#6589a0"/>
+ <path d="m139 81 20-30 12 9-21 29Z" fill="#49d6bc"/>
+ <path d="m168 55 10-10 9 2m4 0 12-4" fill="none"/>
+ <path d="m174 35-5-13m14 13 6-20m2 22 17-11m-16 31 12 10m-24-11 6 18" stroke="#fd9c15" stroke-width="6"/>
+ <use href="#ws-spark" x="183" y="46"/>
+ </g>
+</symbol>
 <symbol id="ws-site" viewBox="0 0 220 112">
  <g stroke="#102638" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
  <use href="#ws-shadow"/>
@@ -782,6 +900,7 @@ body:has(#floor-dialog[open]){overflow:hidden}
         <select id="floor-compact" data-player disabled aria-label="Направление в 3D"></select>
         <div class="floor-stage">
           <canvas id="floor-canvas" tabindex="0" role="img" aria-label="Трёхмерная модель цеха сборки эвакуаторов. Стрелки поворачивают камеру, плюс и минус меняют масштаб."></canvas>
+          <div id="floor-pins"></div>
           <div class="floor-badge"><span aria-hidden="true"></span><span id="floor-mode">3D-модель</span></div>
           <div class="floor-tools">
             <button type="button" class="floor-key" id="floor-expand" aria-label="Развернуть цех" title="Развернуть цех"><svg class="wi" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
@@ -797,19 +916,47 @@ body:has(#floor-dialog[open]){overflow:hidden}
             <span>Пауза</span>
           </button>
           <button type="button" id="floor-speed" class="floor-key" data-player aria-label="Скорость анимации" title="Изменить скорость" disabled>1×</button>
+          <button type="button" class="floor-key" id="floor-tags" aria-pressed="true" title="Показать или скрыть номера заказов">Метки</button>
           <span class="floor-hint"><svg class="wi" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 13-4 4 4 4M2 17h8m8-14 4 4-4 4m4-4h-8M7 10a5 5 0 1 1 10 4"/></svg>Потяните, чтобы повернуть</span>
         </div>
         <div class="floor-cameras" id="floor-cameras" role="group" aria-label="Ракурс камеры"></div>
       </div>
+      <section class="panel bay-panel" aria-label="Сварочные посты и стоянка">
+        <div class="bay-heading"><button id="bay-title" type="button" title="Открыть сварочный цех в 3D">Сварочный цех <span>3D</span></button><span id="bay-total">Ждём данные</span></div>
+        <div id="bay-list"></div>
+        <p id="bay-note">Машины на постах и стоянке появляются после назначения в заказе.</p>
+      </section>
     </div>
     <aside class="panel floor-orders">
-      <div class="panel-heading"><div><h2>Заказы в CRM</h2><p>Открытые заказы по направлениям</p></div></div>
-      <div class="floor-total">Всего активных <strong id="floor-count">—</strong></div>
-      <div id="floor-jobs"></div>
-      <div class="floor-foot">Нажмите на строку, чтобы открыть активные заказы. Анимация показывает пример работы.</div>
+      <div class="floor-total"><h2>Заказы в CRM</h2><strong id="floor-count" aria-label="Всего активных">—</strong></div>
+      <div class="floor-query">
+        <input type="search" id="floor-find" aria-label="Найти активный заказ" placeholder="Номер, машина, госномер">
+        <select id="floor-filter" aria-label="Отбор по месту">
+          <option value="all">Все активные</option>
+          <option value="unknown">Цех не указан</option>
+          <option value="welding">Сварка и стоянка</option>
+          <option value="queue">Очередь шасси</option>
+        </select>
+        <div id="floor-summary" role="status">Загружаем заказы…</div>
+      </div>
+      <div class="floor-records" id="floor-list"></div>
+      <p class="floor-foot" id="floor-foot">Откройте заказ, чтобы проверить цех и этап работ.</p>
     </aside>
   </div>
+  <div class="panel job-links">
+    <div class="bay-heading"><h2>По направлениям</h2><span>Перейти к активным заказам</span></div>
+    <div id="floor-jobs"></div>
+  </div>
+  <dialog class="dialog" id="bay-dialog" aria-labelledby="bay-label">
+    <div class="dialog-head"><div><h2 id="bay-label"></h2><p id="bay-caption"></p></div><button class="close-button" type="button" data-close="bay-dialog" aria-label="Закрыть">×</button></div>
+    <div class="dialog-body">
+      <input id="bay-search" type="search" aria-label="Поиск по заказам" placeholder="Номер, машина, госномер">
+      <div class="floor-records" id="bay-records"></div>
+      <button type="button" class="button" id="bay-add">Поставить шасси в очередь</button>
+    </div>
+  </dialog>
 </section>
+
 <dialog id="floor-dialog" aria-label="Модель цеха на весь экран"></dialog>
 <section id="section-directions" data-view="directions" class="section-stack" hidden aria-label="Направления">
 <div><div class="direction-tabs" id="direction-tabs" role="group" aria-label="Направление бизнеса"></div><div class="mini-metrics" id="direction-metrics"></div><div class="panel"><div class="panel-heading"><div><h2 id="direction-title">Платформы</h2><p id="direction-description">Клиент, машина и работы в одной карточке заказа</p></div><div class="direction-actions"><span class="status" id="direction-total">Заказов: 0</span><button class="button" type="button" id="direction-scene"><svg class="wi" aria-hidden="true"><use href="#wi-production"/></svg>Смотреть в 3D</button></div></div><div class="toolbar"><label class="visually-hidden" for="order-search">Поиск заказов</label><input class="grow" id="order-search" type="search" placeholder="Клиент, машина, номер или VIN"><label class="visually-hidden" for="order-status-filter">Статус заказа</label><select id="order-status-filter"><option value="">Все статусы</option><option value="draft">Новые</option><option value="in_progress">В работе</option><option value="waiting_parts">Ждут материалы</option><option value="ready">Готовы к выдаче</option><option value="overdue">Просроченные</option><option value="active">Все активные</option><option value="completed">Все завершённые</option><option value="completed_month">Завершены в месяце</option><option value="cancelled">Отменены</option></select><button id="new-client" class="button" type="button" data-edit>Добавить клиента</button><button id="new-order" class="button primary" type="button" data-edit>+ Новый заказ</button></div><div id="orders-list"></div></div></div>
@@ -875,7 +1022,10 @@ body:has(#floor-dialog[open]){overflow:hidden}
       <button type="submit" class="button primary" id="cost-confirm">Подтвердить факт</button></div>
   </form>
 </dialog>
-<dialog id="order-dialog" class="dialog" aria-labelledby="order-dialog-title"><div class="dialog-head"><div><h2 id="order-dialog-title">Новый заказ</h2><p id="order-dialog-description">Клиент, машина, работы и материалы</p></div><div id="order-picture" aria-hidden="true"></div><button class="close-button" type="button" data-close="order-dialog" aria-label="Закрыть">×</button></div><div class="dialog-body"><div id="order-review-notes" class="notice warn" hidden></div><form id="order-form"><input type="hidden" name="id"><div class="form-grid"><div class="field"><label for="order-direction">Направление *</label><select id="order-direction" name="direction" required></select></div><div class="field"><label for="order-status">Статус *</label><select id="order-status" name="status"><option value="draft">Новый заказ</option><option value="in_progress">В работе</option><option value="waiting_parts">Ждём материалы</option><option value="ready">Готов к выдаче</option><option value="completed">Завершён</option><option value="cancelled">Отменён</option></select></div><div class="client-tools span-2"><div class="field"><label id="order-client-label" for="order-client">Клиент *</label><select id="order-client" name="clientId" required><option value="">Выберите клиента</option></select></div><div class="client-actions"><button class="button" id="edit-order-client" type="button">Карточка клиента</button><button class="button" id="client-from-order" type="button">+ Новый</button></div></div><div class="field span-2"><label for="order-vehicle">Машина / объект работ *</label><input id="order-vehicle" name="vehicle" required maxlength="200" placeholder="Марка, модель, исполнение"></div><div class="field"><label for="order-plate">Госномер</label><input id="order-plate" name="plate" maxlength="40" placeholder="Номер автомобиля"></div><div class="field"><label for="order-vin">VIN / номер шасси</label><input id="order-vin" name="vin" maxlength="60" placeholder="Для точного подбора деталей"></div><div class="field span-2"><label for="order-work" id="order-work-label">Работы и комплектация</label><textarea id="order-work" name="workDescription" maxlength="4000" placeholder="Перечислите работы, параметры и пожелания клиента"></textarea></div><div class="field"><label for="order-due">Плановая дата готовности</label><input id="order-due" name="dueDate" type="date"></div><div class="field"><label for="order-completed">Дата завершения / продажи</label><input id="order-completed" name="completedDate" type="date"></div><div class="field"><label id="order-price-label" for="order-price">Цена для клиента, ₽</label><input id="order-price" name="price" type="text" inputmode="decimal" placeholder="Сумма или пока пусто"></div></div><fieldset id="resale-fields" class="form-section" hidden><legend>Собственная машина для перепродажи</legend><p class="small muted">Покупка машины → переоборудование своими средствами → продажа. Покупателя можно указать позже.</p><div class="form-grid"><div class="field"><label for="order-purchase-price">Стоимость покупки машины, ₽</label><input id="order-purchase-price" name="purchasePrice" type="text" inputmode="decimal" placeholder="Фактическая цена приобретения"></div><div class="field"><label for="order-purchase-date">Дата покупки</label><input id="order-purchase-date" name="purchaseDate" type="date"></div></div></fieldset><fieldset class="form-section"><legend>Работы и дополнительные расходы</legend><div class="form-grid"><div class="field"><label for="order-est-labor">Смета: оплата труда, ₽</label><input id="order-est-labor" name="estimatedLabor" type="text" inputmode="decimal" placeholder="Сумма или 0"></div><div class="field"><label for="order-act-labor">Факт: оплата труда, ₽</label><input id="order-act-labor" name="actualLabor" type="text" inputmode="decimal" placeholder="Сумма или 0"></div><div class="field"><label for="order-est-other">Смета: прочие расходы, ₽</label><input id="order-est-other" name="estimatedOther" type="text" inputmode="decimal" placeholder="Без повторения материалов"></div><div class="field"><label for="order-act-other">Факт: прочие расходы, ₽</label><input id="order-act-other" name="actualOther" type="text" inputmode="decimal" placeholder="Без повторения материалов"></div></div><label class="checkbox-row"><input type="checkbox" name="materialsComplete">Все материалы и расходники внесены</label><p class="check-help">Отметьте после добавления полного списка, в том числе если материалы не нужны.</p><label class="checkbox-row"><input type="checkbox" name="costsComplete">Фактические расходы по заказу проверены</label><p class="check-help">Проверьте полученные материалы, труд и прочие расходы. Для отсутствующих расходов укажите 0.</p></fieldset><div class="small muted" id="order-cost-note"></div><button type="button" class="button" id="order-cost-open" hidden>Сверить расходы по строкам</button><div id="order-feedback" class="form-feedback" role="status" hidden></div><div class="form-actions"><button class="button" type="button" data-close="order-dialog">Закрыть</button><button class="button primary" type="submit" id="order-save">Сохранить заказ</button></div></form><section id="order-materials-section" hidden><div class="inline-heading"><h3 id="order-materials-title">Материалы по заказу</h3><button class="button" id="material-from-order" type="button" data-edit>+ Добавить</button></div><div id="order-materials-list"></div></section><section id="order-payments-section" hidden><div class="inline-heading"><h3>Оплаты по заказу</h3><button class="button" id="payment-from-order" type="button" data-edit>+ Внести оплату</button></div><div id="order-payments-summary" class="payment-summary"></div><div id="order-payments-list"></div><p class="inline-feedback">Авансы и возвраты меняют расчёты с клиентом. Выручка месяца учитывается по дате завершения заказа.</p></section><section id="order-proposals-section" class="order-proposals" hidden><div class="inline-heading"><h3>Предложения снабжения</h3><button class="button" id="supply-from-order" type="button" data-edit>Подобрать материалы</button></div><div id="order-proposals-list"></div></section></div></dialog>
+<dialog id="order-dialog" class="dialog" aria-labelledby="order-dialog-title"><div class="dialog-head"><div><h2 id="order-dialog-title">Новый заказ</h2><p id="order-dialog-description">Клиент, машина, работы и материалы</p></div><div id="order-picture" aria-hidden="true"></div><button class="close-button" type="button" data-close="order-dialog" aria-label="Закрыть">×</button></div><div class="dialog-body"><div id="order-review-notes" class="notice warn" hidden></div><form id="order-form"><input type="hidden" name="id"><div class="form-grid"><div class="field"><label for="order-direction">Направление *</label><select id="order-direction" name="direction" required></select></div><div class="field"><label for="order-status">Статус *</label><select id="order-status" name="status"><option value="draft">Новый заказ</option><option value="in_progress">В работе</option><option value="waiting_parts">Ждём материалы</option><option value="ready">Готов к выдаче</option><option value="completed">Завершён</option><option value="cancelled">Отменён</option></select></div><div class="field"><label for="order-station">Цех или место</label><select id="order-station" name="station"></select></div>
+<div class="field"><label for="order-stage">Этап работ</label><input id="order-stage" name="stage" maxlength="80" autocomplete="off" placeholder="Например, сварка подрамника" list="stage-ideas"><datalist id="stage-ideas"><option value="Ожидает заезда"><option value="Приёмка шасси"><option value="Изготовление подрамника"><option value="Сварка платформы"><option value="Монтаж КМУ"><option value="Сборка"><option value="Подготовка к покраске"><option value="Покраска"><option value="Монтаж пневмоподвески"><option value="Электромонтаж"><option value="Контроль качества"><option value="Подготовка к выдаче"></datalist></div>
+<div class="span-2" id="station-hint"></div>
+<div class="client-tools span-2"><div class="field"><label id="order-client-label" for="order-client">Клиент *</label><select id="order-client" name="clientId" required><option value="">Выберите клиента</option></select></div><div class="client-actions"><button class="button" id="edit-order-client" type="button">Карточка клиента</button><button class="button" id="client-from-order" type="button">+ Новый</button></div></div><div class="field span-2"><label for="order-vehicle">Машина / объект работ *</label><input id="order-vehicle" name="vehicle" required maxlength="200" placeholder="Марка, модель, исполнение"></div><div class="field"><label for="order-plate">Госномер</label><input id="order-plate" name="plate" maxlength="40" placeholder="Номер автомобиля"></div><div class="field"><label for="order-vin">VIN / номер шасси</label><input id="order-vin" name="vin" maxlength="60" placeholder="Для точного подбора деталей"></div><div class="field span-2"><label for="order-work" id="order-work-label">Работы и комплектация</label><textarea id="order-work" name="workDescription" maxlength="4000" placeholder="Перечислите работы, параметры и пожелания клиента"></textarea></div><div class="field"><label for="order-due">Плановая дата готовности</label><input id="order-due" name="dueDate" type="date"></div><div class="field"><label for="order-completed">Дата завершения / продажи</label><input id="order-completed" name="completedDate" type="date"></div><div class="field"><label id="order-price-label" for="order-price">Цена для клиента, ₽</label><input id="order-price" name="price" type="text" inputmode="decimal" placeholder="Сумма или пока пусто"></div></div><fieldset id="resale-fields" class="form-section" hidden><legend>Собственная машина для перепродажи</legend><p class="small muted">Покупка машины → переоборудование своими средствами → продажа. Покупателя можно указать позже.</p><div class="form-grid"><div class="field"><label for="order-purchase-price">Стоимость покупки машины, ₽</label><input id="order-purchase-price" name="purchasePrice" type="text" inputmode="decimal" placeholder="Фактическая цена приобретения"></div><div class="field"><label for="order-purchase-date">Дата покупки</label><input id="order-purchase-date" name="purchaseDate" type="date"></div></div></fieldset><fieldset class="form-section"><legend>Работы и дополнительные расходы</legend><div class="form-grid"><div class="field"><label for="order-est-labor">Смета: оплата труда, ₽</label><input id="order-est-labor" name="estimatedLabor" type="text" inputmode="decimal" placeholder="Сумма или 0"></div><div class="field"><label for="order-act-labor">Факт: оплата труда, ₽</label><input id="order-act-labor" name="actualLabor" type="text" inputmode="decimal" placeholder="Сумма или 0"></div><div class="field"><label for="order-est-other">Смета: прочие расходы, ₽</label><input id="order-est-other" name="estimatedOther" type="text" inputmode="decimal" placeholder="Без повторения материалов"></div><div class="field"><label for="order-act-other">Факт: прочие расходы, ₽</label><input id="order-act-other" name="actualOther" type="text" inputmode="decimal" placeholder="Без повторения материалов"></div></div><label class="checkbox-row"><input type="checkbox" name="materialsComplete">Все материалы и расходники внесены</label><p class="check-help">Отметьте после добавления полного списка, в том числе если материалы не нужны.</p><label class="checkbox-row"><input type="checkbox" name="costsComplete">Фактические расходы по заказу проверены</label><p class="check-help">Проверьте полученные материалы, труд и прочие расходы. Для отсутствующих расходов укажите 0.</p></fieldset><div class="small muted" id="order-cost-note"></div><button type="button" class="button" id="order-cost-open" hidden>Сверить расходы по строкам</button><div id="order-feedback" class="form-feedback" role="status" hidden></div><div class="form-actions"><button class="button" type="button" data-close="order-dialog">Закрыть</button><button class="button primary" type="submit" id="order-save">Сохранить заказ</button></div></form><section id="order-materials-section" hidden><div class="inline-heading"><h3 id="order-materials-title">Материалы по заказу</h3><button class="button" id="material-from-order" type="button" data-edit>+ Добавить</button></div><div id="order-materials-list"></div></section><section id="order-payments-section" hidden><div class="inline-heading"><h3>Оплаты по заказу</h3><button class="button" id="payment-from-order" type="button" data-edit>+ Внести оплату</button></div><div id="order-payments-summary" class="payment-summary"></div><div id="order-payments-list"></div><p class="inline-feedback">Авансы и возвраты меняют расчёты с клиентом. Выручка месяца учитывается по дате завершения заказа.</p></section><section id="order-proposals-section" class="order-proposals" hidden><div class="inline-heading"><h3>Предложения снабжения</h3><button class="button" id="supply-from-order" type="button" data-edit>Подобрать материалы</button></div><div id="order-proposals-list"></div></section></div></dialog>
 <dialog id="material-dialog" class="dialog" aria-labelledby="material-dialog-title"><div class="dialog-head"><div><h2 id="material-dialog-title">Материал по заказу</h2><p>Цена и количество участвуют в расчёте себестоимости</p></div><button class="close-button" type="button" data-close="material-dialog" aria-label="Закрыть">×</button></div><div class="dialog-body"><div id="material-import-note" class="notice warn" hidden style="margin-bottom:18px"></div><form id="material-form"><input type="hidden" name="id"><div class="form-grid"><div class="field span-2"><label for="material-order">Заказ / машина *</label><select id="material-order" name="orderId" required></select></div><div class="field span-2"><label for="material-name">Материал, деталь или расходник *</label><input id="material-name" name="name" required maxlength="300" placeholder="Название, артикул или спецификация"></div><div class="field"><label for="material-quantity">Количество *</label><input id="material-quantity" name="quantity" type="number" min="0.001" step="0.001" required value="1"></div><div class="field"><label for="material-unit">Единица измерения *</label><input id="material-unit" name="unit" required maxlength="30" value="шт" placeholder="шт, м, кг, л"></div><div class="field"><label for="material-price">Цена за единицу, ₽</label><input id="material-price" name="unitPrice" type="text" inputmode="decimal" placeholder="Оставьте пустым, если неизвестна"></div><div class="field"><label for="material-status">Статус *</label><select id="material-status" name="status"><option value="estimate">В смете</option><option value="ordered">Заказано</option><option value="received">Получено</option><option value="cancelled">Отменено</option></select></div><div class="field span-2"><label for="material-note">Примечание</label><textarea id="material-note" name="note" maxlength="2000" placeholder="Поставщик, срок, замена или особенности подбора"></textarea></div></div><button type="button" class="button" id="material-compare" hidden>Сравнить позицию с базой</button><div id="material-feedback" class="form-feedback" role="status" hidden></div><div class="form-actions"><button class="button" type="button" data-close="material-dialog">Закрыть</button><button id="material-to-purchase" class="button" type="button" hidden>Добавить в закупки</button><button class="button primary" type="submit">Сохранить позицию</button></div></form></div></dialog>
 <dialog id="payment-dialog" class="dialog" aria-labelledby="payment-dialog-title"><div class="dialog-head"><div><h2 id="payment-dialog-title">Оплата по заказу</h2><p id="payment-order-caption">Поступление денег или возврат клиенту</p></div><button class="close-button" type="button" data-close="payment-dialog" aria-label="Закрыть">×</button></div><div class="dialog-body"><form id="payment-form"><input name="id" type="hidden"><input name="orderId" type="hidden"><div class="form-grid"><div class="field"><label for="payment-type">Операция</label><select id="payment-type" name="type"><option value="payment">Оплата от клиента</option><option value="refund">Возврат клиенту</option></select></div><div class="field"><label for="payment-date">Дата *</label><input id="payment-date" name="date" type="date" required></div><div class="field span-2"><label for="payment-amount">Сумма, ₽ *</label><input id="payment-amount" name="amount" type="text" inputmode="decimal" required placeholder="Сумма операции"></div><div class="field span-2"><label for="payment-note">Примечание</label><textarea id="payment-note" name="note" maxlength="2000" placeholder="Аванс, окончательный расчёт, основание возврата"></textarea></div></div><p class="field-hint">Возврат не может превышать сумму полученных оплат по этому заказу.</p><div id="payment-feedback" class="form-feedback" role="status" hidden></div><div class="form-actions"><button class="button" type="button" data-close="payment-dialog">Закрыть</button><button class="button primary" type="submit">Сохранить операцию</button></div></form></div></dialog>
 <script>
@@ -896,9 +1046,10 @@ const state={data:null,section:CURRENT_USER.role==='owner'?'overview':'direction
 const floorNonce=document.currentScript.nonce;
 let floorScene=null,floorPending=false,floorSpeed=1,floorCamera='all';
 const floorDialog=$('floor-dialog');
-const floorOptions=[{id:'site',name:'Всё предприятие'},...DIRECTIONS];
+const floorOptions=[{id:'site',name:'Всё предприятие'},{id:'welding',name:'Сварка'},...DIRECTIONS];
 const floorCatalog={
-  site:{note:'Все шесть участков работают одновременно. Нажмите на участок, чтобы открыть его в 3D.',cameras:{all:'Панорама',top:'Сверху',shop:'Цеха',yard:'Площадка'}},
+  site:{note:'Нажмите на номер, чтобы открыть заказ. Пунктир означает, что точный цех ещё не указан.',cameras:{all:'Панорама',top:'Сверху',shop:'Цеха',yard:'Площадка'}},
+  welding:{note:'Четыре сварочных поста и стоянка. Нажмите на номер, чтобы открыть заказ. Пустой пост можно назначить в карточке.',cameras:{all:'Весь цех',posts:'Посты',queue:'Стоянка',top:'Сверху'}},
   platforms:{note:'Сборка платформы эвакуатора, сварка и подача деталей.',cameras:{all:'Весь цех',truck:'Платформа',weld:'Сварка',crane:'Кран-балка',lift:'Погрузчик'}},
   paint:{note:'Распылитель наносит краску на боковую дверь фургона.',cameras:{all:'Вся камера',body:'Фургон',gun:'Краскопульт',fans:'Вентиляция'}},
   pneuma:{note:'Стенд показывает работу пневмобаллонов и изменение давления.',cameras:{all:'Весь стенд',bellows:'Пневмобаллоны',pressure:'Манометр',compressor:'Компрессор'}},
@@ -947,6 +1098,7 @@ function selectFloor(id){
     if(floorScene)floorScene.setDirection(id);
     floorDirection=id;floorCamera='all';
     floorCameraButtons();
+    updateFloorPins();
   }
   highlightFloor();
 }
@@ -966,14 +1118,246 @@ floorCameraButtons();
 function floorOrders(records){
   return DIRECTIONS.map(({id})=>records.filter(o=>o.direction===id&&matchesOrderFilter(o,'active')).length);
 }
+// The private page renders order numbers, locations and stages. Only occupancy
+// and queue length go into the 3D renderer, which also runs without an account.
+const postIds=['weld1','weld2','weld3','weld4'];
+const stationNames=new Map([
+  ['','Цех не указан'],['queue','Стоянка · очередь шасси'],
+  ...postIds.map((id,i)=>[id,'Сварка · пост '+(i+1)]),
+  ['welding','Сварка · без поста'],...DIRECTIONS.map(d=>[d.id,d.name])
+]);
+const floorPins=new Map();
+let liveFloor=null,baySelection=null;
+const inWelding=station=>station==='welding'||station==='queue'||postIds.includes(station);
+function floorZone(order){
+  const area=order.station||order.direction;
+  return inWelding(area)||area==='platforms'?'welding':area;
+}
+function floorStage(order){
+  return order.stage||(order.direction==='resale'&&RESALE_STATUS[order.status])||STATUS[order.status]||'Уточнить статус';
+}
+function floorPlacement(o){
+  if(o.station==='queue')return 'Стоянка · № '+liveFloor.rank.get(o.id)+' в очереди';
+  return stationNames.get(o.station)||'Цех не указан';
+}
+function productionOrders(records){
+  const active=records.filter(o=>matchesOrderFilter(o,'active'));
+  const queue=active.filter(o=>o.station==='queue').sort((a,b)=>a.queueRank-b.queueRank);
+  const rank=new Map(queue.map((o,i)=>[o.id,i+1]));
+  const posts=postIds.map(id=>active.find(o=>o.station===id));
+  const zones=new Map();
+  for(const order of active){
+    const key=floorZone(order);
+    if(!zones.has(key))zones.set(key,[]);
+    zones.get(key).push(order);
+  }
+  for(const group of zones.values())group.sort((a,b)=>Number(!a.station)-Number(!b.station));
+  return {active,queue,rank,posts,zones};
+}
 function renderFloorOrders(){
+  liveFloor=productionOrders(orders());
   const counts=floorOrders(orders());
-  $('floor-count').textContent=fmt(counts.reduce((sum,n)=>sum+n,0));
+  $('floor-count').textContent=fmt(liveFloor.active.length);
   $('floor-jobs').querySelectorAll('button').forEach((button,i)=>{
     button.querySelector('strong').textContent=fmt(counts[i]);
     button.disabled=false;
   });
+  const {posts,queue}=liveFloor;
+  $('bay-total').textContent='Назначено '+posts.filter(Boolean).length+' из 4';
+  $('bay-list').replaceChildren();
+  [...postIds,'queue'].forEach((id,i)=>{
+    const button=document.createElement('button'),o=posts[i],parking=id==='queue';
+    button.type='button';
+    button.className='bay-tile '+(parking?'parking':o?'assigned':'vacant');
+    const label=parking?'Стоянка':'Пост '+(i+1);
+    const number=parking?'В очереди · '+queue.length:o?'№ '+orderNumber(o):'Нет назначения';
+    const action=parking?(queue.length?'Первый · № '+orderNumber(queue[0]):canEdit()?'Добавить шасси':'Нет записей'):o?floorStage(o):canEdit()?'+ Назначить':'—';
+    button.innerHTML='<span>'+label+'</span><b>'+esc(number)+'</b><small>'+esc(action)+'</small>';
+    button.title=[label,number,action].join(' · ');
+    button.dataset.bay=id;
+    button.disabled=!parking&&!o&&!canEdit();
+    button.onclick=()=>openBay(id);
+    $('bay-list').append(button);
+  });
+  $('bay-note').textContent='Посты заполняются по карточкам заказов. Движения техники условны. '+(queue.length>6?'В 3D видны первые 6 шасси. Весь список откроется по кнопке «Стоянка».':'Очередь идёт по времени постановки на стоянку.');
+  renderFloorList();
+  updateFloorPins();
 }
+function filterFloorRecords(records,term){
+  const query=term.toLocaleLowerCase('ru').replace(/а/g,'a').replace(/[\s№-]/g,'');
+  if(!query)return records;
+  return records.filter(o=>[orderNumber(o),o.vehicle,o.plate,o.vin,o.stage].some(value=>
+    value&&value.toLocaleLowerCase('ru').replace(/а/g,'a').replace(/[\s№-]/g,'').includes(query)));
+}
+function drawFloorRows(container,list,assign=''){
+  container.replaceChildren();
+  if(!list.length){
+    const p=document.createElement('p');
+    p.className='floor-foot';p.textContent='Подходящих заказов нет.';
+    container.append(p);
+    return;
+  }
+  // Limit DOM work for an unfiltered long shop list, with access to every row.
+  let shown=0;
+  const more=document.createElement('button');
+  more.type='button';more.className='button';more.textContent='Показать ещё';
+  more.onclick=()=>{
+    more.remove();
+    for(const order of list.slice(shown,shown+40)){
+      const row=document.createElement('button');
+      row.type='button';row.className='floor-record';
+      const location=floorPlacement(order);
+      const status=(order.direction==='resale'&&RESALE_STATUS[order.status])||STATUS[order.status];
+      row.dataset.placed=String(!!order.station);
+      row.innerHTML='<span><b>№ '+esc(orderNumber(order))+'</b>'+esc(order.vehicle)+'</span>'+
+        '<strong>'+esc(location)+'</strong><span>'+esc(order.station?'':directionName(order.direction)+' · ')+
+        esc(order.stage?order.stage+' · '+status:status)+'</span>';
+      row.onclick=()=>openFloorRecord(order,assign);
+      container.append(row);
+    }
+    shown+=40;
+    if(shown<list.length)container.append(more);
+  };
+  more.onclick();
+}
+function renderFloorList(){
+  if(!liveFloor)return;
+  const key=$('floor-filter').value;
+  let list=liveFloor.active;
+  if(key==='queue')list=liveFloor.queue;
+  else if(key==='unknown')list=list.filter(o=>!o.station);
+  else if(key==='welding')list=list.filter(o=>inWelding(o.station));
+  else if(key!=='all')list=list.filter(o=>o.station===key);
+  list=filterFloorRecords(list,$('floor-find').value);
+  $('floor-summary').textContent=state.floorOffline?'Обновление не удалось. Показаны последние данные.':'Показано '+fmt(list.length)+' из '+fmt(liveFloor.active.length);
+  drawFloorRows($('floor-list'),list);
+  const unknown=liveFloor.active.filter(o=>!o.station).length;
+  $('floor-foot').textContent=unknown?'Без цеха · '+fmt(unknown)+'. В карточке заказа можно проверить место и этап.':'Нажмите на заказ, чтобы открыть его карточку.';
+}
+function openFloorRecord(order,assign=''){
+  if($('bay-dialog').open)$('bay-dialog').close();
+  openOrder(order.id,assign);
+}
+function showFloorGroup(label,caption,records,assign='',allowQueue=false){
+  baySelection={records,assign};
+  $('bay-label').textContent=label;
+  $('bay-caption').textContent=caption;
+  $('bay-search').value='';
+  $('bay-add').hidden=!allowQueue||!canEdit();
+  drawFloorRows($('bay-records'),records,assign);
+  showDialog('bay-dialog');
+}
+function openBay(id){
+  if(!liveFloor)return;
+  if(id==='queue'){
+    showFloorGroup('Стоянка · '+liveFloor.queue.length,'Шасси в порядке постановки в очередь. Откройте заказ для перевода на пост.',liveFloor.queue,'',true);
+    return;
+  }
+  const order=liveFloor.posts[postIds.indexOf(id)];
+  if(order){openFloorRecord(order);return}
+  if(!canEdit())return;
+  const prioritized=[...liveFloor.queue,...liveFloor.active.filter(o=>o.station!=='queue')];
+  showFloorGroup(stationNames.get(id),'Выберите заказ. Перемещение вступит в силу после сохранения карточки.',prioritized,id);
+}
+$('bay-add').onclick=()=>showFloorGroup('В очередь на сварку','Выберите заказ и сохраните новое место в карточке.',liveFloor.active.filter(o=>o.station!=='queue'),'queue');
+$('bay-search').oninput=()=>drawFloorRows($('bay-records'),filterFloorRecords(baySelection.records,$('bay-search').value),baySelection.assign);
+$('bay-dialog').addEventListener('close',()=>{baySelection=null;$('bay-records').replaceChildren()});
+$('bay-title').onclick=()=>{
+  selectFloor('welding');
+  $('floor-slot').scrollIntoView({block:'start'});
+};
+for(const item of DIRECTIONS)$('floor-filter').add(new Option(item.name,item.id));
+$('floor-find').oninput=()=>{renderFloorList();updateFloorPins()};
+$('floor-filter').onchange=renderFloorList;
+function addPin(id,title,detail,action,style=''){
+  const pin=document.createElement('button');
+  pin.type='button';pin.className='order-pin '+style;
+  pin.dataset.pin=id;
+  pin.innerHTML='<b>'+esc(title)+'</b><small>'+esc(detail)+'</small>';
+  pin.title=title+' · '+detail;
+  pin.setAttribute('aria-label',pin.title);
+  pin.onclick=action;pin.hidden=true;
+  floorPins.set(id,pin);
+  $('floor-pins').append(pin);
+}
+function projectPin(id,x,y,w,h){
+  const button=floorPins.get(id);
+  if(!button)return;
+  // Labels stay on their own anchor while the user rotates or zooms the model.
+  const compact=w<620;
+  const offscreen=x<8||x>w-8||y<0||y>h;
+  const hidden=offscreen||(id.startsWith('park')&&compact)||(id==='queue'&&!compact&&liveFloor.queue.length>0);
+  if(button.hidden!==!!hidden)button.hidden=!!hidden;
+  if(hidden)return;
+  const pad=compact?33:60;
+  const dx=Math.round(Math.max(pad,Math.min(w-pad,x)));
+  const dy=Math.round(Math.max(compact?31:50,Math.min(h-6,y)));
+  const transform='translate('+dx+'px, '+dy+'px) translate(-50%, -100%)';
+  if(button.style.transform!==transform)button.style.transform=transform;
+}
+function updateFloorPins(){
+  floorPins.clear();
+  $('floor-pins').replaceChildren();
+  const supported=['site','welding'].includes(floorDirection);
+  $('floor-tags').hidden=!supported;
+  if(!floorScene||!liveFloor||!supported)return;
+  const {posts,queue,zones}=liveFloor;
+  floorScene.setOccupancy(posts.map(o=>!o?0:o.status==='in_progress'?2:1),queue.length);
+  if(floorDirection==='site'){
+    for(const [id,records] of zones){
+      const label=id==='welding'?'Платформы и сварка':stationNames.get(id);
+      const matching=filterFloorRecords(records,$('floor-find').value);
+      const order=matching[0]||records[0];
+      const number='№ '+orderNumber(order)+(records.length>1?'  +'+(records.length-1):'');
+      const detail=floorStage(order);
+      const group=()=>showFloorGroup(label,'Точное место указано в карточке. Пунктиром отмечены заказы без назначения.',[order,...records.filter(o=>o!==order)]);
+      addPin(id,number,detail,records.length===1?()=>openFloorRecord(order):group,
+        (order.station?'':'unknown ')+(matching.length?'':'dim'));
+      const pin=floorPins.get(id);
+      pin.title=label+' · '+floorPlacement(order)+' · '+pin.title;
+      pin.setAttribute('aria-label',pin.title);
+    }
+  }else{
+    posts.forEach((order,i)=>{
+      const label='П'+(i+1);
+      addPin(postIds[i],order?label+' · '+orderNumber(order):'Пост '+(i+1),order?floorStage(order):'Не назначен',()=>openBay(postIds[i]),order?'':'vacant');
+      if(!order&&!canEdit())floorPins.get(postIds[i]).disabled=true;
+    });
+    addPin('queue','Стоянка · '+queue.length,queue.length?'Открыть очередь':'Нет назначений',()=>openBay('queue'),'parking');
+    queue.slice(0,6).forEach((order,i)=>{
+      addPin('park'+i,(i+1)+' · '+orderNumber(order),floorStage(order),()=>openFloorRecord(order),'parking');
+    });
+  }
+}
+$('floor-tags').onclick=()=>{
+  const visible=$('floor-pins').hidden;
+  $('floor-pins').hidden=!visible;
+  $('floor-tags').setAttribute('aria-pressed',String(visible));
+};
+function stationChoices(order){
+  const select=$('order-station');
+  select.replaceChildren();
+  for(const [id,text] of stationNames){
+    const occupying=liveFloor?.posts[postIds.indexOf(id)];
+    const busy=occupying&&occupying.id!==order?.id;
+    const option=new Option(busy?text+' · занят № '+orderNumber(occupying):text,id);
+    option.disabled=!!busy;
+    select.add(option);
+  }
+  select.value=order?.station||'';
+}
+function stationHint(){
+  const select=$('order-station');
+  const closed=['completed','cancelled'].includes($('order-status').value);
+  select.disabled=closed||!canEdit();
+  const id=field($('order-form'),'id').value;
+  const index=liveFloor?.rank.get(id);
+  $('station-hint').textContent=closed?'У закрытого заказа нет места на площадке.':
+    select.value==='queue'?(index?'Место в очереди · '+index:'После сохранения шасси встанет в конец очереди.'):
+    !select.value?'Без назначения на карте видно только направление.':
+    'Место на карте определяется этим полем. Если этап пуст, показан статус заказа.';
+}
+$('order-station').onchange=stationHint;
 DIRECTIONS.forEach(d=>{
   const button=document.createElement('button');
   button.type='button';button.disabled=true;
@@ -999,9 +1383,10 @@ function floorStart(){
   const fail=()=>{floorPending=false;floorStatus('Не удалось загрузить модель. Заказы доступны в списке.',true);};
   function init(){
     try{
-      floorScene=window.createProductionScene($('floor-canvas'),{direction:floorDirection,onSelect:selectFloor,onLoss:lost=>floorStatus(lost?'Восстанавливаем изображение…':'',lost)});
-      $('floor-mode').textContent=floorScene.simplified?'3D · Лайт':'3D-модель';
+      floorScene=window.createProductionScene($('floor-canvas'),{direction:floorDirection,onSelect:selectFloor,onProject:projectPin,onLoss:lost=>floorStatus(lost?'Восстанавливаем изображение…':'',lost)});
+      $('floor-mode').textContent=floorMessage();
       floorScene.setSpeed(floorSpeed);floorScene.select(floorCamera);
+      updateFloorPins();
       floorScene.active(state.section==='production');
       updateFloorPlay();floorStatus('');floorPending=false;
     }catch{fail()}
@@ -1036,7 +1421,7 @@ $('floor-expand').onclick=()=>{
   $('floor-expand').focus({preventScroll:true});
 };
 floorDialog.addEventListener('close',()=>{
-  $('floor-slot').append($('floor-player'));changeFloorSize(false);$('floor-expand').focus({preventScroll:true});
+  $('floor-slot').prepend($('floor-player'));changeFloorSize(false);$('floor-expand').focus({preventScroll:true});
 });
 function showFloor(visible){
   if(visible&&!floorScene)floorStart();
@@ -1086,7 +1471,12 @@ const canEdit=()=>!!state.data?.canEdit;
 const uuid=()=>crypto.randomUUID().replace(/-/g,'');
 const validNumber=x=>Number.isSafeInteger(x)&&Math.abs(x)<=9000000000000000;
 const shortId=id=>String(id||'').slice(0,8).toUpperCase();
-const orderNumber=order=>order?.number||shortId(order?.id);
+function orderNumber(order){
+  if(order?.number)return order.number;
+  // The six preloaded training orders share the same eight-character prefix.
+  const demo=CONFIG.preview?DIRECTIONS.findIndex(d=>order?.id==='demo_order_'+d.id):-1;
+  return demo<0?shortId(order?.id):'Т'+(101+demo);
+}
 const orderName=o=>`№ ${orderNumber(o)} · ${directionName(o.direction)} · ${o.vehicle}${o.plate?' · '+o.plate:''}`;
 const dateText=value=>value?DATE_FORMAT.format(new Date(value+'T12:00:00Z')):'—';
 function timeText(value){if(value===null||value===undefined)return '—';const v=typeof value==='number'&&value<100000000000?value*1000:value;const date=new Date(v);return Number.isNaN(date.getTime())?'—':TIME_FORMAT.format(date);}
@@ -1108,9 +1498,19 @@ function metric(label,value,note='',tone='',filter=''){const tag=filter?'button'
 function formBusy(form,busy){form.querySelectorAll('button[type=submit]').forEach(x=>{x.disabled=busy||!canEdit();if(busy){x.dataset.oldLabel=x.textContent;x.textContent='Сохранение…';}else if(x.dataset.oldLabel){x.textContent=x.dataset.oldLabel;delete x.dataset.oldLabel;}});form.setAttribute('aria-busy',String(busy));}
 async function request(path,body){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),25000);try{const response=await fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Panel':'sts','X-STS-User':CURRENT_USER.id},body:JSON.stringify(body),signal:controller.signal});let data;try{data=await response.json();}catch{data={};}if(!response.ok){const error=new Error(({400:'Проверьте обязательные поля, даты и суммы. Сервер не принял запись.',401:'Сессия истекла. Войдите в систему снова.',403:'Для этого действия недостаточно прав.',404:'Запись больше недоступна. Обновите общую базу.',409:'База изменилась на другом устройстве. Ваш ввод сохранён.',413:'Достигнут допустимый размер данных.',429:'Слишком много запросов. Подождите немного и повторите.',503:'Сервис временно недоступен. Данные не подтверждены.'})[response.status]||'Сервер не подтвердил действие. Повторите попытку.');error.status=response.status;throw error;}return data;}catch(error){if(!error.status)error.message='Не удалось получить подтверждение от сервера. Ввод сохранён. Повторите запрос — дублирование записи защищено.';throw error;}finally{clearTimeout(timer);}}
 function verifyData(data){if(!data||!Number.isInteger(data.rev)||!Array.isArray(data.clients)||!Array.isArray(data.orders)||!Array.isArray(data.materials))throw new Error('Сервер вернул неполные данные. Обновите страницу позднее.');}
-function setSync(type,text){$('sync-dot').className='syncdot'+(type?' '+type:'');$('sync-status').textContent=text;}
-async function load({manual=false,preserve=true}={}){if(state.loading||state.mutating)return;state.loading=true;$('refresh').disabled=true;setSync('',manual?'Обновляем общую базу…':'Загрузка общей базы…');try{const data=await request(workApi,{op:'load',month:$('report-month').value});verifyData(data);state.data=data;state.lastLoaded=Date.now();renderData();if(!state.scenarioInitialized||!preserve||!state.dirty.has('scenario-form'))fillScenario(data.scenario);setSync('ready','Обновлено '+timeText(Date.now())+' · версия '+data.rev);if(manual){notify(state.dirty.size?'Актуальные данные загружены. Несохранённые поля оставлены на месте; проверьте их перед сохранением.':'Данные обновлены.','success');state.conflict=false;$('conflict').hidden=true;}if(state.section==='agents')void loadSupply();if(state.section==='access')void loadAccounts();}catch(error){setSync('error','Не удалось обновить данные');notify(error.message,'error');if(!state.data){$('orders-list').innerHTML=empty('База пока недоступна','Нажмите «Обновить». Записи не будут показаны как пустые данные.');$('attention-list').innerHTML=empty('Не удалось загрузить','Проверьте подключение и повторите запрос.');}}finally{state.loading=false;$('refresh').disabled=false;}}
-async function mutate(op,payload,form,feedbackId,requestKey=form.id){if(!canEdit())throw new Error('Доступ на изменение не подтверждён.');if(state.mutating)throw new Error('Дождитесь сохранения предыдущего действия.');const signature=JSON.stringify({op,...payload});let attempt=state.pending.get(requestKey);if(!attempt||attempt.signature!==signature){attempt={signature,body:{op,rev:state.data.rev,nonce:uuid(),...payload}};state.pending.set(requestKey,attempt);}state.mutating=true;formBusy(form,true);feedback(feedbackId,'Сохраняем в общую базу…');try{const data=await request(workApi,attempt.body);verifyData(data);state.data=data;state.pending.delete(requestKey);markClean(form);state.conflict=false;$('conflict').hidden=true;renderData();setSync('ready','Сохранено '+timeText(Date.now())+' · версия '+data.rev);feedback(feedbackId,'Сохранено в общей базе.','success');return data;}catch(error){if(error.status===409){state.conflict=true;$('conflict').hidden=false;state.pending.delete(requestKey);}else if(error.status&&error.status<500)state.pending.delete(requestKey);feedback(feedbackId,error.message,'error');throw error;}finally{state.mutating=false;formBusy(form,false);}}
+function floorMessage(){
+  if(state.floorOffline)return state.data?'Данные устарели':'Нет данных';
+  return state.data?(floorScene?.simplified?'3D · Лайт':'3D')+' · '+new Date(state.lastLoaded||Date.now()).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'}):'Загрузка…';
+}
+function setSync(type,text){
+  if(type)state.floorOffline=type==='error';
+  if(type==='ready')state.lastLoaded=Date.now();
+  $('floor-mode').textContent=floorMessage();
+  $('sync-dot').className='syncdot'+(type?' '+type:'');$('sync-status').textContent=text;}
+async function load({manual=false,preserve=true}={}){if(state.loading||state.mutating)return;state.loading=true;$('refresh').disabled=true;setSync('',manual?'Обновляем общую базу…':'Загрузка общей базы…');try{const data=await request(workApi,{op:'load',month:$('report-month').value});verifyData(data);if(state.data&&data.rev<state.data.rev)return;state.data=data;state.floorOffline=false;state.lastLoaded=Date.now();renderData();if(!state.scenarioInitialized||!preserve||!state.dirty.has('scenario-form'))fillScenario(data.scenario);setSync('ready','Обновлено '+timeText(Date.now())+' · версия '+data.rev);if(manual){notify(state.dirty.size?'Актуальные данные загружены. Несохранённые поля оставлены на месте; проверьте их перед сохранением.':'Данные обновлены.','success');state.conflict=false;$('conflict').hidden=true;}if(state.section==='agents')void loadSupply();if(state.section==='access')void loadAccounts();}catch(error){setSync('error','Не удалось обновить данные');$('floor-summary').textContent=state.data?'Обновление не удалось. Показаны последние данные.':'Данные недоступны. Нажмите «Обновить».';
+  if(!state.data)$('bay-total').textContent='Нет связи с CRM';
+  notify(error.message,'error');if(!state.data){$('orders-list').innerHTML=empty('База пока недоступна','Нажмите «Обновить». Записи не будут показаны как пустые данные.');$('attention-list').innerHTML=empty('Не удалось загрузить','Проверьте подключение и повторите запрос.');}}finally{state.loading=false;$('refresh').disabled=false;}}
+async function mutate(op,payload,form,feedbackId,requestKey=form.id){if(!canEdit())throw new Error('Доступ на изменение не подтверждён.');if(state.mutating)throw new Error('Дождитесь сохранения предыдущего действия.');const signature=JSON.stringify({op,...payload});let attempt=state.pending.get(requestKey);if(!attempt||attempt.signature!==signature){attempt={signature,body:{op,rev:state.data.rev,nonce:uuid(),...payload}};state.pending.set(requestKey,attempt);}state.mutating=true;formBusy(form,true);feedback(feedbackId,'Сохраняем в общую базу…');try{const data=await request(workApi,attempt.body);verifyData(data);state.data=data;state.floorOffline=false;state.pending.delete(requestKey);markClean(form);state.conflict=false;$('conflict').hidden=true;renderData();setSync('ready','Сохранено '+timeText(Date.now())+' · версия '+data.rev);feedback(feedbackId,'Сохранено в общей базе.','success');return data;}catch(error){if(error.status===409){state.conflict=true;$('conflict').hidden=false;state.pending.delete(requestKey);}else if(error.status&&error.status<500)state.pending.delete(requestKey);feedback(feedbackId,error.message,'error');throw error;}finally{state.mutating=false;formBusy(form,false);}}
 function selectedActual(){const d=state.data;if(!isOwner()||!d?.summary)return null;if(d.summary.month===$('report-month').value)return d.summary.actual;const rows=DIRECTIONS.map(({id})=>{const os=orders().filter(o=>o.direction===id&&o.status==='completed'&&o.completedDate?.startsWith($('report-month').value+'-'));const cs=os.map(o=>d.summary.costing.find(c=>c.orderId===o.id));const incomplete=os.filter((o,i)=>o.price===null||!cs[i]?.actual?.complete).length;const revenue=os.every(o=>o.price!==null)?os.reduce((sum,o)=>sum+o.price,0):null;const cost=cs.every(c=>c?.actual?.complete)?cs.reduce((sum,c)=>sum+c.actual.total,0):null;return {id,completed:os.length,revenue,cost,incomplete,grossProfit:incomplete?null:revenue-cost};});const revenue=rows.every(r=>r.revenue!==null)?rows.reduce((s,r)=>s+r.revenue,0):null;const cost=rows.every(r=>r.cost!==null)?rows.reduce((s,r)=>s+r.cost,0):null;return {directions:rows,revenue,cost,complete:rows.every(r=>!r.incomplete),grossProfit:rows.every(r=>!r.incomplete)?revenue-cost:null};}
 function renderData(){const d=state.data;document.querySelectorAll('[data-owner]').forEach(x=>x.hidden=!isOwner());document.querySelectorAll('[data-edit]').forEach(x=>{x.hidden=d.role==='viewer';x.disabled=!canEdit();});$('hero-manager').hidden=isOwner();if(['costing','plan','access'].includes(state.section)&&!isOwner())navigate('directions');$('legacy-note').hidden=!isOwner()||!CONFIG.legacyAvailable;if(d.migration?.message)$('migration-message').textContent=d.migration.message;if(d.migration?.status==='imported')$('main').append($('legacy-note'));renderDirectionTabs();renderFloorOrders();renderOverview();renderOrders();renderClients();renderPurchases();renderCosting();renderSelections();syncReviewMaterial();renderActual();renderOrderMaterials();renderProposals();renderAgentConnection();renderIntegration();renderBackupState();renderImportState();renderAddendumState();if(isOwner()&&!state.dirty.has('scenario-form'))fillScenario(d.scenario);}
 function renderDirectionTabs(){document.querySelectorAll('#direction-tabs [data-direction]').forEach(button=>{const id=button.dataset.direction;button.setAttribute('aria-pressed',String(id===state.direction));const count=orders().filter(o=>o.direction===id&&!['completed','cancelled'].includes(o.status)).length;button.querySelector('.tab-count').textContent=fmt(count)+' в работе';});}
@@ -1390,8 +1790,18 @@ function clearForm(form,feedbackId){form.reset();markClean(form);state.pending.d
 function allowReplaceDraft(form){return !state.dirty.has(form.id)||window.confirm('В этой форме есть несохранённый ввод. Открыть другую карточку и заменить черновик?');}
 function openClient(id=null,fromOrder=false){const form=$('client-form');if(!allowReplaceDraft(form))return;const client=clients().find(c=>c.id===id);clearForm(form,'client-feedback');setFormValue(form,'id',client?.id||uuid());for(const name of ['name','phone','email','note'])setFormValue(form,name,client?.[name]||'');state.clientForOrder=fromOrder;$('client-dialog-title').textContent=client?'Карточка клиента':'Новый клиент';form.querySelectorAll('input,textarea').forEach(input=>input.disabled=!canEdit());form.querySelector('button[type=submit]').hidden=!canEdit();showDialog('client-dialog');}
 function changeOrderDirection(){const form=$('order-form'),dir=$('order-direction').value,resale=dir==='resale';$('order-picture').innerHTML=departmentArt(dir);$('resale-fields').hidden=!resale;$('order-client').required=!resale;$('order-client-label').textContent=resale?'Покупатель (можно выбрать позже)':'Клиент *';$('order-price-label').textContent=resale?'Цена продажи, ₽':'Цена для клиента, ₽';$('order-work-label').textContent=resale?'Работы по переоборудованию':['paint','pneuma','electrics'].includes(dir)?'Список работ и требования':'Работы и комплектация';$('order-work').placeholder=({paint:'Подготовка, кузовные работы, окрашиваемые элементы, цвет и покрытие',pneuma:'Комплект, точки установки, регулировки и дополнительные работы',electrics:'Симптомы, диагностика, электромонтаж, устанавливаемое оборудование',resale:'Переоборудование своими средствами, ремонт, дооснащение',towing:'Маршрут, условия погрузки, время и особенности машины'})[dir]||'Комплектация, размеры платформы, работы и пожелания клиента';$('order-materials-title').textContent=['paint','pneuma','electrics'].includes(dir)?'Материалы и расходники':'Материалы по заказу';const selected=$('order-status').value;for(const option of $('order-status').options)option.textContent=resale?RESALE_STATUS[option.value]:STATUS[option.value];$('order-status').value=selected;renderSelections();$('order-dialog-description').textContent=DIRECTIONS.find(d=>d.id===dir)?.description||'';changeOrderStatus();}
-function changeOrderStatus(){const completed=$('order-status').value==='completed';$('order-completed').required=completed;$('order-completed').disabled=!completed||!canEdit();if(!completed)$('order-completed').value='';}
-function openOrder(id=null){const form=$('order-form');if(!allowReplaceDraft(form))return;const order=orders().find(o=>o.id===id);clearForm(form,'order-feedback');setFormValue(form,'id',order?.id||uuid());const defaults={direction:state.direction,status:'draft'};for(const name of ['direction','status','vehicle','plate','vin','workDescription','dueDate','completedDate','purchaseDate'])setFormValue(form,name,order?.[name]??defaults[name]??'');for(const name of ['price','estimatedLabor','actualLabor','estimatedOther','actualOther','purchasePrice'])setFormValue(form,name,toInput(order?.[name]));for(const name of ['costsComplete','materialsComplete'])setFormValue(form,name,order?.[name]);changeOrderDirection();setFormValue(form,'clientId',order?.clientId||'');$('edit-order-client').disabled=!$('order-client').value;$('order-dialog-title').textContent=order?'Заказ · '+orderNumber(order):state.direction==='resale'?'Машина для перепродажи':'Новый заказ';const locked=!!order&&(materials().some(m=>m.orderId===order.id)||(state.data?.payments||[]).some(p=>p.orderId===order.id));$('order-direction').disabled=locked||!canEdit();form.querySelectorAll('input,textarea,select').forEach(input=>{if(input.id!=='order-direction'&&input.id!=='order-completed')input.disabled=!canEdit();});$('order-save').hidden=!canEdit();$('client-from-order').hidden=!canEdit();changeOrderStatus();renderOrderMaterials();renderOrderReview();setOrderCostMode(order);showDialog('order-dialog');}
+function changeOrderStatus(){stationHint();const completed=$('order-status').value==='completed';$('order-completed').required=completed;$('order-completed').disabled=!completed||!canEdit();if(!completed)$('order-completed').value='';}
+function openOrder(id=null,assignment=''){const form=$('order-form');if(!allowReplaceDraft(form))return;const order=orders().find(o=>o.id===id);
+  state.orderAtOpen=JSON.stringify(order);
+  clearForm(form,'order-feedback');stationChoices(order);setFormValue(form,'id',order?.id||uuid());const defaults={direction:state.direction,status:'draft'};for(const name of ['direction','status','vehicle','plate','vin','workDescription','stage','dueDate','completedDate','purchaseDate'])setFormValue(form,name,order?.[name]??defaults[name]??'');for(const name of ['price','estimatedLabor','actualLabor','estimatedOther','actualOther','purchasePrice'])setFormValue(form,name,toInput(order?.[name]));for(const name of ['costsComplete','materialsComplete'])setFormValue(form,name,order?.[name]);changeOrderDirection();setFormValue(form,'clientId',order?.clientId||'');$('edit-order-client').disabled=!$('order-client').value;$('order-dialog-title').textContent=order?'Заказ · '+orderNumber(order):state.direction==='resale'?'Машина для перепродажи':'Новый заказ';const locked=!!order&&(materials().some(m=>m.orderId===order.id)||(state.data?.payments||[]).some(p=>p.orderId===order.id));$('order-direction').disabled=locked||!canEdit();form.querySelectorAll('input,textarea,select').forEach(input=>{if(input.id!=='order-direction'&&input.id!=='order-completed')input.disabled=!canEdit();});$('order-save').hidden=!canEdit();$('client-from-order').hidden=!canEdit();changeOrderStatus();renderOrderMaterials();renderOrderReview();setOrderCostMode(order);
+  if(assignment&&canEdit()){
+    $('order-station').value=assignment;
+    stationHint();markDirty(form);
+    feedback('order-feedback','Проверьте новое место и этап. Для подтверждения сохраните заказ.');
+  }
+  showDialog('order-dialog');
+  if(assignment)$('order-stage').focus();
+}
 function renderOrderMaterials(){renderOrderReview();renderOrderPayments();renderOrderProposals();const id=field($('order-form'),'id').value,exists=orders().some(o=>o.id===id);if($('order-dialog').open)setOrderCostMode(orders().find(o=>o.id===id));$('order-materials-section').hidden=!exists;if(!exists)return;const rows=materials().filter(m=>m.orderId===id);$('order-materials-list').innerHTML=rows.length?rows.map(m=>`<div class="material-line"><div><strong>${esc(m.name)}</strong><small>${fmt(m.quantity)} ${esc(m.unit)} · ${money(m.amount)} · ${esc(materialStatus(m))}${m.importMode==='estimate_only'?' · перенесённая смета, не расход':m.importMode==='actual_only'?(m.sourceEstimateId?' · закупка по архивной смете':' · перенесённая закупочная позиция'):''}</small></div><button class="button" type="button" data-material-id="${esc(m.id)}">${canEdit()?'Изменить':'Открыть'}</button></div>`).join(''):'<p class="small muted">Пока нет материалов. Добавьте детали и расходники или подтвердите, что они не нужны.</p>';}
 function openMaterial(id=null,orderId=null){if(!orders().length){notify('Сначала создайте заказ, к которому будут привязаны материалы.','warn');navigate('directions');return;}const form=$('material-form');if(!allowReplaceDraft(form))return;const material=materials().find(m=>m.id===id);clearForm(form,'material-feedback');renderSelections();if(material&&!Array.from($('material-order').options).some(option=>option.value===material.orderId)){const parentOrder=orders().find(order=>order.id===material.orderId);if(parentOrder)$('material-order').insertAdjacentHTML('beforeend',`<option value="${esc(parentOrder.id)}">${esc(orderName(parentOrder))} · отменён</option>`);}setFormValue(form,'id',material?.id||uuid());setFormValue(form,'orderId',material?.orderId||orderId||'');for(const name of ['name','unit','status','note'])setFormValue(form,name,material?.[name]??({unit:'шт',status:'estimate'}[name]||''));setFormValue(form,'quantity',material?.quantity??1);setFormValue(form,'unitPrice',toInput(material?.unitPrice));setFormValue(form,'estimatedQuantity',material?.estimatedQuantity??'');setFormValue(form,'estimatedUnitPrice',toInput(material?.estimatedUnitPrice));const archive=material?.importMode==='estimate_only';for(const option of $('material-status').options)option.disabled=archive&&!['estimate','cancelled'].includes(option.value);$('material-estimate-fields').hidden=!material||material.importMode==='actual_only';$('material-dialog-title').textContent=material?(archive?'Архивная смета · ':'Материал · ')+shortId(material.id):'Добавить материал';form.querySelectorAll('input,textarea,select').forEach(input=>input.disabled=!canEdit());$('material-order').disabled=!!material||!canEdit()||$('cost-dialog').open;$('material-compare').hidden=true;form.querySelector('button[type=submit]').hidden=!canEdit();renderMaterialImportContext();showDialog('material-dialog');}
 function renderMaterialImportContext(){const form=$('material-form'),material=materials().find(row=>row.id===field(form,'id').value),orderId=field(form,'orderId').value,order=orders().find(row=>row.id===orderId),note=$('material-import-note'),button=$('material-to-purchase');const estimateOption=field(form,'status').querySelector('option[value=estimate]');if(estimateOption)estimateOption.textContent=material?.importMode==='actual_only'?'Статус уточняется':'В смете';const archive=material?.importMode==='estimate_only',hasArchive=materials().some(row=>row.orderId===orderId&&row.importMode==='estimate_only'&&row.status!=='cancelled');button.hidden=!archive||!canEdit();button.disabled=state.mutating||!canEdit()||!archive||material?.status==='cancelled'||order?.status==='cancelled';let text='';if(archive){const linked=materials().filter(row=>row.sourceEstimateId===material.id&&row.status!=='cancelled').length;text='Архивная смета сохраняет плановую стоимость. Нажмите «Добавить в закупки», чтобы создать отдельную позицию для фактического учёта. Исходная смета не изменится.'+(linked?' По этой смете уже создано закупочных позиций: '+fmt(linked)+'. Проверьте их перед добавлением.':'');}else if(material?.importMode==='actual_only')text=(material.sourceEstimateId?'Закупка по архивной смете.':'Перенесённая закупочная позиция.')+' После получения сумма войдёт в фактические расходы. Исходная смета ведётся отдельно.';else if(!material&&hasArchive)text='Обычная новая позиция добавляется к смете заказа. Если этот материал уже учтён в архивной смете, откройте её карточку и нажмите «Добавить в закупки», чтобы не увеличивать смету повторно.';note.textContent=text;note.hidden=!text;}
@@ -1404,7 +1814,11 @@ function readPayment(){const form=$('payment-form'),amount=parseMoney(field(form
 function renderOrderProposals(){const id=field($('order-form'),'id').value,order=orders().find(o=>o.id===id);$('order-proposals-section').hidden=!order;if(!order)return;const proposals=(state.data?.proposals||[]).filter(p=>p.orderId===id);const jobs=state.supplyRows.filter(r=>r.orderId===id&&!proposals.some(p=>p.jobId===r.id));$('supply-from-order').hidden=!canEdit();$('supply-from-order').disabled=!CONFIG.agentAvailable||order.status==='cancelled';$('order-proposals-list').innerHTML=[...proposals,...jobs].sort((a,b)=>(b.created||b.createdAt*1000||0)-(a.created||a.createdAt*1000||0)).map(row=>{const report=row.result||(row.status==='proposal'?row.text:''),links=(row.sources||[]).map(sourceLink).filter(Boolean);return `<article class="proposal"><div class="proposal-head"><h3>${esc(row.title||'Подбор материалов')}</h3>${badge(row.state||row.status||'queued')}</div><p>${timeText(row.created||row.createdAt)}</p>${report?'<div class="proposal-result">'+esc(report)+'</div>':'<p>Поручение выполняется. Предложения появятся здесь после сохранения результата.</p>'}${links.length?'<p>'+links.join(' · ')+'</p>':''}</article>`;}).join('')||'<p class="small muted">Предложения агента будут сохраняться здесь с источниками. Для нового подбора укажите точную спецификацию.</p>';}
 function startOrderSupply(){const id=field($('order-form'),'id').value,order=orders().find(o=>o.id===id);if(!order||!canEdit()||order.status==='cancelled')return;if(state.dirty.has('order-form')){feedback('order-feedback','Сначала сохраните изменения заказа, затем передайте материалы на подбор.','error');return;}const form=$('agent-form');if(!allowReplaceDraft(form))return;clearForm(form,'agent-feedback');$('agent-order').value=id;const lines=materials().filter(m=>m.orderId===id&&m.status!=='cancelled').map(m=>m.name+' — '+fmt(m.quantity)+' '+m.unit);$('agent-text').value=lines.length?('Подберите материалы: '+lines.join('; ')).slice(0,850):'';if($('agent-text').value)markDirty(form);$('order-dialog').close();navigate('agents');void loadSupply();$('agent-text').focus();}
 function validateDate(value,label){if(!value)return null;const d=new Date(value+'T12:00:00Z');if(!/^20\d{2}-\d{2}-\d{2}$/.test(value)||Number.isNaN(d.getTime())||d.toISOString().slice(0,10)!==value)throw new Error(label+': проверьте дату.');return value;}
-function readOrder(){const f=$('order-form'),record={};for(const name of ['id','direction','vehicle','plate','vin','workDescription','status'])record[name]=field(f,name).value.trim();record.clientId=field(f,'clientId').value||null;for(const name of ['price','estimatedLabor','actualLabor','estimatedOther','actualOther'])record[name]=parseMoney(field(f,name).value,({price:'Цена',estimatedLabor:'Труд по смете',actualLabor:'Труд по факту',estimatedOther:'Прочие расходы по смете',actualOther:'Прочие расходы по факту'})[name]);record.costsComplete=field(f,'costsComplete').checked;record.materialsComplete=field(f,'materialsComplete').checked;record.dueDate=validateDate(field(f,'dueDate').value,'Плановая дата');record.completedDate=record.status==='completed'?validateDate(field(f,'completedDate').value,'Дата завершения'):null;if(record.status==='completed'&&!record.completedDate)throw new Error('Для завершённого заказа укажите дату завершения или продажи.');record.purchasePrice=record.direction==='resale'?parseMoney(field(f,'purchasePrice').value,'Покупка машины'):null;record.purchaseDate=record.direction==='resale'?validateDate(field(f,'purchaseDate').value,'Дата покупки'):null;if(record.purchaseDate&&record.completedDate&&record.purchaseDate>record.completedDate)throw new Error('Дата продажи не может быть раньше даты покупки.');if(!record.vehicle)throw new Error('Укажите машину или объект работ.');if(record.direction!=='resale'&&!record.clientId)throw new Error('Выберите клиента для заказа.');return record;}
+function readOrder(){const f=$('order-form'),record={};for(const name of ['id','direction','vehicle','plate','vin','workDescription','status'])record[name]=field(f,name).value.trim();record.clientId=field(f,'clientId').value||null;
+  record.station=$('order-station').disabled?'':$('order-station').value;
+  record.stage=$('order-stage').value.trim();
+  if(postIds.includes(record.station)&&orders().some(o=>o.id!==record.id&&o.station===record.station&&matchesOrderFilter(o,'active')))throw new Error('Пост уже назначен другому заказу. Выберите другой.');
+  for(const name of ['price','estimatedLabor','actualLabor','estimatedOther','actualOther'])record[name]=parseMoney(field(f,name).value,({price:'Цена',estimatedLabor:'Труд по смете',actualLabor:'Труд по факту',estimatedOther:'Прочие расходы по смете',actualOther:'Прочие расходы по факту'})[name]);record.costsComplete=field(f,'costsComplete').checked;record.materialsComplete=field(f,'materialsComplete').checked;record.dueDate=validateDate(field(f,'dueDate').value,'Плановая дата');record.completedDate=record.status==='completed'?validateDate(field(f,'completedDate').value,'Дата завершения'):null;if(record.status==='completed'&&!record.completedDate)throw new Error('Для завершённого заказа укажите дату завершения или продажи.');record.purchasePrice=record.direction==='resale'?parseMoney(field(f,'purchasePrice').value,'Покупка машины'):null;record.purchaseDate=record.direction==='resale'?validateDate(field(f,'purchaseDate').value,'Дата покупки'):null;if(record.purchaseDate&&record.completedDate&&record.purchaseDate>record.completedDate)throw new Error('Дата продажи не может быть раньше даты покупки.');if(!record.vehicle)throw new Error('Укажите машину или объект работ.');if(record.direction!=='resale'&&!record.clientId)throw new Error('Выберите клиента для заказа.');return record;}
 function readMaterial(){const f=$('material-form');const record={id:field(f,'id').value,orderId:field(f,'orderId').value,name:field(f,'name').value.trim(),quantity:parseQuantity(field(f,'quantity').value,'Количество'),unit:field(f,'unit').value.trim(),unitPrice:parseMoney(field(f,'unitPrice').value,'Цена за единицу'),status:field(f,'status').value,note:field(f,'note').value.trim()};if(materials().some(m=>m.id===record.id)){record.estimatedQuantity=parseQuantity(field(f,'estimatedQuantity').value,'Количество по смете',true);record.estimatedUnitPrice=parseMoney(field(f,'estimatedUnitPrice').value,'Цена по смете');}if(!record.orderId||!record.name||!record.unit)throw new Error('Выберите заказ и заполните название и единицу измерения.');return record;}
 function renderAgentConnection(message=''){const available=!!CONFIG.agentAvailable;$('agent-connection').innerHTML=available?`<span class="status ${state.supplyLoaded?'ready':'pending'}">${state.supplyLoaded?'Очередь доступна':'Подключение настроено'}</span><span class="muted small">${esc(message||'Результат появится после выполнения поручения')}</span>`:'<span class="status error">Подбор недоступен</span><span class="muted small">На сервере не настроен обработчик снабжения.</span>';$('agent-submit').disabled=!available||!canEdit();}
 function sourceLink(value){const url=typeof value==='string'?value:value?.url;try{const parsed=new URL(url);if(parsed.protocol!=='https:')return '';return `<a href="${esc(parsed.href)}" target="_blank" rel="noopener noreferrer">${esc(typeof value==='object'&&value.label?value.label:parsed.hostname)}</a>`;}catch{return '';}}
@@ -1441,7 +1855,7 @@ function setOrderCostMode(order){
   const check=field(form,'costsComplete');
   if(reviewed){
     for(const key of ['actualLabor','actualOther','costsComplete']){
-      setFormValue(form,key,order[key]);
+      setFormValue(form,key,key==='costsComplete'?order[key]:toInput(order[key]));
       field(form,key).disabled=true;
     }
   }else{
@@ -1506,7 +1920,34 @@ for(const id of ['cost-accept','cost-reset'])$(id).addEventListener('click',()=>
 
 document.querySelectorAll('form').forEach(form=>{form.addEventListener('input',()=>{if(['client-form','order-form','material-form','payment-form','scenario-form','agent-form'].includes(form.id))markDirty(form);if(form.id==='scenario-form'){$('scenario-status').textContent='Есть изменения';taxFields();renderForecast();}});form.addEventListener('change',()=>{if(['client-form','order-form','material-form','payment-form','scenario-form','agent-form'].includes(form.id))markDirty(form);if(form.id==='scenario-form'){taxFields();renderForecast();}});});
 $('client-form').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget;if(!form.reportValidity())return;try{const record={};for(const name of ['id','name','phone','email','note'])record[name]=field(form,name).value.trim();await mutate('upsertClient',{record},form,'client-feedback');$('client-dialog').close();if(state.clientForOrder){$('order-client').value=record.id;$('edit-order-client').disabled=false;markDirty($('order-form'));}notify('Клиент сохранён. Его карточка доступна во всех направлениях.','success');}catch(error){feedback('client-feedback',error.message,'error');}});
-$('order-form').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget;if(!form.reportValidity())return;try{const record=readOrder();await mutate('upsertOrder',{record},form,'order-feedback');$('order-dialog-title').textContent='Заказ · '+orderNumber(orders().find(order=>order.id===record.id)||record);renderOrderMaterials();notify('Заказ сохранён. Рабочие списки и фактические показатели обновлены.','success');}catch(error){feedback('order-feedback',error.message,'error');}});
+$('order-dialog').addEventListener('cancel',e=>{if(state.savingOrder)e.preventDefault()});
+$('order-form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const form=event.currentTarget,dialog=$('order-dialog');
+  if(state.savingOrder||!form.reportValidity()||!canEdit())return;
+  try{
+    const record=readOrder();
+    // A background load that started before the dialog opened can finish later.
+    // Do not save an older copy of this order against the newly loaded revision.
+    if(state.orderAtOpen!==JSON.stringify(orders().find(o=>o.id===record.id))){
+      throw new Error('Этот заказ уже изменился. Откройте его заново и проверьте место и этап перед сохранением.');
+    }
+    state.savingOrder=true;
+    dialog.inert=true;
+    await mutate('upsertOrder',{record},form,'order-feedback');
+    const saved=orders().find(o=>o.id===record.id);
+    state.orderAtOpen=JSON.stringify(saved);
+    stationChoices(saved);stationHint();
+    $('order-dialog-title').textContent='Заказ · '+orderNumber(saved||record);
+    renderOrderMaterials();
+    notify('Заказ сохранён. Рабочие списки и фактические показатели обновлены.','success');
+  }catch(error){
+    feedback('order-feedback',error.status===409?'Записи изменились или пост уже занят. Обновите общую базу и проверьте назначение.':error.message,'error');
+  }finally{
+    dialog.inert=false;
+    state.savingOrder=false;
+  }
+});
 $('material-form').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget;if(!form.reportValidity())return;try{const record=readMaterial();await mutate('upsertMaterial',{record},form,'material-feedback');$('material-dialog').close();renderOrderMaterials();notify('Материал сохранён и привязан к заказу.','success');}catch(error){
   if(error.status===409&&$('cost-dialog').open){
     $('material-compare').hidden=false;
@@ -1539,7 +1980,7 @@ if(CONFIG.preview){const preview=document.createElement('div');preview.className
 window.addEventListener('beforeunload',event=>{if(state.dirty.size){event.preventDefault();event.returnValue='';}});
 document.querySelectorAll('[data-edit]').forEach(x=>x.disabled=true);renderAgentConnection();renderForecast();
 void load();
-setInterval(()=>{if(!document.hidden&&!document.querySelector('dialog[open]')&&!state.dirty.size&&!state.loading&&!state.mutating)void load();},60000);
+setInterval(()=>{if(!document.hidden&&!document.querySelector('dialog[open]:not(#floor-dialog)')&&!state.dirty.size&&!state.loading&&!state.mutating)void load();},60000);
 </script>
 </body>
 </html>

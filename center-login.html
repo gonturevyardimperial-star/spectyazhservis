@@ -179,7 +179,7 @@ form.onsubmit=async e=>{
   const r=await fetch('/api/login',{method:'POST',headers:{'X-Panel':'sts','Content-Type':'application/json'},body,redirect:'error',cache:'no-store'})
   if(!r.ok){msg.textContent=r.status===401?'Проверьте логин и пароль.':r.status===429?'Слишком много попыток. Повторите через пять минут.':'Сервис временно недоступен.';return}
   form.reset()
-  if(/^#production(?:\/(?:site|platforms|paint|pneuma|resale|towing|electrics))?$/.test(location.hash)){
+  if(/^#production(?:\/(?:site|welding|platforms|paint|pneuma|resale|towing|electrics))?$/.test(location.hash)){
    // Request the authenticated page, keeping preview links in their own database.
    if(['/workspace','/workspace/','/preview/owner','/preview/manager','/preview/viewer'].includes(location.pathname))location.reload()
    else location.replace('/workspace'+location.hash)

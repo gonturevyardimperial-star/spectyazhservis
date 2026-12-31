@@ -518,3 +518,48 @@ test('Прежние фактические суммы переносятся в
   assert.deepEqual(serial(materialFacts([{status:'ordered',amount:900},{status:'received',amount:null},
     {status:'received',amount:0},{status:'received',amount:101}])),{total:101,known:2,pending:1,noPrice:1})
 })
+
+test('План цехов различает направление, подтверждённое место, очередь и закрытый заказ', () => {
+  const view = browserFunctions(['matchesOrderFilter'], {
+    DIRECTIONS, STATUS: { waiting_parts: 'Ждём материалы' }, RESALE_STATUS: {},
+    orderNumber: order => order.number
+  })
+  runInContext(source.slice(source.indexOf('const postIds='), source.indexOf('function renderFloorOrders(')), view)
+  runInContext(source.slice(source.indexOf('function filterFloorRecords('), source.indexOf('function drawFloorRows(')), view)
+  const records = [
+    { id: 'later', number: 'УЧ-02', direction: 'platforms', station: 'queue', queueRank: 8, status: 'draft' },
+    { id: 'unknown', number: 'А-987', direction: 'platforms', status: 'waiting_parts' },
+    { id: 'paint', direction: 'platforms', station: 'paint', status: 'in_progress', stage: 'Грунт' },
+    { id: 'assigned', direction: 'resale', station: 'weld3', status: 'in_progress' },
+    { id: 'earlier', direction: 'platforms', station: 'queue', queueRank: 4, status: 'draft' },
+    { id: 'archived', direction: 'platforms', station: 'weld1', status: 'completed' },
+    { id: 'cancelled', direction: 'towing', status: 'cancelled' }
+  ]
+  const floor = view.productionOrders(records)
+  assert.equal(floor.active.length, 5)
+  assert.equal(floor.queue[0].id, 'earlier')
+  assert.equal(floor.rank.get('later'), 2)
+  assert.deepEqual(Array.from(floor.posts, order => order?.id), [undefined, undefined, 'assigned', undefined])
+  assert.equal(floor.zones.get('paint')[0].id, 'paint')
+  assert.equal(floor.zones.get('welding').length, 4)
+  assert.equal(view.floorPlacement(records[1]), 'Цех не указан')
+  assert.equal(view.floorStage(records[1]), 'Ждём материалы')
+  assert.equal(view.floorStage(records[2]), 'Грунт')
+  assert.equal(view.filterFloorRecords(floor.active, 'a987')[0].id, 'unknown')
+})
+
+test('При смене поста карточка не меняет единицы учтённых расходов', () => {
+  const fields = { actualLabor: {}, actualOther: {}, costsComplete: { type: 'checkbox' } }
+  const view = browserFunctions(['toInput', 'parseMoney', 'setFormValue'], {
+    $: () => ({}), field: (_, key) => fields[key], isOwner: () => false,
+    validNumber: Number.isSafeInteger
+  })
+  runInContext(source.slice(source.indexOf('function setOrderCostMode('), source.indexOf("$('order-cost-open').addEventListener")), view)
+  const row = { hasCostReview: true, actualLabor: 12345, actualOther: 800, costsComplete: true }
+  view.setOrderCostMode(row)
+  for (const key of ['actualLabor', 'actualOther']) {
+    assert.equal(fields[key].disabled, true)
+    assert.equal(view.parseMoney(fields[key].value), row[key])
+  }
+  assert.equal(fields.costsComplete.checked, true)
+})

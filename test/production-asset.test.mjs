@@ -75,7 +75,7 @@ async function workshopHarness(){
     assert.ok(pixels.some(value=>value!==0))
     return pixels
   }
-  return {create:(direction,onSelect)=>window.createProductionScene(canvas(),{direction,onSelect}),pointer,step,get next(){return next}}
+  return {create:(direction,onSelect,onProject)=>window.createProductionScene(canvas(),{direction,onSelect,onProject}),pointer,step,get next(){return next}}
 }
 
 test('Без WebGL модель рисует пять ракурсов, учитывает паузу и прекращает работу вне раздела',async()=>{
@@ -111,7 +111,7 @@ test('Общая сцена и все направления CRM имеют пр
   const html=readFileSync(new URL('../workspace.html',import.meta.url),'utf8')
   const definitions=html.slice(html.indexOf('const floorCatalog='),html.indexOf('let floorDirection='))
   const {catalog,route}=runInNewContext(definitions+';({catalog:floorCatalog,route:floorRoute})')
-  const options=[{id:'site'},...DIRECTIONS]
+  const options=[{id:'site'},{id:'welding'},...DIRECTIONS]
   assert.deepEqual(Object.keys(catalog),options.map(d=>d.id))
   assert.equal(route('#production/site'),'site')
   assert.equal(route('#production'),'platforms')
@@ -126,6 +126,7 @@ test('Общая сцена и все направления CRM имеют пр
     assert.equal(scene.setDirection(id),true)
     assert.equal(scene.direction,id)
     assert.equal(scene.playing,false)
+    if(id==='welding')scene.setOccupancy([2,1,2,0],3)
     const keys=Object.keys(catalog[id].cameras)
     assert.deepEqual(Array.from(scene.cameras),keys)
     assert.ok(keys.length>=4)
@@ -154,7 +155,7 @@ test('Панорама различает все участки, фон и по�
   scene.active(true)
   step()
   const areas=[
-    ['paint',.22,.33],['platforms',.48,.29],['pneuma',.72,.24],
+    ['paint',.22,.33],['welding',.48,.29],['pneuma',.72,.24],
     ['resale',.28,.72],['towing',.53,.67],['electrics',.79,.60]
   ]
   for(const [id,x,y] of areas){
@@ -168,5 +169,28 @@ test('Панорама различает все участки, фон и по�
   pointer('move',.48,.29)
   pointer('up',.48,.29)
   assert.equal(hits.length,areas.length)
+  scene.dispose()
+})
+
+test('Посты и стоянка перестраиваются на паузе, даже при переходе из общей сцены',async()=>{
+  const {create,step}=await workshopHarness(),positions=new Map()
+  const scene=create('site',null,(id,x,y,w,h)=>positions.set(id,x>0&&x<w&&y>0&&y<h))
+  scene.active(true)
+  const empty=step()
+  assert.equal(positions.size,6)
+  assert.ok(positions.get('welding'))
+  scene.setOccupancy([2,0,1,2],3)
+  assert.ok(!step().equals(empty))
+  positions.clear()
+  scene.setDirection('welding')
+  const occupied=step()
+  for(const name of ['weld1','weld2','weld3','weld4','queue'])assert.ok(positions.get(name),name)
+  scene.setOccupancy([2,0,1,2],0)
+  const noQueue=step()
+  assert.ok(!noQueue.equals(occupied))
+  scene.setOccupancy([0,0,0,0],0)
+  assert.ok(!step().equals(noQueue))
+  scene.setDirection('site')
+  assert.ok(step().equals(empty))
   scene.dispose()
 })

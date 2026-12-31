@@ -10,7 +10,10 @@ export const DIRECTIONS = Object.freeze([
   {id:'towing',name:'Эвакуация'}, {id:'electrics',name:'Электрика'}
 ])
 const directionIds = DIRECTIONS.map(x=>x.id)
+const weldingPosts = ['weld1','weld2','weld3','weld4']
+const stations = ['',...directionIds,'welding',...weldingPosts,'queue']
 const orderStatuses = ['draft','in_progress','waiting_parts','ready','completed','cancelled']
+const activeOrder = order=>order.status!=='completed'&&order.status!=='cancelled'
 const materialStatuses = ['estimate','ordered','received','cancelled']
 const MAX_MONEY = 1_000_000_000_000
 const MAX_TOTAL = 9_000_000_000_000_000
@@ -81,8 +84,29 @@ function reopenReview(order){
   order.costsComplete=false
   order.costReview.noMaterials=false
 }
+function applyProduction(record,raw,previous,state){
+  // Absent fields are edits from older clients. Keep empty fields out of v1 exports.
+  const stage=Object.hasOwn(raw,'stage')?raw.stage:previous?.stage??''
+  check(typeof stage==='string'&&!/[\r\n\v\f\u0085\u2028\u2029]/.test(stage))
+  const trimmed=text(stage.trim(),80)
+  if(trimmed)record.stage=trimmed
+
+  const previousStation=previous&&activeOrder(previous)?previous.station??'':''
+  const station=Object.hasOwn(raw,'station')?raw.station:previousStation
+  check(stations.includes(station))
+  if(!station||!activeOrder(record))return
+  if(weldingPosts.includes(station)){
+    check(!state.orders.some(row=>row.id!==record.id&&row.station===station&&activeOrder(row)),409)
+  }
+  record.station=station
+  if(station==='queue'){
+    // Each committed upsert advances the shared revision once, even within a second.
+    record.queueRank=previousStation==='queue'?previous.queueRank:state.rev+1
+    check(count(record.queueRank)&&record.queueRank>0,503)
+  }
+}
 function orderRecord(raw,state){
-  check(shape(raw,['id','direction','clientId','vehicle','plate','vin','workDescription','status','price','estimatedLabor','actualLabor','estimatedOther','actualOther','costsComplete','materialsComplete','dueDate','completedDate','purchasePrice','purchaseDate'])&&idOK(raw.id))
+  check(shape(raw,['id','direction','clientId','vehicle','plate','vin','workDescription','status','station','stage','price','estimatedLabor','actualLabor','estimatedOther','actualOther','costsComplete','materialsComplete','dueDate','completedDate','purchasePrice','purchaseDate'])&&idOK(raw.id))
   check(directionIds.includes(raw.direction)&&orderStatuses.includes(raw.status))
   check(raw.clientId===null||idOK(raw.clientId)&&state.clients.some(x=>x.id===raw.clientId))
   check(raw.direction==='resale'||raw.clientId!==null)
@@ -119,6 +143,7 @@ function orderRecord(raw,state){
     // Imported budgets alone cannot establish that materials cost zero.
     check(state.materials.some(row=>row.orderId===record.id&&actualMaterial(row)))
   }
+  applyProduction(record,raw,previous,state)
   return record
 }
 function materialRecord(raw,state){
@@ -395,6 +420,8 @@ function applyLegacyImport(state,payload,actor,at){
     check(!numbers.has(number));numbers.add(number)
     check(Array.isArray(reviewNotes)&&reviewNotes.length<=30)
     check(money(openingPaid)&&openingPaid!==null)
+    // Legacy files cannot assign current production stages, stations or queue positions.
+    check(!Object.hasOwn(record,'station')&&!Object.hasOwn(record,'stage'))
     // Historical estimates and partial purchases never attest complete actual costs.
     check(record.costsComplete===false&&record.actualLabor===null&&record.actualOther===null)
     const order=orderRecord(record,state)
