@@ -111,9 +111,10 @@ test('Общая сцена и все направления CRM имеют пр
   const html=readFileSync(new URL('../workspace.html',import.meta.url),'utf8')
   const definitions=html.slice(html.indexOf('const floorCatalog='),html.indexOf('let floorDirection='))
   const {catalog,route}=runInNewContext(definitions+';({catalog:floorCatalog,route:floorRoute})')
-  const options=[{id:'site'},{id:'welding'},...DIRECTIONS]
+  const options=[{id:'site'},{id:'welding'},...DIRECTIONS,{id:'fleet'}]
   assert.deepEqual(Object.keys(catalog),options.map(d=>d.id))
   assert.equal(route('#production/site'),'site')
+  assert.equal(route('#production/parking'),'site')
   assert.equal(route('#production'),'platforms')
   assert.equal(route('#production/constructor'),null)
   assert.equal(route('#production/paint/other'),null)
@@ -144,7 +145,7 @@ test('Общая сцена и все направления CRM имеют пр
     harness.step()
   }
   assert.equal(scene.setDirection('unknown'),false)
-  assert.equal(scene.direction,'electrics')
+  assert.equal(scene.direction,'fleet')
   scene.dispose()
   assert.equal(harness.next,null)
 })
@@ -155,8 +156,8 @@ test('Панорама различает все участки, фон и по�
   scene.active(true)
   step()
   const areas=[
-    ['paint',.22,.33],['welding',.48,.29],['pneuma',.72,.24],
-    ['resale',.28,.72],['towing',.53,.67],['electrics',.79,.60]
+    ['paint',.25,.24],['welding',.48,.24],['pneuma',.74,.21],
+    ['resale',.28,.58],['towing',.51,.55],['electrics',.74,.52],['queue',.49,.83]
   ]
   for(const [id,x,y] of areas){
     pointer('down',x,y)
@@ -177,7 +178,7 @@ test('Посты и стоянка перестраиваются на пауз�
   const scene=create('site',null,(id,x,y,w,h)=>positions.set(id,x>0&&x<w&&y>0&&y<h))
   scene.active(true)
   const empty=step()
-  assert.equal(positions.size,6)
+  assert.equal(positions.size,17)
   assert.ok(positions.get('welding'))
   scene.setOccupancy([2,0,1,2],3)
   assert.ok(!step().equals(empty))
@@ -192,5 +193,58 @@ test('Посты и стоянка перестраиваются на пауз�
   assert.ok(!step().equals(noQueue))
   scene.setDirection('site')
   assert.ok(step().equals(empty))
+  scene.dispose()
+})
+
+test('Поднятое шасси не перекрывает свободный пост, отмена возвращает машину на стоянку',async()=>{
+  for(const id of ['site','welding']){
+    const {create,step}=await workshopHarness(),positions=new Map()
+    const scene=create(id,null,(spot,x,y)=>positions.set(spot,[12+x,50+y]))
+    scene.setOccupancy([0,2,0,0],2)
+    scene.active(true)
+    const baseline=step()
+    const locate=(spot,vehicle)=>{
+      const [x,y]=positions.get(spot)
+      for(let offset=0;offset<=20;offset++){
+        const point=[x,y+offset]
+        const hit=scene.hitAt(...point)
+        if(hit?.spot===spot&&hit.vehicle===vehicle)return point
+      }
+      assert.fail(id+' / '+spot)
+    }
+    const source=locate('park0',true)
+    const target=locate('weld3',false)
+    scene.carryVehicle('park0',...target)
+    assert.ok(!baseline.equals(step()))
+    assert.equal(scene.hitAt(...target)?.spot,'weld3')
+    assert.ok(!scene.hitAt(...source)?.vehicle)
+    scene.releaseVehicle()
+    assert.ok(baseline.equals(step()))
+    assert.equal(scene.hitAt(...source)?.spot,'park0')
+    assert.equal(scene.hitAt(-1,-1),null)
+    scene.dispose()
+  }
+})
+
+test('Кабина зависит от модели на стоянке, на посту и в следующем цехе без перезапуска сцены',async()=>{
+  const {create,step}=await workshopHarness(),scene=create('welding')
+  scene.active(true)
+  function distinctFrames(posts,count,models){
+    const frames=[]
+    for(const kind of [0,1,2,3,4,5,6]){
+      scene.setOccupancy(posts,count,models(kind),{paint:kind})
+      const snapshot=step()
+      assert.ok(!frames.some(previous=>previous.equals(snapshot)),scene.direction+' / '+kind)
+      frames.push(snapshot)
+    }
+    scene.setOccupancy(posts,count,models(1),{paint:1})
+    assert.ok(step().equals(frames[1]))
+  }
+  scene.select('queue')
+  distinctFrames([0,0,0,0],1,kind=>[0,0,0,0,kind])
+  scene.select('posts')
+  distinctFrames([0,0,1,0],0,kind=>[0,0,kind])
+  scene.setDirection('paint')
+  distinctFrames([0,0,0,0],0,()=>[])
   scene.dispose()
 })

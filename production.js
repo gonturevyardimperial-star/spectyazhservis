@@ -1,7 +1,7 @@
 // An original scale workshop. T is the locally bundled Three.js namespace.
 // Coordinates are in metres with +Y up, the open side of the shop faces +Z.
 'use strict'
-const steel='#25425a', dark='#132a41', silver='#a9c5d0', ice='#e2f5f8', yellow='#ffba13', teal='#04b4ab', orange='#ff671d'
+const steel='#444749', dark='#242628', silver='#b3b4b1', ice='#eeeee9', yellow='#e5b72e', teal='#436671', orange='#b94f20'
 const clamp=(x,min=0,max=1)=>Math.max(min,Math.min(x,max))
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 const moving=node=>{node.userData.moving=true;return node}
@@ -69,24 +69,24 @@ function makeKit(compact=false){
   }
   const shade=document.createElement('canvas');shade.width=shade.height=128
   const ctx=shade.getContext('2d'),gradient=ctx.createRadialGradient(64,64,5,64,64,64)
-  for(const [k,a] of [[0,.78],[.4,.62],[.75,.24],[1,0]])gradient.addColorStop(k,'rgba(8,28,54,'+a+')')
+  for(const [k,a] of [[0,.78],[.4,.62],[.75,.24],[1,0]])gradient.addColorStop(k,'rgba(16,12,10,'+a+')')
   ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128)
   const map=new T.CanvasTexture(shade)
   function shadow(parent,w,d,x,z,opacity=.7,y=.022){
     const o=mesh(parent,new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,opacity}),x,y,z)
     o.rotation.x=-Math.PI/2;o.castShadow=false;return o
   }
-  return {T,box,cyl,ball,mat,mesh,group,label,glow,beam,shadow}
+  return garageKit({T,box,cyl,ball,mat,mesh,group,label,glow,beam,shadow},compact)
 }
 
 // Bake stationary pieces relative to the nearest station or moving joint. This leaves
 // a single draw call per rigid part, even for hundreds of coloured details.
 function batch(root){
   root.updateMatrixWorld(true)
-  const batches=new Map(),material=new T.MeshLambertMaterial({vertexColors:true})
+  const batches=new Map(),material=new T.MeshPhongMaterial({vertexColors:true,specular:0x151619,shininess:29})
   function visit(o,joint){
-    if(o.userData.moving||o.userData.station)joint=o
-    if(o.isMesh && o!==joint && o.material.isMeshStandardMaterial && !o.material.map && !o.material.transparent && !o.material.emissive.getHex() && o.material.side===T.FrontSide){
+    if(o.userData.cutaway||o.userData.moving||o.userData.station||o.userData.spot||o.userData.vehicle)joint=o
+    if(o.isMesh && o!==joint && o.material.isMeshStandardMaterial && !o.material.userData.finish && !o.material.map && !o.material.transparent && !o.material.emissive.getHex() && o.material.side===T.FrontSide){
       if(!batches.has(joint))batches.set(joint,[])
       batches.get(joint).push(o)
     }
@@ -122,21 +122,12 @@ function batch(root){
 
 function buildShop(root,kit){
   const {box,cyl,group,beam,label,glow,shadow}=kit
-  const blue='#2775a6',rail='#386987',floor='#a1bdcc',lime=glow('#96ffdd'),lamp=glow('#fffddd')
+  const blue='#43505c',rail='#555454',lime=glow('#baa98e'),lamp=glow('#fffddd')
   const fans=[]
-  // Cutaway foundation with recessed service lane and high-visibility markings.
-  box(root,dark,18.6,.57,12.6,0,-.52,0,.2)
-  box(root,rail,18.45,.31,12.45,0,-.28,0,.09)
-  box(root,floor,18.3,.24,12.3,0,-.12,0,.08)
-  for(let i=-8;i<=8;i+=2)box(root,'#7f9eae',.019,.005,11.98,i,.002,0)
-  for(let i=-5;i<=5;i+=2)box(root,'#7f9eae',18,.005,.019,0,.002,i)
-  box(root,'#738eaa',18.14,.01,2.52,0,.004,4.35)
+  kit.room(root)
+  box(root,kit.asphalt(),18,.01,2.52,0,.004,4.35)
   for(const z of [3.04,5.66])box(root,'#ffec93',18.05,.014,.078,0,.009,z)
   for(let x=-8.5;x<=8.6;x+=1.35)box(root,ice,.72,.012,.08,x,.009,4.35)
-  for(let x=-8.6;x<9;x+=1.05){
-    box(root,yellow,.56,.25,.034,x,-.43,6.3).rotation.z=.28
-    box(root,dark,.47,.25,.034,x+.523,-.43,6.3).rotation.z=.28
-  }
   for(const x of [-7.65,7.65])for(let i=-1;i<=1;i++)for(const dir of [-1,1]){
     box(root,ice,.1,.015,.52,x+.34*i,.013,4.35+.19*dir).rotation.y=(x<0?1:-1)*dir*.65
   }
@@ -150,38 +141,15 @@ function buildShop(root,kit){
   }
   shadow(root,13,4.4,0,0,.96)
   shadow(root,9,3.4,0,.1,.93)
-  // Back wall, glazed panels, roof truss and a roller door.
-  box(root,rail,18.24,5.68,.37,0,2.83,-5.84,.12)
-  box(root,'#c6e2eb',17.98,3.86,.18,0,3.34,-5.6)
-  box(root,teal,18,.24,.14,0,1.43,-5.46)
-  box(root,steel,18,.29,.12,0,.16,-5.51)
-  for(let i=-8.5;i<9;i+=1){
-    box(root,'#93b7c9',.045,3.72,.05,i,3.37,-5.5)
-    box(root,steel,.96,1.36,.1,i,4.42,-5.41)
-    box(root,glow('#aff5ff'),.84,1.22,.08,i,4.42,-5.34)
-    box(root,rail,.91,.05,.1,i,4.46,-5.27)
+  kit.shutter(root,-1.92,4.49,4.32)
+  for(const x of [-6.6,-1.92,3.8,7.3]){
+    box(root,steel,2.82,.11,.41,x,5.25,-5.59)
+    box(root,lamp,2.58,.075,.22,x,5.21,-5.39)
   }
-  for(const x of [-8.85,-4.55,.65,4.61,8.85]){
-    box(root,steel,.3,5.68,.41,x,2.84,-5.26,.035)
-    box(root,blue,.11,5.38,.05,x,2.84,-5.04)
-    box(root,yellow,.4,.85,.58,x,.46,-5.26,.05)
+  for(const x of [-4.33,.49]){
+    box(root,steel,.14,4.25,.25,x,2.14,-5.54)
+    for(let i=0;i<5;i++)box(root,yellow,.13,.177,.015,x,.29+i*.339,-5.405).rotation.z=.22
   }
-  for(const y of [5.21,5.71])box(root,steel,18.26,.14,.41,0,y,-5.37,.035)
-  for(let i=0;i<20;i++)beam(root,rail,[-9+i*.9,i%2?5.71:5.21,-5.25],[-8.1+i*.9,i%2?5.21:5.71,-5.25],.09)
-  for(let i=-6;i<8;i+=4){
-    box(root,dark,2.52,.17,.41,i,5.1,-4.98,.04)
-    box(root,lamp,2.25,.1,.33,i,5.03,-4.87)
-  }
-  box(root,dark,4.5,3.64,.24,-1.92,1.82,-5.26)
-  for(let i=0;i<12;i++)box(root,i===6?teal:'#5384a1',4.11,.252,.14,-1.92,.17+i*.27,-5.08,.026)
-  const glass=glow('#bdf4ff')
-  for(let i=0;i<4;i++)box(root,glass,.78,.24,.11,-3.42+i,2.06,-4.99,.05)
-  for(const x of [-4.03,.19]){
-    box(root,yellow,.14,3.5,.23,x,1.78,-5)
-    for(let j=0;j<5;j++)box(root,dark,.15,.22,.025,x,.36+j*.53,-4.88).rotation.z=.32
-  }
-  box(root,dark,3.8,.72,.22,-1.94,3.48,-4.97,.09)
-  label(root,'СТС  //  ЦЕХ  01',3.56,.54,-1.94,3.48,-4.84,yellow,dark)
   for(const x of [-7.6,-5.86]){
     const rotor=moving(group(root,x,2.72,-5.12));fans.push(rotor)
     box(root,steel,1.6,1.64,.19,x,2.72,-5.4,.06)
@@ -200,7 +168,7 @@ function buildShop(root,kit){
       const y=.18+level*1.14
       box(root,orange,3.2,.14,1.18,x,y,-4.56,.025)
       for(let i=-1;i<=1;i++){
-        const color=[yellow,teal,blue,orange,ice][(level*2+i+(x>4?2:1))%5]
+        const color=['#ab8c68','#70523f',blue,'#a67854','#807971'][(level*2+i+(x>4?2:1))%5]
         const bx=x+.96*i,h=i===1?.46:.67
         box(root,color,.82,h,.84,bx,y+h/2+.07,-4.56,.05)
         box(root,color,.88,.12,.87,bx,y+h+.05,-4.56,.02)
@@ -216,7 +184,7 @@ function buildShop(root,kit){
     cyl(root,orange,.13,.13,.043,x,1.91,-3.97)
     for(let i=0;i<2;i++)cyl(root,yellow,.25,.25,.075,x,1.15+i*.14,-3.97)
   }
-  for(const [x,z,c] of [[-6.64,-1.38,'#f4493e'],[7.93,-1.1,teal]]){
+  for(const [x,z,c] of [[-6.64,-1.38,'#872e20'],[7.93,-1.1,teal]]){
     shadow(root,3.8,1.86,x,z)
     box(root,c,1.91,1.33,.89,x,.69,z,.08)
     box(root,dark,2,.14,.94,x,1.39,z,.04)
@@ -232,8 +200,8 @@ function buildShop(root,kit){
 
 function buildTruck(parent,kit){
   const {T,group,box,cyl,mat}=kit
-  const ink='#10283d',rubber='#172532',tread='#253743',slate='#355066',steel='#7795aa',silver='#cfdfdc'
-  const aqua='#10c9b6',teal='#008889',shine='#76f3cd',sun='#ffbf36',orange='#ec7923',blue='#244f79'
+  const ink='#222224',rubber='#181715',tread='#272525',slate='#454444',steel='#858586',silver='#c5c6c6'
+  const aqua='#e6e3de',teal='#858685',shine='#f9f8f6',sun='#bf9d4c',orange='#c47524',blue='#404956'
   const base=group(parent),pi=Math.PI
   const B=(...args)=>box(base,...args)
   const glow=(a,b)=>new T.MeshStandardMaterial({color:a,emissive:b,emissiveIntensity:.65,roughness:.43})
@@ -345,7 +313,7 @@ function buildTruck(parent,kit){
   B(blue,5.79,.046,2.428,1.325,1.351,0)
   for(let i=-8;i<=8;i++)B(blue,5.565,.026,.097,1.325,1.387,i*.13)
   for(const s of [-1,1]){
-    B('#336492',5.635,.214,.087,1.325,1.277,s*1.16,.025)
+    B('#444f53',5.635,.214,.087,1.325,1.277,s*1.16,.025)
     B(steel,5.625,.022,.099,1.325,1.389,s*1.16)
     for(let j=0;j<8;j++){
       const x=-1.298+j*.695
@@ -634,11 +602,11 @@ function buildHoist(root,kit){
   for(const x of [-7.93,7.93]){
     box(root,steel,.8,.24,.8,x,.12,z,.045)
     box(root,yellow,.44,5.3,.46,x,2.77,z,.04)
-    box(root,'#db8415',.25,4.16,.033,x,3.3,z+.235)
+    box(root,'#966018',.25,4.16,.033,x,3.3,z+.235)
     for(let i=0;i<4;i++)box(root,dark,.46,.17,.48,x,.45+i*.33,z,.018)
     beam(root,yellow,[x,4.34,z],[x*.86,5.36,z],.18,.37,.025)
   }
-  box(root,'#ee9213',16.84,.49,.59,0,5.44,z,.055)
+  box(root,'#bc8321',16.84,.49,.59,0,5.44,z,.055)
   for(const y of [5.14,5.74])box(root,yellow,17,.13,.76,0,y,z,.025)
   for(let i=-8;i<=8;i++)box(root,yellow,.064,.49,.07,i,5.44,z+.32)
   for(const x of [-6.83,6.83]){
@@ -667,7 +635,7 @@ function buildHoist(root,kit){
   }
   // Slung pair of steel channels, behind the truck.
   for(const side of [-1,1]){
-    box(load,'#486888',2.93,.36,.25,0,-1.37,side*.24,.025)
+    box(load,'#4e555b',2.93,.36,.25,0,-1.37,side*.24,.025)
     for(const h of [-1.57,-1.17])box(load,silver,3,.07,.43,0,h,side*.24,.024)
   }
   const patch=shadow(carriage,4.3,1.78,0,0,.8)
@@ -745,7 +713,9 @@ function buildPlatforms(root,kit){
   const forklift=moving(kit.group(root,0,.013,4.35))
   kit.shadow(forklift,4.7,1.94,-.44,0,.96)
   kit.shadow(root,1.56,1.21,-6.1,1.1,.98)
-  const animations=[buildForeman(kit.group(root,-6.1,0,1.1),kit),buildShop(root,kit),buildTruck(root,kit),buildWelder(root,kit),buildHoist(root,kit),buildForklift(forklift,kit)]
+  const sample=kit.group(root)
+  fleetPosition(root,kit,'platforms',sample,-.36,0,0,Math.PI/2,1.42,true)
+  const animations=[buildForeman(kit.group(root,-6.1,0,1.1),kit),buildShop(root,kit),buildTruck(sample,kit),buildWelder(root,kit),buildHoist(root,kit),buildForklift(forklift,kit)]
   const views={
     all:[0,2.45,0,-.335,.46,22.58,14.4],
     truck:[-1.42,1.44,.05,-.65,.32,11.8,6.6],
@@ -762,7 +732,7 @@ function buildPlatforms(root,kit){
 }
 
 const workcells={site:buildSite,welding:buildWelding,platforms:buildPlatforms,paint:buildPaint,pneuma:buildPneuma,
-  resale:buildResale,towing:buildTowing,electrics:buildElectrics}
+  resale:buildResale,towing:buildTowing,electrics:buildElectrics,fleet:buildFleetGallery}
 
 function disposeModel(node){
   const resources=new Set()
@@ -784,30 +754,115 @@ window.createProductionScene=function(canvas,{onLoss,onSelect,onProject,directio
     renderer.setClearColor(0x000000,0)
     renderer.shadowMap.enabled=true
     renderer.shadowMap.type=T.PCFShadowMap
-    const key=new T.DirectionalLight('#fff1d2',2.24)
-    key.position.set(-5.4,11,6.8);key.castShadow=true
+    scene.environment=studioWindows()
+    scene.environmentIntensity=.58
+    const key=new T.DirectionalLight('#fff1dd',2.03)
+    key.position.set(-4.2,12.5,5.85);key.castShadow=true
     Object.assign(key.shadow.camera,{left:-12,right:12,bottom:-11,top:11,near:.5,far:36})
-    key.shadow.mapSize.set(1024,1024);key.shadow.normalBias=.021;key.shadow.bias=-.00032
-    const rim=new T.DirectionalLight('#b7e7ff',1.22);rim.position.set(6,7,-4)
-    scene.add(new T.HemisphereLight('#fffaff','#b5defa',1.85),key,rim)
+    key.shadow.mapSize.set(2048,2048);key.shadow.normalBias=.014;key.shadow.bias=-.00015;key.shadow.radius=3.7
+    const rim=new T.DirectionalLight('#c3e1ff',.85);rim.position.set(6,7,-4)
+    scene.add(new T.HemisphereLight('#fff6ed','#aea7a2',1.52),key,rim)
   }
-  let root,model,current,views,anchors=[]
-  let occupancy=[0,0,0,0],waiting=0
+  let root,model,current,views,anchors=[],sides=[]
+  let occupancy=[0,0,0,0],waiting=0,vehicles=[],departments={},currentKit
   const projected=new T.Vector3()
-  function setOccupancy(posts,count){
+  function refreshGeometry(){
+    if(!currentKit.changed)return
+    if(!gl){
+      renderer=makeSoftwareRenderer(canvas,root)
+      renderWidth=renderHeight=0
+    }
+    currentKit.changed=false
+  }
+  function setOccupancy(posts,count,models=[],areas={}){
+    vehicles=models.slice(0,10)
+    departments={...areas}
     occupancy=posts.slice(0,4)
     waiting=Math.min(count,6)
-    model.setOccupancy?.(occupancy,waiting)
+    model.setOccupancy?.(occupancy,waiting,vehicles)
+    for(const [id,select] of currentKit.positions)select(departments[id])
+    refreshGeometry()
+    request()
+  }
+  // Geometry lookups never carry CRM identifiers. Ignore the lifted chassis
+  // so that the post underneath it is still a valid drop target.
+  let held=null,proxy=null
+  const caster=new T.Raycaster(),ndc=new T.Vector2(),world=new T.Vector3()
+  function pointerCoords(x,y){
+    const rect=canvas.getBoundingClientRect()
+    ndc.set((x-rect.left)*2/rect.width-1,1-(y-rect.top)*2/rect.height)
+    return Math.max(Math.abs(ndc.x),Math.abs(ndc.y))<=1
+  }
+  function hitAt(x,y){
+    if(!canRun()||!pointerCoords(x,y)||!['site','welding'].includes(current))return null
+    caster.setFromCamera(ndc,camera)
+    const surfaces=[]
+    function collect(node){
+      if(!node.visible||node===held?.node)return
+      if(node.isMesh&&!node.material.transparent)surfaces.push(node)
+      for(const child of node.children)collect(child)
+    }
+    collect(root)
+    const [hit]=caster.intersectObjects(surfaces,false)
+    if(!hit)return null
+    let spot,station,vehicle=false
+    for(let node=hit.object;node;node=node.parent){
+      spot??=node.userData.spot
+      station??=node.userData.station
+      if(node.userData.vehicle)vehicle=true
+    }
+    return {spot:spot||station,station,vehicle}
+  }
+  function releaseVehicle(){
+    if(!held)return
+    held.node.position.copy(held.position)
+    held.node.visible=held.visible
+    held=null
+    request()
+  }
+  function carryVehicle(spot,x,y,code=0){
+    if(!proxy||!canRun())return
+    if(!pointerCoords(x,y)){releaseVehicle();return}
+    if(!held){
+      let node=proxy
+      if(spot)root.traverseVisible(candidate=>{
+        if(candidate.userData.vehicle&&candidate.userData.spot===spot)node=candidate
+      })
+      if(node===proxy){
+        proxy.userData.setModel(code)
+        refreshGeometry()
+      }
+      held={node,position:node.position.clone(),visible:node.visible}
+      node.visible=true
+    }
+    // Place the model in front of the hall in this orthographic view.
+    world.set(ndc.x,ndc.y,-.71).unproject(camera)
+    held.node.position.copy(held.node.parent.worldToLocal(world))
     request()
   }
   // Keep the WebGL context, lights and controls. Only the selected diorama is
   // retained. The CPU renderer's depth cache belongs to the current model.
   function setDirection(id){
     if(!Object.hasOwn(workcells,id)||id===current)return false
-    const nextRoot=new T.Group()
-    const next=workcells[id](nextRoot,makeKit(id==='site'))
-    next.setOccupancy?.(occupancy,waiting)
+    releaseVehicle()
+    const nextRoot=new T.Group(),kit=makeKit(id==='site')
+    Object.assign(kit,{vehicles:new Map(),positions:new Map(),webgl:!!gl})
+    const next=workcells[id](nextRoot,kit)
+    proxy=null
+    if(next.anchors){
+      // A movable truck represents orders from the list and animated workshops.
+      proxy=moving(kit.group(nextRoot))
+      buildFleetChassis(proxy,kit)
+      proxy.rotation.y=2.49
+      proxy.scale.setScalar(id==='site'?.51:.85)
+      proxy.visible=false
+    }
+    next.setOccupancy?.(occupancy,waiting,vehicles)
+    for(const [area,select] of kit.positions)select(departments[area])
+    currentKit=kit;kit.changed=false
     anchors=Object.entries(next.anchors||{}).map(([id,point])=>[id,new T.Vector3(...point)])
+    sides=[]
+    nextRoot.traverse(node=>{if(node.userData.cutaway)sides.push(node)})
     if(gl)batch(nextRoot)
     else renderer=makeSoftwareRenderer(canvas,nextRoot)
     if(root)disposeModel(root)
@@ -828,7 +883,7 @@ window.createProductionScene=function(canvas,{onLoss,onSelect,onProject,directio
   function resize(){
     width=canvas.clientWidth;height=canvas.clientHeight
     if(!width||!height)return
-    const ratio=Math.min(window.devicePixelRatio||1,gl?1.7:1.15,Math.sqrt(1760000/(width*height)))*quality
+    const ratio=Math.min(Math.max(window.devicePixelRatio||1,gl?1.33:1),gl?1.9:1.15,Math.sqrt(2120000/(width*height)))*quality
     requiredWidth=Math.max(1,Math.round(width*ratio))
     requiredHeight=Math.max(1,Math.round(height*ratio))
     request()
@@ -836,7 +891,7 @@ window.createProductionScene=function(canvas,{onLoss,onSelect,onProject,directio
   function cameraTarget(){
     const target=[...views[view]]
     if(view==='all' && height>width*1.23){
-      if(current==='site'){target[3]=-1.42;target[4]=.98;target[5]=16.9}
+      if(current==='site'){target[3]=-1.42;target[4]=.98;target[5]=20.1}
       else{target[3]=-.92;target[4]=.86;target[5]=22.9}
     }
     return target
@@ -856,14 +911,15 @@ window.createProductionScene=function(canvas,{onLoss,onSelect,onProject,directio
     const [x,y,z,az,el,span,minHeight]=settings
     const campus=current==='site',yawLimit=campus?1.52:1.34,pitchLimit=campus||current==='welding'?1.5:1.15
     const yaw=clamp(az+angle,-yawLimit,yawLimit),pitch=clamp(el+tilt,.105,pitchLimit)
+    for(const side of sides)side.visible=side.userData.cutaway*yaw<(view==='all'&&!['welding','towing'].includes(current)?.51:.045)
     const aspect=width/height
-    let fit=view==='all'&&!campus?Math.max(minHeight,8.35+Math.sin(pitch)*10+Math.abs(Math.sin(yaw))*5.2):minHeight
+    let fit=view==='all'&&!campus?Math.max(minHeight,6.7+Math.sin(pitch)*10.35+Math.abs(Math.sin(yaw))*5.45):minHeight
     let fitWidth=span
     if(campus&&(view==='all'||view==='top')){
       // Project the whole site onto the camera axes, including its rotated corners.
       const c=Math.cos(yaw),s=Math.abs(Math.sin(yaw))
-      fitWidth=Math.max(span,21.04*c+13.28*s)
-      fit=Math.max(fit,(13.28*c+21.04*s)*Math.sin(pitch)+2.58*Math.cos(pitch))
+      fitWidth=Math.max(span,21.04*c+16.96*s)
+      fit=Math.max(fit,(16.96*c+21.04*s)*Math.sin(pitch)+2.58*Math.cos(pitch))
     }
     const half=Math.max(fitWidth/aspect,fit)*.5/zoom
     Object.assign(camera,{left:-half*aspect,right:half*aspect,top:half,bottom:-half})
@@ -952,13 +1008,14 @@ window.createProductionScene=function(canvas,{onLoss,onSelect,onProject,directio
     active(value){active=value;sync()},
     setPlaying(value){playing=value;sync()},
     setSpeed(value){speed=value},
-    select,magnify,rotate,setDirection,setOccupancy,
+    select,magnify,rotate,setDirection,setOccupancy,hitAt,carryVehicle,releaseVehicle,
     get direction(){return current},
     get cameras(){return Object.keys(views)},
     get playing(){return playing},
     get simplified(){return !gl},
     dispose(){
       disposed=true;sync();sizeObserver.disconnect();visibility.disconnect();events.abort()
+      scene.environment?.dispose()
       disposeModel(scene)
       renderer.dispose?.()
     }
@@ -1014,6 +1071,7 @@ function makeSoftwareRenderer(canvas,root){
       xy[i+2]=m[2]*x+m[6]*y+m[10]*z+m[14]
     }
     // Canvas labels and soft contact shadows are ordinary affine planes.
+    if(mat.userData.chassis)hex=mat.color.getHex()
     if(map&&src.length===12){
       const ux=xy[3]-xy[0],uy=xy[4]-xy[1],vx=xy[6]-xy[0],vy=xy[7]-xy[1],det=ux*vy-uy*vx
       if(det<.1)return
@@ -1043,6 +1101,15 @@ function makeSoftwareRenderer(canvas,root){
       const intensity=mat.isMeshBasicMaterial?1:.67+Math.max(0,f.n.dot(light))*.48+glow
       const r=Math.min(255,(hex>>16)*intensity),g=Math.min(255,(hex>>8&255)*intensity),b=Math.min(255,(hex&255)*intensity)
       const pixel=0xff000000|b<<16|g<<8|r
+      const uv=map&&o.geometry.attributes.uv,texture=map&&textures.get(map)
+      let ux,uy,vx,vy,u0,v0
+      if(uv){
+        const du=uv.getX(j/3)-uv.getX(i/3),eu=uv.getX(k/3)-uv.getX(i/3)
+        const dv=uv.getY(i/3)-uv.getY(j/3),ev=uv.getY(i/3)-uv.getY(k/3)
+        ux=(du*cy-eu*by)*map.width/area;uy=(eu*bx-du*cx)*map.width/area
+        vx=(dv*cy-ev*by)*map.height/area;vy=(ev*bx-dv*cx)*map.height/area
+        u0=uv.getX(i/3)*map.width;v0=(1-uv.getY(i/3))*map.height
+      }
       // Walk the long edge and the two short edges at pixel centres.
       if(xy[i+1]>xy[j+1]){const n=i;i=j;j=n}
       if(xy[i+1]>xy[k+1]){const n=i;i=k;k=n}
@@ -1055,7 +1122,17 @@ function makeSoftwareRenderer(canvas,root){
         const start=Math.max(0,Math.ceil(Math.min(l,r)-.5)),stop=Math.min(w,Math.ceil(Math.max(l,r)-.5))
         let z=az+(start+.5-ax)*dzdx+(dy-ay)*dzdy
         for(let p=y*w+start,to=y*w+stop;p<to;p++,z+=dzdx){
-          if(z<depth[p]&&z>=-1){depth[p]=z;rgba[p]=pixel}
+          if(z>=depth[p]||z< -1)continue
+          depth[p]=z
+          if(!uv){rgba[p]=pixel;continue}
+          const dx=p%w+.5-ax
+          const u=clamp(Math.floor(u0+ux*dx+uy*(dy-ay)),0,map.width-1)
+          const v=clamp(Math.floor(v0+vx*dx+vy*(dy-ay)),0,map.height-1)
+          const t=4*(u+v*map.width)
+          image.data[4*p]=texture[t]*intensity
+          image.data[4*p+1]=texture[t+1]*intensity
+          image.data[4*p+2]=texture[t+2]*intensity
+          image.data[4*p+3]=255
         }
       }
     }

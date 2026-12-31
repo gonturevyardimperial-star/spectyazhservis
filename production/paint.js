@@ -1,64 +1,34 @@
 function buildPaint(root,kit){
   const {T,box,cyl,group,beam,label,glow,shadow,mesh}=kit
-  const sky='#8cbad0',blue='#397193',ceramic='#d9ebea',primer='#adc1d1',orangeRed='#ff4d31',scarlet='#d93227'
-  const led=glow('#fcffe7'),aqua=glow('#8ffff3'),gold=glow('#ffeb72')
+  const blue='#495863',ceramic='#e0dfd6',primer='#afb3b1',orangeRed='#bb402b',scarlet='#852e23'
+  const led=glow('#fffbee'),gold=glow('#ffcc70')
   const B=(...a)=>box(root,...a)
   const disc=(p,c,r,d,x,y,z,n=16)=>{
     const part=cyl(p,c,r,r,d,x,y,z,n)
     part.rotation.x=Math.PI/2
     return part
   }
-  // White-panel spray booth with a recessed extraction grate and a cutaway canopy.
-  B(dark,18.42,.61,12.41,0,-.478,0,.18)
-  B(teal,18.33,.16,12.33,0,-.212,0,.06)
-  B('#b0ccd7',18.23,.18,12.23,0,-.09,0,.057)
-  for(let i=0;i<9;i++){
-    B(ice,.023,.009,12.05,-8+i*2,.004,0)
-    if(i<7)B(ice,18.11,.009,.023,0,.004,-5.7+i*1.9)
-  }
+  // The door and two separately driven extraction fans sit on the back wall.
+  kit.room(root)
+  kit.shutter(root,0,6.6,4.62)
   for(const s of [-1,1]){
-    for(let i=0;i<5;i++)B(yellow,.44,.183,.042,6.03*s+i*.55*s,-.477,6.202).rotation.z=.34
-    B(steel,11.86,.02,.71,0,.014,-.52+1.64*s)
-    for(let i=0;i<66;i++)B('#628a9d',.072,.014,.683,-5.82+.179*i,.031,-.52+1.64*s)
-    for(const z of [-3.35,4.87])B(yellow,5.75,.019,.1,3.55*s,.014,z)
-    B(yellow,.105,.019,8.29,6.405*s,.014,.75)
-    for(let j=0;j<3;j++){
-      B(ice,.13,.017,.69,6.87*s,.014,.72*j+.43).rotation.y=.55
-      B(ice,.13,.017,.69,7.23*s,.014,.72*j+.43).rotation.y=-.55
+    const z=-.52+1.64*s
+    B(dark,11.86,.02,.71,0,.014,z)
+    for(let i=0;i<66;i++)B('#797e7e',.072,.014,.683,-5.82+.179*i,.031,z)
+    for(const zEdge of [-3.35,4.87])B(yellow,5.75,.012,.09,3.55*s,.009,zEdge)
+    B(yellow,.09,.012,8.29,6.405*s,.009,.75)
+    for(const x of [3.76,8.32]){
+      B(steel,.25,3.22,.19,x*s,2.96,-5.56,.024)
+      B(led,.126,3.02,.051,x*s,2.96,-5.45)
     }
+    // A folded duct with seams, supports and a short return to the wall.
+    B('#989e9e',1.45,1.04,.6,6.294*s,4.9,-5.24,.043)
+    for(const y of [4.67,5.26])B(steel,1.51,.067,.65,6.294*s,y,-5.24)
+    B(dark,3.3,.57,.23,6.294*s,.94,-5.56,.032)
+    for(let k=0;k<4;k++)B(silver,3.12,.038,.12,6.294*s,.741+k*.118,-5.39).rotation.x=.38
   }
-  B(dark,18.27,5.95,.36,0,2.97,-5.88,.085)
-  for(let i=-5;i<=5;i++){
-    const x=i*1.622
-    B(ceramic,1.595,5.43,.2,x,2.873,-5.65,.039)
-    B(sky,1.595,1.31,.29,x,.78,-5.57)
-    B(teal,1.607,.192,.301,x,1.428,-5.57)
-    B(blue,1.442,1.087,.14,x,4.706,-5.433,.062)
-    for(const y of [4.51,4.901])B(led,1.272,.288,.101,x,y,-5.321,.041)
-  }
-  B(steel,18.05,.221,.24,0,.16,-5.413)
-  B(teal,18.35,.221,1.271,0,5.802,-5.33,.06)
-  B(steel,18.39,.128,.16,0,5.662,-4.74,.026)
-  for(const s of [-1,1]){
-    const x=8.91*s
-    B(steel,.422,5.745,3.28,x,2.874,-4.318,.067)
-    B(ceramic,.317,5.508,2.964,x-.164*s,2.839,-4.3)
-    B(blue,.396,3.02,2.48,x-.168*s,3.497,-4.326,.056)
-    for(const dz of [-.786,0,.786])B(led,.13,2.703,.589,x-.371*s,3.509,-4.318+dz,.052)
-    B(steel,.476,5.746,.285,x,2.874,-2.682,.045)
-    B(teal,.224,5.122,.132,x,2.831,-2.498)
-    B(yellow,.58,.935,.577,x,.478,-2.707,.059)
-    B(teal,.689,.269,3.392,x,5.793,-4.251,.039)
-    B(steel,.198,5.303,.172,3.961*s,2.822,-5.324)
-    B(teal,.13,4.76,.161,3.961*s,2.822,-5.222)
-  }
-  B(dark,6.41,.94,.299,0,4.695,-5.005,.086)
-  label(root,'СТС  //  ПОКРАСКА',5.905,.718,0,4.691,-4.847,yellow,dark)
-  for(let i=-4;i<=4;i++){
-    const x=.805*i
-    B(blue,.69,2.11,.16,x,2.817,-5.401)
-    for(let k=0;k<8;k++)B(silver,.66,.146,.11,x,1.968+k*.244,-5.303).rotation.x=.31
-  }
+  B(dark,4.35,.565,.083,0,5.24,-5.63,.036)
+  label(root,'ПОКРАСКА',3.65,.43,0,5.24,-5.58,ice,dark)
   const rotors=[]
   for(const s of [-1,1]){
     const x=6.294*s,y=2.948
@@ -71,16 +41,21 @@ function buildPaint(root,kit){
     rotors.push(rotor)
     for(let j=0;j<6;j++){
       const blade=group(rotor);blade.rotation.z=Math.PI*j/3
-      box(blade,'#79d7d6',.436,.901,.105,.128,.73,0,.048).rotation.set(.08,.38,-.31)
+      box(blade,'#8c9699',.436,.901,.105,.128,.73,0,.048).rotation.set(.08,.38,-.31)
       box(blade,ice,.351,.119,.104,.235,1.096,.034,.02).rotation.set(.08,.38,-.31)
     }
     disc(root,steel,.373,.173,x,y,-4.322)
     disc(root,yellow,.236,.163,x,y,-4.23)
     for(const dx of [-1.46,1.46])for(const dy of [-1.287,1.287])disc(root,silver,.078,.078,x+dx,y+dy,-4.75,8)
-    for(let j=-1;j<=1;j++)B(j===0?led:aqua,.572,.117,.11,x+j*.686,1.05,-5.36,.026)
+    // The thin guard leaves the moving blades visible in close-up.
+    for(let j=-5;j<=5;j++){
+      const h=2*Math.sqrt(1.37**2-(.238*j)**2)
+      B(steel,.023,h,.032,x+.238*j,y,-4.13)
+    }
+    for(const dy of [-.61,.61])B(steel,2.45,.035,.038,x,y+dy,-4.104)
   }
   // Tins on the mixing bench and a mobile compressor with a coiled hose.
-  const cans=[orangeRed,yellow,teal,'#506cde',ice]
+  const cans=[orangeRed,yellow,teal,'#365474',ice]
   function tin(x,y,z,c,r=.299){
     cyl(root,steel,r,r,.064,x,y+.035,z)
     cyl(root,c,r*.974,r*.974,.582,x,y+.351,z)
@@ -94,20 +69,23 @@ function buildPaint(root,kit){
   B(steel,2.13,1.292,1.627,7.572,.686,-1.126,.091)
   B(blue,2.228,.168,1.729,7.572,1.368,-1.126,.05)
   for(let j=0;j<3;j++){
-    B(teal,1.906,.305,.123,7.567,.311+j*.367,-.276,.03)
+    B('#42454a',1.906,.305,.123,7.567,.311+j*.367,-.276,.03)
     B(silver,1.301,.042,.117,7.567,.375+j*.367,-.196,.017)
   }
   for(let j=0;j<5;j++)tin(6.91+j%3*.657,1.46,j<3?-1.411:-.697,cans[j])
   for(let j=0;j<3;j++)tin(7.51+j%2*.664,.027,j<2?.356:1.04,cans[(j+1)%5])
-  const ax=-7.193,az=-.99
+  const ax=-7.123,az=1.94
   shadow(root,4.74,2.53,ax,az,.89)
   for(const s of [-1,1]){
     disc(root,dark,.24,.21,ax+s*.789,.253,az+.37)
     disc(root,silver,.111,.095,ax+s*.789,.253,az+.498,10)
     B(steel,.168,.36,.723,ax+s*.785,.327,az)
   }
-  B(orangeRed,2.47,.881,.948,ax,.851,az,.386)
-  for(const s of [-1,1])B(scarlet,.082,.902,.97,ax+.709*s,.861,az,.147)
+  cyl(root,scarlet,.457,.457,1.958,ax,.851,az,24).rotation.z=Math.PI/2
+  for(const s of [-1,1]){
+    kit.ball(root,scarlet,.292,.457,.457,ax+.979*s,.851,az)
+    cyl(root,steel,.468,.468,.048,ax+.709*s,.851,az,24).rotation.z=Math.PI/2
+  }
   B(steel,1.648,.127,.802,ax,1.325,az,.05)
   B(dark,.932,.668,.672,ax-.26,1.694,az,.083)
   for(let j=0;j<5;j++)B(silver,.05,.535,.061,ax-.549+.146*j,1.689,az+.334)
@@ -120,9 +98,12 @@ function buildPaint(root,kit){
   // Freight body on the truck's existing flat deck.
   const base=group(root,-.63,.036,-.606),scale=1.16
   base.scale.setScalar(scale)
+  base.userData.vehicle=true
   shadow(root,14.4,5.81,-.63,-.606,.89)
   shadow(root,10.869,3.884,-.63,-.606,.98)
-  buildTruck(base,kit)
+  const example=group(base)
+  buildTruck(example,kit)
+  fleetPosition(base,kit,'paint',example,-.762,0,0,Math.PI/2,1.445,true)
   const left=-1.446,right=4.06,span=right-left,mid=(left+right)/2
   box(base,steel,5.73,2.451,.125,mid,2.613,-1.156)
   box(base,blue,5.605,2.347,.047,mid,2.611,-1.051)
@@ -144,10 +125,10 @@ function buildPaint(root,kit){
     const strip=moving(group(base,mid,sill+slat*(i+.5),1.161))
     box(strip,primer,span,.245,.063,0,0,0,.012)
     box(strip,steel,span,.02,.032,0,-.12,-.019)
-    box(strip,'#d7e8ee',span,.021,.019,0,.089,.033)
+    box(strip,'#d1d1c8',span,.021,.019,0,.089,.033)
     const film=moving(group(strip))
     box(film,orangeRed,span,.243,.021,0,0,.055)
-    box(film,'#ff8960',span,.02,.01,0,.089,.069)
+    box(film,'#d67350',span,.02,.01,0,.089,.069)
     box(film,scarlet,span,.032,.01,0,-.105,.069)
     shutters.push({strip,film})
   }
@@ -203,7 +184,7 @@ function buildPaint(root,kit){
     for(let j=0;j<11;j++){
       const a=i*2.7+j*2.4,r=Math.sqrt((j+.3)/11)
       const dx=.202*r*Math.sin(a),dy=.413*r*Math.cos(a)
-      box(layer,[orangeRed,'#ff9065','#ffbd89'][j%3],.038,.047,.131,dx,dy,0).rotation.x=dy*.65
+      box(layer,[orangeRed,'#cc6c50','#dc9a79'][j%3],.038,.047,.131,dx,dy,0).rotation.x=dy*.65
     }
   }
   const coats=[0,1,2].map(n=>({start:4.15*n,reverse:n===1}))

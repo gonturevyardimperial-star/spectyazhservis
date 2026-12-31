@@ -30,6 +30,7 @@ async function workshop({empty=false}={}){
   const write=(body,user)=>send({rev:saved?.data.rev??0,nonce:'shop_nonce_'+(++sequence),...body},user)
   if(!empty)await write({op:'upsertClient',record:client})
   return {write,load:(user=owner)=>send({op:'load'},user),exportData:()=>send({op:'export'},owner),
+    move:(id,station,user,extra)=>write({op:'moveOrder',record:{orderId:'shop_order_'+id,station},...extra},user),
     save:(id,changes,user,extra)=>write({op:'upsertOrder',record:order(id,changes),...extra},user)}
 }
 
@@ -145,4 +146,101 @@ test('Старый импорт не может внедрить этап, за�
   const edited=row(await f.save(1,{station:'queue'}),1)
   assert.equal(edited.queueRank,2)
   assert.equal(edited.number,'УЧ-1')
+})
+
+test('Перемещение меняет участок и этап, сохраняя статус, направление, номер, суммы и закрытую сверку владельца',async()=>{
+  const f=await workshop({empty:true})
+  const imported=order(1,{number:'УЧ-72',reviewNotes:['Сверить акт'],openingPaid:15000,price:250000,
+    status:'waiting_parts',actualLabor:null,actualOther:null,workDescription:'Учебный монтаж',
+    source:{sheetId:1,row:2,originalStatus:'Ожидает детали',startedDate:'2026-03-01',completedDate:null,
+      estimatedTotal:null,remaining:235000,quantity:1,notes:[]}})
+  await f.write({op:'importLegacy',payload:{format:'sts-legacy-import-v1',source:{},clients:[client],
+    orders:[imported],materials:[],totals:{price:250000,openingPaid:15000,estimatedCost:0,remainder:235000}}},owner)
+  const before=await f.write({op:'reviewCosts',record:{orderId:imported.id,materialsComplete:true,
+    noMaterials:true,confirm:true,items:[{kind:'labor',name:'Монтаж',amount:15000},{kind:'other',name:'Доставка',amount:5000}]}},owner)
+  const result=await f.move(1,'pneuma',manager)
+  assert.equal(row(result,1).hasCostReview,true)
+  assert.equal(Object.hasOwn(row(result,1),'costReview'),false)
+  const after=await f.load(owner)
+  assert.equal(after.rev,before.rev+1)
+  assert.deepEqual(after.orders,[{...row(before,1),station:'pneuma',stage:'Монтаж пневмоподвески',
+    updatedAt:after.updatedAt,updatedBy:manager.id}])
+  assert.deepEqual(after.summary,before.summary)
+})
+
+test('Для каждого разрешённого назначения сервер задаёт этап и снимает прежний номер очереди',async()=>{
+  const f=await workshop()
+  await f.save(1,{station:'welding',stage:'Осмотр',status:'ready'})
+  for(const [station,stage] of Object.entries({
+    queue:'В очереди на сварку',weld1:'Сварка',weld2:'Сварка',weld3:'Сварка',weld4:'Сварка',
+    platforms:'Сборка платформы',paint:'Покраска',pneuma:'Монтаж пневмоподвески',
+    electrics:'Электромонтаж',towing:'Эвакуация',resale:'Подготовка к продаже'
+  })){
+    const view=await f.move(1,station,editor)
+    const moved=row(view,1)
+    assert.equal(moved.station,station)
+    assert.equal(moved.stage,stage)
+    assert.equal(moved.status,'ready')
+    if(station==='queue')assert.equal(moved.queueRank,view.rev)
+    else assert.equal(Object.hasOwn(moved,'queueRank'),false)
+    await assert.rejects(f.move(1,station),{status:409})
+  }
+})
+
+test('Перемещение отклоняет подмену полей, неизвестные цели, закрытые заказы и запись наблюдателя',async()=>{
+  const f=await workshop()
+  await f.save(1,{station:'paint',stage:'Нанесение лака'})
+  await f.save(2,{status:'completed',completedDate:'2026-03-04'})
+  await f.save(3,{status:'cancelled'})
+  const before=await f.exportData()
+  await assert.rejects(f.move(1,'paint'),{status:409})
+  for(const id of [2,3])await assert.rejects(f.move(id,'weld1'),{status:409})
+  await assert.rejects(f.move(4,'weld1'),{status:404})
+  await assert.rejects(f.move(1,'weld1',viewer),{status:403})
+  for(const station of ['','welding','weld5','site','constructor',null,42,['paint']]){
+    await assert.rejects(f.move(1,station),{status:400})
+  }
+  for(const extra of [{stage:'Новый этап'},{price:0},{queueRank:1},{status:'ready'},{orderId:'x'},{direction:'paint'}]){
+    await assert.rejects(f.write({op:'moveOrder',record:{orderId:'shop_order_1',station:'queue',...extra}},owner),{status:400})
+  }
+  await assert.rejects(f.move(1,'queue',owner,{nonce:''}),{status:400})
+  await assert.rejects(f.move(1,'queue',owner,{rev:null}),{status:400})
+  assert.deepEqual((await f.exportData()).data,before.data)
+})
+
+test('Один пост получает только один заказ, проигравший конфликт остаётся на своём месте в очереди',async()=>{
+  const f=await workshop()
+  await f.save(1,{station:'queue'})
+  await f.save(2)
+  const before=await f.move(2,'queue',owner)
+  const results=await Promise.allSettled([manager,owner].map((actor,i)=>f.move(i+1,'weld3',actor,{rev:before.rev})))
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,1)
+  const failed=results.findIndex(r=>r.status==='rejected')
+  assert.equal(results[failed].reason.status,409)
+  const remaining=failed+1,placed=3-remaining
+  await assert.rejects(f.move(remaining,'weld3'),{status:409})
+  await assert.rejects(f.move(remaining,'paint',owner,{rev:before.rev}),{status:409})
+  const current=await f.load()
+  assert.equal(current.rev,before.rev+1)
+  assert.deepEqual(row(current,remaining),row(before,remaining))
+  assert.equal(row(current,placed).station,'weld3')
+  const next=await f.move(placed,'queue')
+  assert.ok(row(next,placed).queueRank>row(next,remaining).queueRank)
+  assert.equal(row(await f.move(remaining,'weld3'),remaining).station,'weld3')
+})
+
+test('Повтор перемещения с тем же nonce не дублирует запись и не отменяет более поздний переход',async()=>{
+  const f=await workshop()
+  const {rev}=await f.save(1)
+  const request={rev,nonce:'shop_move_nonce'}
+  const enqueue=()=>f.move(1,'queue',manager,request)
+  const [a,b]=await Promise.all([enqueue(),enqueue()])
+  assert.equal(a.rev,rev+1)
+  assert.equal(b.rev,a.rev)
+  assert.equal(row(b,1).queueRank,a.rev)
+  await assert.rejects(f.move(1,'weld2',manager,request),{status:409})
+  const next=await f.move(1,'weld2',owner)
+  const replay=await enqueue()
+  assert.equal(replay.rev,next.rev)
+  assert.deepEqual(replay.orders,next.orders)
 })

@@ -14,16 +14,19 @@ function buildSite(root,kit){
   for(const [id,x,z] of sections){
     const hall=group(site,x,.045,z)
     hall.userData.station=id
-    const model=workcells[id](hall,kit)
+    const model=workcells[id](hall,kit,{campus:true})
     if(id==='welding')welding=model
     activities.push(model.animate)
     anchors[id]=[x*scale,3.98*scale,(z-2.46)*scale]
   }
-  const road='#536e87',lawn='#55ba95',grass='#6ad18d',stone='#92b1bf',paint='#fff3c8'
-  const bright=glow('#f8ffff')
+  for(const [key,[x,y,z]] of Object.entries(welding.anchors)){
+    anchors[key]=[x*scale,(y+.045)*scale,(z-10.65-2.46)*scale]
+  }
+  const road=kit.asphalt(),lawn='#737c60',grass='#667358',stone='#a39f96',paint='#e2b039'
+  const bright=glow('#fff7df')
   // Recessed common slab. The floors sit flush with the apron.
   box(site,dark,68.85,1.22,42.92,0,-.96,2.62,.39)
-  box(site,teal,68.68,.37,42.77,0,-.49,2.62,.24)
+  box(site,steel,68.68,.37,42.77,0,-.49,2.62,.24)
   box(site,stone,68.59,.34,42.69,0,-.217,2.62,.16)
   box(site,lawn,68.16,.057,42.21,0,-.064,2.62)
   box(site,road,67.63,.042,26.8,0,-.029,9.96)
@@ -54,10 +57,10 @@ function buildSite(root,kit){
   for(let i=0;i<60;i++){
     const [x,z,heading]=pose(2*half*i/60)
     if(Math.abs(Math.abs(x)-9.86)<1.76)continue
-    box(site,'#ccdfe8',1.22,.017,.106,x,.007,z).rotation.y=heading
+    box(site,'#dcd7ca',1.13,.017,.088,x,.007,z).rotation.y=heading
   }
   for(const x of [-9.86,9.86])for(const z of [-1.19,21.11]){
-    for(let i=-3;i<=3;i++)box(site,ice,2.21,.022,.26,x,.022,z+i*.49)
+    for(let i=-3;i<=3;i++)box(site,ice,2.021,.022,.248,x,.022,z+i*.49)
   }
   for(const side of [-1,1]){
     for(const x of [-23.8,-3.2,17.1])for(const s of [-1,1]){
@@ -68,35 +71,51 @@ function buildSite(root,kit){
     }
     for(const x of [-19.7,0,19.7]){
       const z=side<0?-3.89:17.965
-      for(let j=0;j<20;j++)box(site,j%2?yellow:dark,.88,.166,.22,x+(j-9.5)*.88,.059,z)
+      // A flush channel grate leaves the exits clear for through traffic.
+      box(site,steel,17.92,.052,.271,x,.013,z)
+      for(let j=0;j<18;j++)box(site,dark,.811,.012,.118,x+(j-8.5)*.99,.049,z)
+      for(const end of [-1,1])box(site,paint,.711,.024,.195,x+end*8.561,.067,z)
     }
     // Green strips with street lights separating the individual bays.
     for(const z of [-10.65,11.44]){
       const x=side*9.85
-      box(site,ice,1.18,.24,12.39,x,.043,z)
+      box(site,stone,1.18,.24,12.39,x,.043,z)
       box(site,grass,1.02,.16,12.17,x,.176,z)
       for(const dz of [-4.25,4.23]){
-        box(site,steel,.48,.6,.48,x,.45,z+dz)
-        cyl(site,steel,.079,.114,3.8,x,2.16,z+dz,7)
-        box(site,dark,.24,.21,1.28,x,4.08,z+dz+.51)
-        box(site,bright,.34,.134,1.02,x,3.957,z+dz+.66)
+        box(site,dark,.34,.47,.34,x,.45,z+dz)
+        cyl(site,dark,.069,.094,3.8,x,2.16,z+dz,8)
+        box(site,dark,.275,.143,1.209,x,4.08,z+dz+.51,.049)
+        box(site,bright,.252,.047,.863,x,3.994,z+dz+.66)
       }
     }
   }
+  // Pruned evergreens along the property line and planted lamp islands.
+  const crown=new T.IcosahedronGeometry(1,1)
   function tree(x,z,size){
     const base=group(site,x,0,z)
     base.scale.setScalar(size)
-    shadow(base,3.63,2.94,0,0,.72,.041)
-    cyl(base,'#a46741',.139,.229,1.84,0,.87,0,6)
-    mesh(base,new T.IcosahedronGeometry(1.09,0),'#148667',0,1.82,0)
-    mesh(base,new T.IcosahedronGeometry(.939,0),'#4bbc64',.174,2.43,.04)
-    mesh(base,new T.IcosahedronGeometry(.68,0),'#a6d94d',.25,2.96,0)
+    shadow(base,3.51,3.09,0,0,.81,.043)
+    cyl(base,'#574434',.09,.157,1.79,0,.88,0,8)
+    const vehicles=['#3d513d','#546448','#6d7950']
+    for(let i=0;i<5;i++){
+      const a=i*2.39+x*11,r=i===4?0:.476
+      const part=mesh(base,crown,vehicles[Math.floor(i/2)],r*Math.cos(a),1.497+i*.274,r*Math.sin(a))
+      part.scale.set(.735,.874,.682)
+      part.rotation.set(a,.42*a,.239)
+    }
   }
   for(const s of [-1,1]){
     for(let i=0;i<4;i++)tree((30.14+i%2*2.39)*s,-5.61-i*3.47,1.05+i*.148)
-    for(const x of [-9.85,9.85])tree(x,s<0?-10.99:12.81,.68)
+    for(const x of [-9.85,9.85]){
+      const z=s<0?-10.65:11.44
+      for(let i=0;i<5;i++){
+        const bush=mesh(site,crown,i%2?'#3e503b':'#566746',x,.437,z+(i-2)*1.253)
+        bush.scale.set(.472,.478,.837)
+        bush.rotation.y=.176*i
+      }
+    }
     box(site,steel,.29,.88,14.12,33.88*s,.345,-10.92)
-    box(site,yellow,.29,.13,14.16,33.88*s,.881,-10.92)
+    box(site,silver,.29,.13,14.16,33.88*s,.881,-10.92)
     for(let i=0;i<7;i++)box(site,steel,.24,1.43,.24,33.88*s,.66,-17.65+i*2.21)
   }
   // One continuous overhead utility run and the STS entrance sign.
@@ -105,13 +124,57 @@ function buildSite(root,kit){
     box(site,yellow,.58,1.38,.67,x,.69,-16.53)
   }
   box(site,steel,58.75,.34,.71,0,6.045,-16.53)
-  box(site,teal,58.51,.165,.72,0,6.284,-16.53)
-  for(const x of [-6.25,6.25])box(site,steel,.35,1.86,.46,x,6.91,-16.53)
-  box(site,dark,15.91,2.29,.53,0,7.53,-16.5,.15)
-  label(site,'СТС  //  СПЕЦТЯЖСЕРВИС',15.49,1.61,0,7.52,-16.207,yellow,dark)
-  for(const x of [-7.8,7.8])box(site,yellow,.205,1.95,.061,x,7.51,-16.23)
-  for(const x of [-28,-17,-6,5,16,27]){
-    for(let j=0;j<4;j++)box(site,yellow,.52,.73,.11,x+j*.845,-.96,24.09).rotation.z=-.42
+  box(site,silver,58.51,.165,.72,0,6.284,-16.53)
+  for(const x of [-6.25,6.25])box(site,steel,.35,1.86,.33,x,6.91,-16.788)
+  box(site,dark,16.932,2.113,.371,0,7.49,-16.56,.058)
+  box(site,silver,17.008,.083,.46,0,8.558,-16.529)
+  label(site,'СТС',3.263,1.511,-6.482,7.492,-16.357,dark,paint)
+  label(site,'СПЕЦТЯЖСЕРВИС',12.357,1.421,1.821,7.496,-16.352,ice,dark)
+  box(site,bright,16.513,.037,.106,0,8.488,-16.314)
+  // The six full-size waiting chassis occupy a single front apron.
+  // Local coordinates run from 24 to 36.5 along Z, clear of the service road.
+  const apronZ=30.25,apron=group(site,0,0,apronZ)
+  apron.userData.station='queue'
+  const queue=buildChassisParking(apron,kit,true)
+  for(const [key,[x,y,z]] of Object.entries(queue.anchors)){
+    anchors[key]=[x*scale,y*scale,(z+apronZ-2.46)*scale]
+  }
+  const deck=(...a)=>box(apron,...a)
+  const deep='#292b2e',gold='#e4b339'
+  deck(dark,53.6,1.22,12.58,0,-.96,-.105,.298)
+  deck(steel,53.49,.327,12.572,0,-.5,-.102,.098)
+  deck(road,53.37,.342,12.486,0,-.184,-.085,.087)
+  for(const side of [-1,1]){
+    const x=side*23.58
+    // Striped buffers, bright lane reflectors and bollards.
+    deck(road,5.303,.082,11.826,x,.023,0,.033)
+    for(let i=0;i<9;i++){
+      deck(gold,4.103,.026,.164,x,.086,-4.496+i*1.115).rotation.y=-side*.432
+    }
+    for(const z of [-5.142,5.142])for(const offset of [-1.829,1.829]){
+      cyl(apron,deep,.343,.383,.349,x+offset,.239,z,8)
+      cyl(apron,gold,.187,.219,1.423,x+offset,.848,z,8)
+      for(const y of [.731,1.195])cyl(apron,deep,.214,.23,.184,x+offset,y,z,8)
+    }
+    // A P sign at either end keeps the lot legible from either side.
+    const sign=group(apron,x,0,-1.23)
+    shadow(sign,3.311,2.332,0,0,.88,.103)
+    box(sign,stone,1.102,.526,1.033,0,.334,0,.074)
+    cyl(sign,steel,.113,.169,3.772,0,2.104,0)
+    cyl(sign,gold,.161,.169,.188,0,1.301,0)
+    box(sign,deep,3.587,3.657,.182,0,4.409,.049,.077)
+    box(sign,ice,3.465,3.514,.131,0,4.409,.216,.063)
+    label(sign,'P',3.166,3.204,0,4.409,.296,ice,'#27537d')
+    deck(stone,.279,.29,12.091,side*26.372,.074,.022)
+    deck(gold,.109,.034,11.631,side*26.021,.098,.022)
+    for(const z of [-3.61,0,3.61])deck(ice,.215,.062,.358,side*26.375,.235,z)
+    for(const u of [11.214,16.729,22.244])deck(steel,.052,1.161,.04,u*side,-.814,6.191)
+  }
+  deck(deep,18.434,1.786,.412,0,-.646,5.986,.156)
+  deck(gold,17.963,.097,.151,0,.132,6.163)
+  label(apron,'СТОЯНКА ШАССИ',16.814,1.422,0,-.721,6.215,ice,deep)
+  for(const side of [-1,1]){
+    deck(gold,.128,.045,11.792,side*20.676,.063,0)
   }
   const van=moving(group(site))
   const roll=buildTransit(van,kit)
@@ -119,10 +182,11 @@ function buildSite(root,kit){
   const raycaster=new T.Raycaster()
   return {
     anchors,
-    setOccupancy(posts,waiting){welding.setOccupancy(posts,waiting)},
+    setOccupancy(posts,waiting,vehicles){welding.setOccupancy(posts,0,vehicles);queue.setWaiting(waiting,vehicles)},
     views:{
-      all:[0,.59,0,-.145,.735,23.36,12.6],
-      top:[0,.52,0,0,1.37,21.73,13.7],
+      all:[0,.959,1.91,-.085,.674,22.64,13.83],
+      top:[0,.728,1.91,0,1.37,21.73,17.39],
+      parking:[0,1.07,8.567,-.056,.577,17.48,5.84],
       shop:[0,.79,-3.59,-.094,.53,19.03,5.6],
       yard:[0,.73,2.3,.102,.63,19.03,5.6]
     },
@@ -136,6 +200,7 @@ function buildSite(root,kit){
       })
       const [hit]=raycaster.intersectObjects(surfaces,false)
       for(let node=hit?.object;node;node=node.parent){
+        if(node.userData.spot==='queue')return 'queue'
         if(node.userData.station)return node.userData.station
       }
       return null

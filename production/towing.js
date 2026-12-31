@@ -1,91 +1,53 @@
 function buildTowing(root,kit){
-  const {T,group,box,cyl,mesh,beam,label,glow,shadow}=kit
-  const asphalt='#536b82',road='#758ba0',line='#f6faf1',curb='#bcccd4',navy='#163348',amber='#ffba14',rose='#ff6044',green='#4bb794'
+  const {T,group,box,cyl,mesh,label,glow,shadow}=kit
+  const road='#71787c',line='#e3ded2',curb='#acb0ac',navy='#272b2e',amber=yellow,rose='#b64837'
   const center=.28,truckX=-4.06,edge=truckX+4.25,rise=1.4,run=4.88,slope=rise/run,angle=Math.atan(slope)
   const b=(...args)=>box(root,...args)
-  // A cutaway city street, with a closed working lane and a footpath.
-  b(navy,18,.63,12,0,-.478,0,.153)
-  b(road,17.984,.267,11.971,0,-.241,0,.057)
-  b(asphalt,17.97,.2,11.944,0,-.1,0,.04)
-  for(let i=0;i<21;i++)b(i%2?navy:amber,.827,.156,.016,-8.25+i*.826,-.522,5.999).rotation.z=-.42
-  for(const z of [-2.129,2.447,5.624]){
-    for(let x=-8.23;x<8.5;x+=1.814)b(line,1.029,.007,.084,x,.004,z)
+  // The entire manoeuvre takes place in the marked loading bay.
+  kit.room(root)
+  for(const s of [-1,1]){
+    kit.shutter(root,5.33*s,5.37,4.59)
+    for(const x of [2.28,8.34]){
+      cyl(root,navy,.192,.192,.084,x*s,.046,-5.103)
+      cyl(root,amber,.107,.107,1.116,x*s,.633,-5.103)
+      for(const y of [.743,1.004])cyl(root,navy,.112,.112,.106,x*s,y,-5.103)
+    }
+    b(amber,17.31,.012,.088,0,.009,center+s*2.568)
+    b(amber,.088,.012,5.22,s*8.637,.009,center)
+    b(steel,4.51,.18,.341,s*5.33,5.216,-5.587,.016)
+    b(glow('#fff7e2'),4.29,.106,.227,s*5.33,5.174,-5.48)
   }
   for(const x of [-6.4,0,6.4]){
-    b(line,1.57,.009,.139,x,.006,4.14)
-    for(const s of [-1,1])b(line,.747,.009,.134,x-.497,.007,4.14+s*.2).rotation.y=-s*.563
+    b(amber,1.57,.011,.106,x,.009,4.364)
+    for(const s of [-1,1])b(amber,.747,.011,.102,x-.497,.009,4.364+s*.2).rotation.y=-s*.563
   }
-  b(curb,17.93,.182,2.89,0,.087,-4.5,.04)
-  for(let i=-9;i<9;i++){
-    b(i%2?'#f4f3e7':'#9daebd',.98,.205,.226,i+.5,.102,-3.099,.02)
-    b('#849cac',.027,.007,2.5,i+.5,.178,-4.5)
+  // Tow straps, snatch blocks and a workbench between the two doors.
+  b(navy,3.83,.56,.117,0,4.75,-5.637,.018)
+  label(root,'ЭВАКУАЦИЯ',3.31,.413,0,4.75,-5.566,ice,navy)
+  b(steel,3.54,1.804,.153,0,2.533,-5.61,.044)
+  for(const y of [1.737,3.393])b(navy,3.62,.079,.153,0,y,-5.493)
+  const loop=new T.TorusGeometry(.24,.041,6,24)
+  for(let i=0;i<5;i++){
+    const x=(i-2)*.656
+    const strap=[amber,rose,curb,navy,amber][i]
+    b(silver,.084,.162,.29,x,3.106,-5.408)
+    const ring=mesh(root,loop,strap,x,2.624,-5.341)
+    ring.scale.y=1.94
+    b(navy,.209,.266,.117,x-.24,2.586,-5.286,.026)
+    b(silver,.153,.151,.062,x-.24,2.592,-5.208)
   }
-  for(const x of [-6.49,4.27]){
-    b(navy,.674,.009,.387,x,.006,-2.729)
-    for(let i=-3;i<=3;i++)b(road,.042,.012,.345,x+i*.085,.011,-2.729)
+  shadow(root,5,1.93,0,-4.942)
+  b(navy,3.56,1.22,1.068,0,.64,-4.98,.045)
+  b('#967c61',3.68,.112,1.193,0,1.31,-4.98,.027)
+  for(const x of [-.85,.85])for(let i=0;i<4;i++){
+    b(steel,1.652,.266,.081,x,.266+i*.282,-4.42)
+    b(silver,1.28,.034,.064,x,.335+i*.282,-4.352)
   }
-  // Facades, roof trim, planters and a short raised park.
-  function building(x,w,floors,c,trim){
-    const z=-5.175,h=1.32*floors+.19
-    b(c,w,h,1.48,x,.18+h/2,z,.046)
-    b(trim,w+.12,.205,1.59,x,.18+h,z,.026)
-    b(navy,w+.02,.249,.12,x,.304,z+.74)
-    b(trim,w*.31,.47,.72,x+w*.16,h+.468,z)
-    b(navy,w*.34,.075,.766,x+w*.16,h+.712,z)
-    const cols=Math.floor(w/.99)
-    for(let j=0;j<floors;j++){
-      const y=1.07+j*1.309
-      for(let i=0;i<cols;i++){
-        const dx=x+(i-(cols-1)/2)*(w-.286)/cols
-        b(trim,.737,.86,.089,dx,y,-4.441)
-        b((i+j)%3?'#7db8d3':'#f9d99b',.587,.724,.045,dx,y,-4.376)
-        b(trim,.621,.043,.041,dx,y+.055,-4.34)
-        b('#fff6de',.787,.08,.173,dx,y-.422,-4.375)
-      }
-      for(const s of [-1,1]){
-        b(trim,.081,.817,.756,x+s*w/2,y,z)
-        b('#8dc2d9',.046,.686,.628,x+s*(w/2+.042),y,z)
-      }
-    }
-    if(floors>2){
-      b(trim,w+.165,.143,.668,x,1.68,-4.167).rotation.x=.23
-      for(let i=0;i<cols;i++)b('#faf1d5',w*.444/cols,.161,.677,x+(i-(cols-1)/2)*w/cols,1.681,-4.167).rotation.x=.23
-    }
-  }
-  building(-6.77,3.46,3,'#f9bd71','#8d5362')
-  building(-3.17,3.32,2,'#bbdee3','#355575')
-  building(6.88,3.765,3,'#78c9c4','#246c82')
-  b('#53766d',6.224,.16,1.873,1.687,.219,-4.988,.071)
-  b('#a3d97d',6.13,.068,1.8,1.687,.309,-4.988,.033)
-  const leaves=new T.IcosahedronGeometry(1,0)
-  function crown(x,y,z,r,c,h=1.1){
-    const node=mesh(root,leaves,c,x,y,z)
-    node.scale.set(r,r*h,r);node.rotation.y=x*3
-  }
-  for(const [x,z,r] of [[-8.061,-3.666,.722],[-4.892,-3.68,.64],[-.91,-4.841,.94],[.633,-5.22,.733],[3.978,-4.783,1.027],[7.98,-3.66,.657]]){
-    cyl(root,'#704f42',r*.098,r*.161,2*r,x,.272+r,z,9)
-    crown(x,2.735*r,z,r,'#31997c',1.208)
-    crown(x-.325*r,3.208*r,z+.093,r*.776,'#84ce77')
-    crown(x+.374*r,2.718*r,z+.232,r*.728,'#55bc82')
-    shadow(root,r*2.7,r*2.64,x,z,.59,x>-2&&x<5?.35:.212)
-  }
-  for(let i=0;i<10;i++)crown(-1+i*.58,.56,-4.4,.455,i%2?green:'#75c879',.82)
-  for(const x of [-6.19,6.265]){
-    const z=-3.437
-    cyl(root,navy,.093,.146,.529,x,.47,z,10)
-    cyl(root,navy,.054,.084,3.707,x,2.115,z,12)
-    beam(root,navy,[x,3.91,z],[x,4.251,z+1.172],.103)
-    b(navy,.432,.142,.94,x,4.237,z+1.432,.056)
-    b(glow('#fff2bc'),.362,.04,.765,x,4.16,z+1.422)
-  }
-  for(const x of [-.358,2.924])cyl(root,navy,.046,.048,2.7,x,1.603,-3.891,10)
-  b(navy,4.37,.972,.162,1.278,2.724,-3.876,.061)
-  label(root,'ЭВАКУАЦИЯ',4.126,.746,1.278,2.73,-3.787,amber,navy)
-  // Safety cones and striped roadside barriers.
+  // Safety cones and striped barriers mark the exclusion zone.
   for(const [x,z] of [[-8.15,2.023],[-5.21,2.023],[-2.2,2.023],[1.17,2.023],[4.46,2.023],[7.547,2.023],[4.26,-1.383],[7.78,-1.394]]){
     shadow(root,.93,.687,x,z)
     b(navy,.384,.075,.384,x,.047,z,.031)
-    cyl(root,orange,.047,.162,.491,x,.312,z,10)
+    cyl(root,'#bb5126',.047,.162,.491,x,.312,z,10)
     cyl(root,line,.084,.107,.102,x,.367,z,10)
   }
   for(const x of [-1.854,6.17]){
@@ -126,13 +88,13 @@ function buildTowing(root,kit){
     box(spool,amber,.152,.037,.021,0,0,s*.654)
   }
   cyl(spool,steel,.155,.155,.789,0,0,0,16).rotation.x=Math.PI/2
-  for(let i=-5;i<=5;i++)cyl(spool,'#819eb1',.161,.161,.041,0,0,i*.063,16).rotation.x=Math.PI/2
+  for(let i=-5;i<=5;i++)cyl(spool,'#858988',.161,.161,.041,0,0,i*.063,16).rotation.x=Math.PI/2
   cyl(root,navy,.055,.055,.481,edge,1.426,center,12).rotation.x=Math.PI/2
   for(const s of [-1,1])cyl(root,amber,.066,.066,.049,edge,1.426,center+s*.227,12).rotation.x=Math.PI/2
   const spans=[0,1].map(()=>{
     const rail=moving(group(root))
     box(rail,navy,1,.041,.045,0,0,0)
-    box(rail,'#ffdb68',1,.027,.039,0,.012,.007)
+    box(rail,'#ddbd77',1,.027,.039,0,.012,.007)
     return rail
   })
   function span(o,x,y,x2,y2){
@@ -140,7 +102,9 @@ function buildTowing(root,kit){
     o.position.set((x+x2)/2,(y+y2)/2,center)
     o.rotation.z=Math.atan2(y2-y,x2-x)
   }
-  const car=moving(group(root)),roll=buildCar(car,kit)
+  const car=moving(group(root)),example=group(car),roll=buildCar(example,kit,'#8e372c')
+  fleetPosition(car,kit,'towing',example,0,.047,0,Math.PI/2,.779)
+  car.userData.vehicle=true
   box(car,amber,.114,.061,.077,-1.977,.403,0,.018)
   const eye=mesh(car,new T.TorusGeometry(.056,.018,6,12),amber,-2.057,.403,0)
   const shade=moving(shadow(root,5.44,2.622,0,center,.99))
@@ -154,7 +118,7 @@ function buildTowing(root,kit){
     return Math.max(radius,rise-dx*slope+radius/Math.cos(angle))
   }
   const views={
-    all:[0,1.74,0,-.32,.42,22.58,14.4],
+    all:[0,2.16,0,-.32,.42,22.58,14.4],
     truck:[-3.63,1.43,center,-.63,.37,11.19,6.64],
     winch:[wx+.712,1.86,center,.716,.645,5.085,3.1],
     car:[4,1.12,center,-.409,.35,7.98,4.68]

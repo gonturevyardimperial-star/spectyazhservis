@@ -12,7 +12,7 @@ function buildScript(){
   const license=readFileSync(resolve(dirname(entry),'../LICENSE'),'utf8')
   const three=readFileSync(entry,'utf8')
   // Static allowlist, independent of the requested URL and the current user.
-  const scene=['production.js','production/car.js','production/resale.js','production/electrics.js',
+  const scene=['production.js','production/garage.js','production/light.js','production/heavy.js','production/fleet.js','production/car.js','production/resale.js','production/electrics.js',
     'production/paint.js','production/pneuma.js','production/towing.js',
     'production/transit.js','production/welding.js','production/site.js']
     .map(file=>readFileSync(new URL(file,import.meta.url),'utf8')).join('\n')

@@ -12,6 +12,11 @@ export const DIRECTIONS = Object.freeze([
 const directionIds = DIRECTIONS.map(x=>x.id)
 const weldingPosts = ['weld1','weld2','weld3','weld4']
 const stations = ['',...directionIds,'welding',...weldingPosts,'queue']
+const moveStages = new Map([
+  ['queue','В очереди на сварку'],...weldingPosts.map(id=>[id,'Сварка']),
+  ['platforms','Сборка платформы'],['paint','Покраска'],['pneuma','Монтаж пневмоподвески'],
+  ['electrics','Электромонтаж'],['towing','Эвакуация'],['resale','Подготовка к продаже']
+])
 const orderStatuses = ['draft','in_progress','waiting_parts','ready','completed','cancelled']
 const activeOrder = order=>order.status!=='completed'&&order.status!=='cancelled'
 const materialStatuses = ['estimate','ordered','received','cancelled']
@@ -100,10 +105,20 @@ function applyProduction(record,raw,previous,state){
   }
   record.station=station
   if(station==='queue'){
-    // Each committed upsert advances the shared revision once, even within a second.
+    // Each committed change advances the shared revision once, even within a second.
     record.queueRank=previousStation==='queue'?previous.queueRank:state.rev+1
     check(count(record.queueRank)&&record.queueRank>0,503)
   }
+}
+function movedOrderRecord(raw,state){
+  check(shape(raw,['orderId','station'])&&idOK(raw.orderId)&&moveStages.has(raw.station))
+  const previous=state.orders.find(row=>row.id===raw.orderId)
+  check(previous,404)
+  check(activeOrder(previous)&&previous.station!==raw.station,409)
+  // Keep the stored order, including owner-only fields absent from a manager's view.
+  const {queueRank,...record}=previous
+  applyProduction(record,{station:raw.station,stage:moveStages.get(raw.station)},previous,state)
+  return record
 }
 function orderRecord(raw,state){
   check(shape(raw,['id','direction','clientId','vehicle','plate','vin','workDescription','status','station','stage','price','estimatedLabor','actualLabor','estimatedOther','actualOther','costsComplete','materialsComplete','dueDate','completedDate','purchasePrice','purchaseDate'])&&idOK(raw.id))
@@ -569,7 +584,8 @@ export async function workspaceRequest(store,user,body){
     return {format:'sts-workspace-v1',exportedAt:nowSeconds(),data:clone(data)}
   }
   check(writable(user),403)
-  const operations={upsertClient:['clients',clientRecord],upsertOrder:['orders',orderRecord],upsertMaterial:['materials',materialRecord],upsertPayment:['payments',paymentRecord]}
+  const operations={upsertClient:['clients',clientRecord],upsertOrder:['orders',orderRecord],moveOrder:['orders',movedOrderRecord],
+    upsertMaterial:['materials',materialRecord],upsertPayment:['payments',paymentRecord]}
   const isScenario=body?.op==='saveScenario'
   const isImport=body?.op==='importLegacy'
   const isAddendum=body?.op==='importLegacyAddendum'
