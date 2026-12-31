@@ -261,3 +261,82 @@ test('Экспорт недоступен сотруднику; ошибочны
   assert.equal(state.exporting, false)
   assert.equal(messages.at(-1)[2], 'error')
 })
+
+test('Общий список клиентов показывает обращение без заказа и историю по нескольким направлениям', () => {
+  const clientRows = [
+    { id: 'test_client_a', name: 'Тестовый автопарк', phone: '+7 (999) 000-00-01', email: '', note: '' },
+    { id: 'test_client_b', name: 'Тестовое обращение', phone: '+7 (999) 000-00-02', email: '', note: 'Лебёдка, ожидает уточнения' }
+  ]
+  const orderRows = [
+    { id: 'test_order_a', clientId: 'test_client_a', direction: 'platforms' },
+    { id: 'test_order_b', clientId: 'test_client_a', direction: 'paint' }
+  ]
+  const before = JSON.stringify({ clientRows, orderRows })
+  const browser = browserFunctions(['clientListRows'], { clients: () => clientRows, orders: () => orderRows })
+  assert.equal(browser.clientListRows().length, 2)
+  assert.deepEqual(serial(browser.clientListRows('', 'no_orders')).map(row => row.client.id), ['test_client_b'])
+  assert.deepEqual(serial(browser.clientListRows('', 'paint')).map(row => row.client.id), ['test_client_a'])
+  assert.equal(browser.clientListRows('', 'platforms')[0].linked.length, 2)
+  assert.equal(browser.clientListRows('9990000002')[0].client.id, 'test_client_b')
+  assert.equal(browser.clientListRows('лебёдка')[0].client.id, 'test_client_b')
+  assert.equal(browser.clientListRows('неизвестное имя').length, 0)
+  assert.equal(JSON.stringify({ clientRows, orderRows }), before)
+})
+
+test('Карточка клиента и его заказы открываются из списка без финансовой сводки', () => {
+  const nodes = { 'client-search': { value: '' }, 'client-direction': { value: '' }, 'client-count': {}, 'clients-list': {} }
+  const client = { id: 'test_client_a', name: '<Тестовый клиент>', phone: '79990000001', email: 'test@example.invalid' }
+  const browser = browserFunctions(['renderClients'], {
+    $: id => nodes[id], clients: () => [client],
+    clientListRows: () => [{ client, linked: [{ id: 'test_order_a', direction: 'paint', number: 'TEST', vehicle: 'Тестовая машина', price: 987654321 }] }],
+    DIRECTIONS, fmt: String, orderNumber: order => order.number,
+    esc: value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
+    empty: () => 'empty'
+  })
+  browser.renderClients()
+  assert.equal(nodes['client-count'].textContent, 'Показано 1 из 1')
+  assert.match(nodes['clients-list'].innerHTML, /data-client-id="test_client_a"/)
+  assert.match(nodes['clients-list'].innerHTML, /data-order-id="test_order_a"/)
+  assert.match(nodes['clients-list'].innerHTML, /&lt;Тестовый клиент&gt;/)
+  assert.match(nodes['clients-list'].innerHTML, /Покраска/)
+  assert.doesNotMatch(nodes['clients-list'].innerHTML, /987654321|прибыль|<Тестовый клиент>/i)
+})
+
+test('Обновление учётных записей сохраняет введённый логин и показанный один раз пароль', () => {
+  const form = { draftName: 'manager_test', selectedRole: 'manager', busy: true }
+  const password = { value: 'synthetic-only-password', hidden: false }
+  const root = { innerHTML: 'existing owner form' }
+  const rows = { innerHTML: 'old rows' }
+  const nodes = { 'account-form': form, 'account-users': rows, 'access-management': root, 'account-password': password }
+  const browser = browserFunctions(['renderAccounts'], {
+    $: id => nodes[id], state: { users: [{ id: 'test_manager', name: 'manager_test', role: 'manager' }] },
+    accountRows: users => users.map(user => user.name).join(',')
+  })
+  browser.renderAccounts()
+  assert.equal(rows.innerHTML, 'manager_test')
+  assert.equal(root.innerHTML, 'existing owner form')
+  assert.equal(nodes['account-form'], form)
+  assert.equal(form.draftName, 'manager_test')
+  assert.equal(form.busy, true)
+  assert.equal(password.value, 'synthetic-only-password')
+  assert.equal(password.hidden, false)
+})
+
+test('Ошибка обновления списка доступов не стирает незавершённую форму', async () => {
+  const form = { draftName: 'manager_test' }
+  const root = { textContent: 'existing owner form' }
+  const state = { accountsLoading: false }
+  const messages = []
+  const browser = browserFunctions(['loadAccounts'], {
+    $: id => ({ 'account-form': form, 'access-management': root })[id],
+    state, isOwner: () => true, CONFIG: { preview: false },
+    request: async () => { throw new Error('Temporary failure') },
+    feedback: (...args) => messages.push(args), renderAccounts: () => assert.fail('Must not replace the form')
+  })
+  await browser.loadAccounts()
+  assert.equal(root.textContent, 'existing owner form')
+  assert.equal(form.draftName, 'manager_test')
+  assert.equal(state.accountsLoading, false)
+  assert.equal(messages[0][0], 'account-feedback')
+  assert.equal(messages[0][1], 'Temporary failure')
+})

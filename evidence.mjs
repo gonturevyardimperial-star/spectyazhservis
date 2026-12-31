@@ -65,7 +65,8 @@ function extract(text) {
         if (url && !candidates.get(url) && (candidates.size < 5 || candidates.has(url))) candidates.set(url, quote)
         return ''
       }).replace(/\(\s*\)|\[\s*\]|\[\d+\]/g, '').replace(/[ \t]+/g, ' ').replace(/ ([.,;!?])/g, '$1').trim()
-    if (ref || /^(?:источники?|ссылк[аи]|сайты?)\s*[:.]?$/iu.test(line) || (line && /^(?:\d+[.)]|[^\p{L}\p{N}])*$/u.test(line))) continue
+    const emptyPageLabel = /^(?:[-•*–—]\s*|\d+[.)]\s*)?прямая\s+страница\s*:\s*$/iu.test(line)
+    if (ref || emptyPageLabel || /^(?:источники?|ссылк[аи]|сайты?)\s*[:.]?$/iu.test(line) || (line && /^(?:\d+[.)]|[^\p{L}\p{N}])*$/u.test(line))) continue
     lines.push(line)
   }
   return { body: cleanBody(lines.join('\n')), candidates, seen }
@@ -99,7 +100,13 @@ export async function verifyReport(text, { probe = checkSource, timeoutMs = 4300
   const codes = partsIn(body)
   const pages = await checkPages(candidates, { body, topic: terms(body), codes }, probe, timeoutMs)
   const sources = [], lines = []
-  let pdf = false, html = false, room = 3600 - 200 - Math.min(800, body.length)
+  const priceWarning = 'Цены и наличие не подтверждены.'
+  // Count successful candidate checks before deduplicating final URLs or
+  // shortening the displayed source list. Neither step is a failed check.
+  const partialPrefix = pages.length < candidates.size ?
+    'Ответ предварительный. Проверка источников частичная: проверку прошли ' + pages.length +
+      ' из ' + candidates.size + ' проверяемых ссылок. ' + priceWarning + '\n\n' : ''
+  let pdf = false, html = false, room = 3600 - 200 - partialPrefix.length - Math.min(800, body.length)
   for (const page of pages) {
     const line = (page.label ? '«' + page.label + '»\n' : '') + page.url
     if (sources.includes(page.url) || line.length + 1 > room) continue
@@ -110,10 +117,12 @@ export async function verifyReport(text, { probe = checkSource, timeoutMs = 4300
     else html = true
   }
   const warning = codes.length ? 'Не удалось сверить артикул с источником.' : seen ? 'Источники подтвердить не удалось.' : 'Источники не указаны.'
-  const prefix = sources.length ? '' : warning + ' Ответ предварительный и требует проверки.\n\n'
+  const prefix = sources.length ? partialPrefix :
+    warning + ' Ответ предварительный и требует проверки. ' + priceWarning + '\n\n'
   const footer = sources.length ? '\n\n' +
     (html ? 'Проверены доступность страниц и совпадение по теме. ' : '') +
     (pdf ? 'Для PDF проверена только доступность. ' : '') +
+    (prefix ? '' : priceWarning + ' ') +
     'Факты и цифры требуют проверки.\n' + lines.join('\n') : ''
   const limit = 3600 - prefix.length - footer.length
   const summary = body.length <= limit ? body : body.slice(0, limit - 1).replace(/[\ud800-\udbff]$/, '') + '…'

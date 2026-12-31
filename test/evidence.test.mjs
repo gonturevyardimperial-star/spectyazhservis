@@ -145,3 +145,59 @@ test('Одинаковая марка и другой артикул не под
     assert.deepEqual(report.sources,[])
   }
 })
+
+test('Один источник из трёх оставляет предварительный подбор без пустых подписей и подтверждения цен', async () => {
+  const input = [
+    'Подбор лебёдок для эвакуатора:',
+    '1. Модель TEST A12 — 17 000 рублей.',
+    'Прямая страница: https://example.org/a12',
+    '2. Модель TEST B12 — 23 000 рублей.',
+    'Прямая страница: https://example.org/b12',
+    '3. Модель TEST C12 — 35 000 рублей.',
+    '- Прямая страница: https://example.org/c12',
+    'Прямая страница: стоимость доставки уточняется.',
+    'Источник: Лебёдки для эвакуатора TEST C12 | https://example.org/c12'
+  ].join('\n')
+  const visited = []
+  const report = await verifyReport(input, { probe: url => {
+    visited.push(url)
+    return url.endsWith('c12') ? { ok: true, url,
+      title: 'Лебёдки для эвакуатора TEST C12',
+      excerpt: 'Лебёдки для эвакуатора TEST C12. Техническое описание без цены и наличия.' } :
+      { ok: false, reason: 'unavailable' }
+  } })
+  assert.deepEqual(visited, ['https://example.org/a12', 'https://example.org/b12', 'https://example.org/c12'])
+  assert.deepEqual(report.sources, ['https://example.org/c12'])
+  assert.match(report.text, /^Ответ предварительный\. Проверка источников частичная: проверку прошли 1 из 3 проверяемых ссылок\. Цены и наличие не подтверждены\./u)
+  for (const offer of ['TEST A12 — 17 000 рублей', 'TEST B12 — 23 000 рублей', 'TEST C12 — 35 000 рублей']) {
+    assert.ok(report.text.includes(offer))
+  }
+  assert.doesNotMatch(report.text, /^(?:[-•*–—]\s*|\d+[.)]\s*)?Прямая страница:\s*$/mu)
+  assert.match(report.text, /Прямая страница: стоимость доставки уточняется\./u)
+  assert.doesNotMatch(report.text, /example\.org\/[ab]12/u)
+  assert.match(report.text, /Проверены доступность страниц и совпадение по теме/u)
+})
+
+test('Проверенные ссылки не подтверждают цены, а одинаковый конечный URL не означает частичную проверку', async () => {
+  const report = await verifyReport([
+    'Тяговое усилие барабана лебёдки. Цена 35 000 рублей, в наличии.',
+    ref('https://example.org/manual'), ref('https://example.org/product')
+  ].join('\n'), { probe: () => html('https://example.org/final') })
+  assert.deepEqual(report.sources, ['https://example.org/final'])
+  assert.match(report.text, /Цена 35 000 рублей, в наличии\./u)
+  assert.match(report.text, /Цены и наличие не подтверждены\./u)
+  assert.doesNotMatch(report.text, /проверка источников частичная/iu)
+})
+
+test('Частичный отчёт сохраняет лимит и считает проверки до сокращения длинного списка ссылок', async () => {
+  const urls = Array.from({ length: 3 }, (_, i) => 'https://example.org/' + i + 'a'.repeat(1105))
+  const input = ['Лебедка барабан', ...urls, 'https://example.org/missing'].join('\n')
+  assert.ok(input.length < 3600)
+  const report = await verifyReport(input, { probe: url => url.endsWith('missing') ? { ok: false } : html(url) })
+  assert.ok(report.text.length <= 3600 && report.text.isWellFormed())
+  assert.match(report.text, /проверку прошли 3 из 4 проверяемых ссылок/u)
+  assert.match(report.text, /Лебедка барабан/u)
+  assert.ok(report.sources.length > 0 && report.sources.length < urls.length)
+  assert.deepEqual(report.text.match(/https:\S+/gu), report.sources)
+  assert.ok(report.sources.every(url => urls.includes(url)))
+})
