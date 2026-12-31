@@ -427,7 +427,7 @@ body:has(#floor-dialog[open]){overflow:hidden}
 }
 
 /* Choose a diorama independently of the CRM order filters. */
-#floor-departments{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;padding:10px;background:var(--paper);border-bottom:2px solid var(--rim)}
+#floor-departments{display:grid;grid-template-columns:1.2fr repeat(6,minmax(0,1fr));gap:7px;padding:10px;background:var(--paper);border-bottom:2px solid var(--rim)}
 #floor-departments button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;padding:5px 1px 6px;border:2px solid transparent;border-radius:12px;background:var(--head-bg);color:var(--ink);font-weight:770;font-size:clamp(12px,1vw,15px);letter-spacing:-.3px;line-height:1.23}
 #floor-departments .dept-svg{display:block;width:75px;max-width:90%;height:39px;margin:0}
 #floor-departments button:hover{border-color:var(--field-border)}
@@ -449,6 +449,7 @@ body:has(#floor-dialog[open]){overflow:hidden}
 @media(max-width:760px){
   #floor-departments{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:7px}
   #floor-departments button{padding:3px 1px 5px;font-size:12px;gap:2px}
+  #floor-departments button[data-floor=site]{grid-column:1/-1;flex-direction:row;gap:8px;min-height:44px;font-size:14px}
   #floor-departments .dept-svg{width:53px;height:28px}
   #floor-cameras:has(:nth-child(4):last-child){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .direction-actions{width:100%;justify-content:space-between}
@@ -496,6 +497,34 @@ body:has(#floor-dialog[open]){overflow:hidden}
 </g>
 <g id="ws-spark" fill="#fffcee" stroke="#142f45" stroke-width="2.4" stroke-linejoin="round"><path d="M0-10 3-3 10 0 3 3 0 10 -3 3 -10 0 -3-3Z"/></g>
 <g id="ws-shadow"><ellipse cx="110" cy="101" rx="91" ry="5.6" fill="#142f45" opacity=".17" stroke="none"/></g>
+<symbol id="ws-site" viewBox="0 0 220 112">
+ <g stroke="#102638" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+ <use href="#ws-shadow"/>
+ <path d="M118 91V19h20v72Z" fill="#ffb628"/>
+ <path d="m120 28 16 15-16 15 16 15-16 15M103 18l24-14 68 14" stroke-width="2.8" fill="none"/>
+ <rect x="94" y="16" width="115" height="13" rx="3" fill="#ffbe30"/>
+ <path d="M100 20h103" stroke="#fff4af" stroke-width="2.5"/>
+ <path d="M100 29h14v11h-14Z" fill="#7896ac"/>
+ <path d="M136 29h16l6 12v10h-22Z" fill="#ffbf36"/>
+ <path d="M142 32h8l5 10h-13Z" fill="#91e4f5" stroke-width="2.2"/>
+ <path d="M176 30v17m12-17v17" fill="none"/>
+ <path d="M172 46h20l-5 12h-10Z" fill="#ff7240"/>
+ <path d="M182 58v5a6 6 0 1 1-6 6m6 5-18 12m18-12 18 12" fill="none"/>
+ <rect x="155" y="85" width="54" height="11" rx="2" fill="#8facbd"/>
+ <path d="M163 89h38" stroke="#d8f4fa" stroke-width="2.4"/>
+ <path d="M26 48V15h15v33" fill="#668aa5"/>
+ <rect x="23" y="12" width="21" height="8" rx="2" fill="#ff7652"/>
+ <path d="M16 98V46l48-25v24l43-22v23h36v52Z" fill="#40c9b2"/>
+ <path d="M20 53 60 32m9 20 34-17m8 16h27" fill="none" stroke="#a9f6de" stroke-width="3.6"/>
+ <path d="M16 88h127v10H16Z" fill="#159e98"/>
+ <path d="M26 59h46v39H26Z" fill="#435f79"/>
+ <path d="M31 65h36m-36 9h36m-36 9h36" stroke="#bce3ed" stroke-width="4"/>
+ <rect x="80" y="55" width="55" height="25" rx="4" fill="#ffbf36"/>
+ <path d="M97 62h-6q-3 0-3 5.5t3 5.5h6m5-11h11m-5.5 0v11M127 62h-6q-3 0-3 5.5t3 5.5h6" fill="none" stroke-width="3.7"/>
+ <path d="M12 99h135" stroke-width="4.3"/>
+ <use href="#ws-spark" x="77" y="12"/>
+ </g>
+</symbol>
 <symbol id="ws-platforms" viewBox="0 0 220 112">
  <g stroke="#102638" stroke-width="3.3" stroke-linejoin="round" stroke-linecap="round">
  <use href="#ws-shadow"/>
@@ -867,7 +896,9 @@ const state={data:null,section:CURRENT_USER.role==='owner'?'overview':'direction
 const floorNonce=document.currentScript.nonce;
 let floorScene=null,floorPending=false,floorSpeed=1,floorCamera='all';
 const floorDialog=$('floor-dialog');
+const floorOptions=[{id:'site',name:'Всё предприятие'},...DIRECTIONS];
 const floorCatalog={
+  site:{note:'Все шесть участков работают одновременно. Нажмите на участок, чтобы открыть его в 3D.',cameras:{all:'Панорама',top:'Сверху',shop:'Цеха',yard:'Площадка'}},
   platforms:{note:'Сборка платформы эвакуатора, сварка и подача деталей.',cameras:{all:'Весь цех',truck:'Платформа',weld:'Сварка',crane:'Кран-балка',lift:'Погрузчик'}},
   paint:{note:'Распылитель наносит краску на боковую дверь фургона.',cameras:{all:'Вся камера',body:'Фургон',gun:'Краскопульт',fans:'Вентиляция'}},
   pneuma:{note:'Стенд показывает работу пневмобаллонов и изменение давления.',cameras:{all:'Весь стенд',bellows:'Пневмобаллоны',pressure:'Манометр',compressor:'Компрессор'}},
@@ -881,10 +912,10 @@ function floorRoute(hash){
   const id=hash.slice('#production/'.length);
   return Object.hasOwn(floorCatalog,id)?id:null;
 }
-let floorDirection=floorRoute(location.hash)||'platforms';
+let floorDirection=floorRoute(location.hash)||'site';
 function floorPath(id){return id==='platforms'?'#production':'#production/'+id;}
 function highlightFloor(){
-  const direction=DIRECTIONS.find(d=>d.id===floorDirection),info=floorCatalog[floorDirection];
+  const direction=floorOptions.find(d=>d.id===floorDirection),info=floorCatalog[floorDirection];
   if(state.section==='production')$('page-description').textContent=info.note;
   $('floor-player').dataset.station=floorDirection;
   $('floor-canvas').setAttribute('aria-label',direction.name+'. '+info.note+' Стрелки поворачивают камеру, плюс и минус меняют масштаб.');
@@ -919,7 +950,7 @@ function selectFloor(id){
   }
   highlightFloor();
 }
-DIRECTIONS.forEach(d=>{
+floorOptions.forEach(d=>{
   const button=document.createElement('button');
   button.type='button';button.dataset.floor=d.id;button.dataset.player='';button.disabled=true;
   button.innerHTML=departmentArt(d.id)+'<span>'+d.name+'</span>';
@@ -968,7 +999,7 @@ function floorStart(){
   const fail=()=>{floorPending=false;floorStatus('Не удалось загрузить модель. Заказы доступны в списке.',true);};
   function init(){
     try{
-      floorScene=window.createProductionScene($('floor-canvas'),{direction:floorDirection,onLoss:lost=>floorStatus(lost?'Восстанавливаем изображение…':'',lost)});
+      floorScene=window.createProductionScene($('floor-canvas'),{direction:floorDirection,onSelect:selectFloor,onLoss:lost=>floorStatus(lost?'Восстанавливаем изображение…':'',lost)});
       $('floor-mode').textContent=floorScene.simplified?'3D · Лайт':'3D-модель';
       floorScene.setSpeed(floorSpeed);floorScene.select(floorCamera);
       floorScene.active(state.section==='production');

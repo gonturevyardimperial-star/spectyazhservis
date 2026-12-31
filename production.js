@@ -5,7 +5,7 @@ const steel='#25425a', dark='#132a41', silver='#a9c5d0', ice='#e2f5f8', yellow='
 const clamp=(x,min=0,max=1)=>Math.max(min,Math.min(x,max))
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 const moving=node=>{node.userData.moving=true;return node}
-function makeKit(){
+function makeKit(compact=false){
   const materials=new Map(), geometries=new Map()
   function mat(c){
     if(c.isMaterial)return c
@@ -36,24 +36,26 @@ function makeKit(){
     return g
   }
   function box(parent,c,w,h,d,x,y,z,r=0){
+    if(compact && Math.min(w,h,d)<.65)r=0
     const geo=cached(['box',w,h,d,r].join(),()=>r?bevel(w,h,d,Math.min(r,w/2,h/2,d/2)):new T.BoxGeometry(w,h,d))
     return mesh(parent,geo,c,x,y,z)
   }
   function cyl(parent,c,r1,r2,h,x,y,z,segments=16){
+    if(compact)segments=Math.max(6,Math.ceil(segments*.55))
     return mesh(parent,cached(['cyl',r1,r2,h,segments].join(),()=>new T.CylinderGeometry(r1,r2,h,segments)),c,x,y,z)
   }
   function ball(parent,c,rx,ry,rz,x,y,z){
-    const m=mesh(parent,cached('ball',()=>new T.SphereGeometry(1,12,8)),c,x,y,z)
+    const m=mesh(parent,cached('ball',()=>compact?new T.SphereGeometry(1,8,6):new T.SphereGeometry(1,12,8)),c,x,y,z)
     m.scale.set(rx,ry,rz);return m
   }
   function label(parent,text,w,h,x,y,z,fg=ice,bg=dark){
     const canvas=document.createElement('canvas')
-    canvas.width=512;canvas.height=clamp(Math.round(512*h/w),48,512)
+    canvas.width=compact?256:512;canvas.height=clamp(Math.round(canvas.width*h/w),compact?32:48,canvas.width)
     const ctx=canvas.getContext('2d')
     if(bg&&bg!=='transparent'){ctx.fillStyle=bg;ctx.fillRect(0,0,canvas.width,canvas.height)}
     ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle'
     ctx.font='900 '+Math.round(canvas.height*.74)+'px Arial, sans-serif'
-    ctx.fillText(text,256,canvas.height*.54,476)
+    ctx.fillText(text,canvas.width/2,canvas.height*.54,canvas.width*.93)
     const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
     const m=mesh(parent,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}),x,y,z)
     m.castShadow=false;return m
@@ -77,13 +79,13 @@ function makeKit(){
   return {T,box,cyl,ball,mat,mesh,group,label,glow,beam,shadow}
 }
 
-// Bake stationary pieces relative to the nearest moving joint. This leaves
+// Bake stationary pieces relative to the nearest station or moving joint. This leaves
 // a single draw call per rigid part, even for hundreds of coloured details.
 function batch(root){
   root.updateMatrixWorld(true)
   const batches=new Map(),material=new T.MeshLambertMaterial({vertexColors:true})
   function visit(o,joint){
-    if(o.userData.moving)joint=o
+    if(o.userData.moving||o.userData.station)joint=o
     if(o.isMesh && o!==joint && o.material.isMeshStandardMaterial && !o.material.map && !o.material.transparent && !o.material.emissive.getHex() && o.material.side===T.FrontSide){
       if(!batches.has(joint))batches.set(joint,[])
       batches.get(joint).push(o)
@@ -759,7 +761,7 @@ function buildPlatforms(root,kit){
   }}
 }
 
-const workcells={platforms:buildPlatforms,paint:buildPaint,pneuma:buildPneuma,
+const workcells={site:buildSite,platforms:buildPlatforms,paint:buildPaint,pneuma:buildPneuma,
   resale:buildResale,towing:buildTowing,electrics:buildElectrics}
 
 function disposeModel(node){
@@ -773,7 +775,7 @@ function disposeModel(node){
 
 // The viewer never receives order records. Its simulation clock is local,
 // independent of the CRM sync timer, and stops when the section is hidden.
-window.createProductionScene=function(canvas,{onLoss,direction='platforms'}={}){
+window.createProductionScene=function(canvas,{onLoss,onSelect,direction='platforms'}={}){
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,100)
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'})
   let renderer
@@ -795,7 +797,7 @@ window.createProductionScene=function(canvas,{onLoss,direction='platforms'}={}){
   function setDirection(id){
     if(!Object.hasOwn(workcells,id)||id===current)return false
     const nextRoot=new T.Group()
-    const next=workcells[id](nextRoot,makeKit())
+    const next=workcells[id](nextRoot,makeKit(id==='site'))
     if(gl)batch(nextRoot)
     else renderer=makeSoftwareRenderer(canvas,nextRoot)
     if(root)disposeModel(root)
@@ -821,6 +823,14 @@ window.createProductionScene=function(canvas,{onLoss,direction='platforms'}={}){
     requiredHeight=Math.max(1,Math.round(height*ratio))
     request()
   }
+  function cameraTarget(){
+    const target=[...views[view]]
+    if(view==='all' && height>width*1.23){
+      if(current==='site'){target[3]=-1.42;target[4]=.98;target[5]=16.9}
+      else{target[3]=-.92;target[4]=.86;target[5]=22.9}
+    }
+    return target
+  }
   function draw(dt){
     // Changing canvas dimensions clears it. Resize only at the next paint.
     if(renderWidth!==requiredWidth||renderHeight!==requiredHeight){
@@ -828,19 +838,24 @@ window.createProductionScene=function(canvas,{onLoss,direction='platforms'}={}){
       renderer.setSize(renderWidth,renderHeight,false)
     }
     model.animate(clock)
-    const target=[...views[view]]
-    if(view==='all' && height>width*1.23){
-      target[3]=-.92;target[4]=.86;target[5]=22.9
-    }
+    const target=cameraTarget()
     if(transition>0){
       transition=Math.max(0,transition-dt/.65)
       settings=target.map((n,i)=>n+(start[i]-n)*smooth(transition))
     }else settings=target
     const [x,y,z,az,el,span,minHeight]=settings
-    const yaw=clamp(az+angle,-1.34,1.34),pitch=clamp(el+tilt,.105,1.15)
+    const campus=current==='site',yawLimit=campus?1.52:1.34,pitchLimit=campus?1.5:1.15
+    const yaw=clamp(az+angle,-yawLimit,yawLimit),pitch=clamp(el+tilt,.105,pitchLimit)
     const aspect=width/height
-    const fit=view==='all'?Math.max(minHeight,8.35+Math.sin(pitch)*10+Math.abs(Math.sin(yaw))*5.2):minHeight
-    const half=Math.max(span/aspect,fit)*.5/zoom
+    let fit=view==='all'&&!campus?Math.max(minHeight,8.35+Math.sin(pitch)*10+Math.abs(Math.sin(yaw))*5.2):minHeight
+    let fitWidth=span
+    if(campus&&(view==='all'||view==='top')){
+      // Project the whole site onto the camera axes, including its rotated corners.
+      const c=Math.cos(yaw),s=Math.abs(Math.sin(yaw))
+      fitWidth=Math.max(span,21.04*c+13.28*s)
+      fit=Math.max(fit,(13.28*c+21.04*s)*Math.sin(pitch)+2.58*Math.cos(pitch))
+    }
+    const half=Math.max(fitWidth/aspect,fit)*.5/zoom
     Object.assign(camera,{left:-half*aspect,right:half*aspect,top:half,bottom:-half})
     camera.position.set(x+32*Math.sin(yaw)*Math.cos(pitch),y+32*Math.sin(pitch),z+32*Math.cos(yaw)*Math.cos(pitch))
     camera.lookAt(x,y,z);camera.updateProjectionMatrix()
@@ -875,8 +890,10 @@ window.createProductionScene=function(canvas,{onLoss,direction='platforms'}={}){
     view=name;angle=tilt=0;zoom=1;request()
   }
   function rotate(dx,dy){
-    angle=clamp(angle+dx,-1.34-views[view][3],1.34-views[view][3])
-    tilt=clamp(tilt+dy,.11-views[view][4],1.14-views[view][4]);request()
+    const yawLimit=current==='site'?1.52:1.34,pitchLimit=current==='site'?1.5:1.14
+    const [,,,yaw,pitch]=cameraTarget()
+    angle=clamp(clamp(yaw+angle,-yawLimit,yawLimit)+dx,-yawLimit,yawLimit)-yaw
+    tilt=clamp(clamp(pitch+tilt,.11,pitchLimit)+dy,.11,pitchLimit)-pitch;request()
   }
   function magnify(ratio){zoom=clamp(zoom*ratio,.77,2.75);request()}
   if(!setDirection(direction))setDirection('platforms')
@@ -884,12 +901,24 @@ window.createProductionScene=function(canvas,{onLoss,direction='platforms'}={}){
   let drag
   listen(canvas,'pointerdown',e=>{
     if(!e.isPrimary||e.button!==0)return
-    drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)
+    drag={x:e.clientX,y:e.clientY,originX:e.clientX,originY:e.clientY,moved:false}
+    canvas.setPointerCapture(e.pointerId)
   })
   listen(canvas,'pointermove',e=>{
     if(!drag||!e.isPrimary)return
-    rotate((drag[0]-e.clientX)*2.9/width,(e.clientY-drag[1])*1.9/height)
-    drag=[e.clientX,e.clientY]
+    if(!drag.moved && Math.hypot(drag.originX-e.clientX,drag.originY-e.clientY)<6)return
+    drag.moved=true
+    rotate((drag.x-e.clientX)*2.9/width,(e.clientY-drag.y)*1.9/height)
+    drag.x=e.clientX;drag.y=e.clientY
+  })
+  listen(canvas,'pointerup',e=>{
+    if(!drag||!e.isPrimary)return
+    const tap=!drag.moved&&Math.hypot(drag.originX-e.clientX,drag.originY-e.clientY)<6
+    drag=null
+    if(!tap||!model.pick||!onSelect||!canRun())return
+    const rect=canvas.getBoundingClientRect()
+    const hit=model.pick(camera,new T.Vector2((e.clientX-rect.left)*2/rect.width-1,1-(e.clientY-rect.top)*2/rect.height))
+    if(hit)onSelect(hit)
   })
   listen(canvas,'lostpointercapture',()=>drag=null)
   listen(canvas,'keydown',e=>{
@@ -928,33 +957,39 @@ function makeSoftwareRenderer(canvas,root){
   const ctx=canvas.getContext('2d')
   const view=new T.Matrix4(),last=new T.Matrix4(),matrix=new T.Matrix4()
   const sun=new T.Vector3(-.44,.85,.39).normalize(),light=new T.Vector3(),normal=new T.Matrix3()
-  const still=[],moving=[],textures=new Map(),tmp=new T.Vector3()
+  const still=[],moving=[],textures=new Map(),geometryCache=new Map(),tmp=new T.Vector3()
   let w,h,image,rgba,depth,base,baseZ,stale=true
   function visit(o,animated){
     animated=animated||o.userData.moving
     if(o.isMesh){
       const g=o.geometry,mat=o.material
-      // Replace bevelled boxes with their six principal faces.
-      let geo=g
-      if(g.type==='BoxGeometry'&&g.attributes.position.count>24){
-        g.computeBoundingBox();g.boundingBox.getSize(tmp)
-        geo=new T.BoxGeometry(tmp.x,tmp.y,tmp.z)
-      }
-      const p=geo.attributes.position,src=p.array,idx=geo.index?.array
-      const faces=[],a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3()
-      for(let i=0;i<(idx?idx.length:p.count);i+=3){
-        const j=idx?idx[i]:i,k=idx?idx[i+1]:i+1,l=idx?idx[i+2]:i+2
-        a.fromBufferAttribute(p,j);b.fromBufferAttribute(p,k);c.fromBufferAttribute(p,l)
-        b.sub(a).cross(c.sub(a)).normalize()
-        faces.push({i:j*3,j:k*3,k:l*3,n:b.clone()})
-      }
+      if(!geometryCache.has(g))geometryCache.set(g,prepare(g))
+      const {src,faces}=geometryCache.get(g)
       const map=mat.map?.image
       if(map&&!textures.has(map))textures.set(map,map.getContext('2d').getImageData(0,0,map.width,map.height).data)
       ;(animated?moving:still).push({o,src,faces,xy:new Float32Array(src.length),hex:mat.color.getHex()})
     }
     for(const child of o.children)visit(child,animated)
   }
+  function prepare(g){
+    // Replace bevelled boxes with their six principal faces.
+    let geo=g
+    if(g.type==='BoxGeometry'&&g.attributes.position.count>24){
+      g.computeBoundingBox();g.boundingBox.getSize(tmp)
+      geo=new T.BoxGeometry(tmp.x,tmp.y,tmp.z)
+    }
+    const p=geo.attributes.position,src=p.array,idx=geo.index?.array
+    const faces=[],a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3()
+    for(let i=0;i<(idx?idx.length:p.count);i+=3){
+      const j=idx?idx[i]:i,k=idx?idx[i+1]:i+1,l=idx?idx[i+2]:i+2
+      a.fromBufferAttribute(p,j);b.fromBufferAttribute(p,k);c.fromBufferAttribute(p,l)
+      b.sub(a).cross(c.sub(a)).normalize()
+      faces.push({i:j*3,j:k*3,k:l*3,n:b.clone()})
+    }
+    return {src,faces}
+  }
   visit(root,false)
+  geometryCache.clear()
   function draw({o,src,faces,xy,hex}){
     for(let item=o;item;item=item.parent)if(!item.visible)return
     const m=matrix.multiplyMatrices(view,o.matrixWorld).elements,mat=o.material,map=mat.map?.image

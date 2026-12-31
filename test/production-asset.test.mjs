@@ -52,7 +52,13 @@ async function workshopHarness(){
     createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}},
     putImageData(image){pixels=Buffer.from(image.data)}
   }
-  const canvas=()=>({clientWidth:320,clientHeight:180,getContext:type=>type==='2d'?context:null,addEventListener(){}})
+  const listeners={}
+  const canvas=()=>({
+    clientWidth:320,clientHeight:180,getContext:type=>type==='2d'?context:null,
+    addEventListener(name,fn){listeners[name]=fn},setPointerCapture(){},
+    getBoundingClientRect(){return {width:320,height:180,left:12,top:50}}
+  })
+  const pointer=(type,x,y)=>listeners['pointer'+type]({isPrimary:true,button:0,clientX:12+x*320,clientY:50+y*180})
   class Observer {observe(){} disconnect(){}}
   const window={matchMedia:()=>({matches:true})}
   const code=await productionAsset().text()
@@ -69,7 +75,7 @@ async function workshopHarness(){
     assert.ok(pixels.some(value=>value!==0))
     return pixels
   }
-  return {create:direction=>window.createProductionScene(canvas(),{direction}),step,get next(){return next}}
+  return {create:(direction,onSelect)=>window.createProductionScene(canvas(),{direction,onSelect}),pointer,step,get next(){return next}}
 }
 
 test('Без WebGL модель рисует пять ракурсов, учитывает паузу и прекращает работу вне раздела',async()=>{
@@ -101,18 +107,20 @@ test('Без WebGL модель рисует пять ракурсов, учит
   assert.equal(harness.next,null)
 })
 
-test('Все направления CRM имеют прямую ссылку, разные 3D-модели и рабочие кнопки камеры',async()=>{
+test('Общая сцена и все направления CRM имеют прямую ссылку, разные 3D-модели и рабочие кнопки камеры',async()=>{
   const html=readFileSync(new URL('../workspace.html',import.meta.url),'utf8')
   const definitions=html.slice(html.indexOf('const floorCatalog='),html.indexOf('let floorDirection='))
   const {catalog,route}=runInNewContext(definitions+';({catalog:floorCatalog,route:floorRoute})')
-  assert.deepEqual(Object.keys(catalog),DIRECTIONS.map(d=>d.id))
+  const options=[{id:'site'},...DIRECTIONS]
+  assert.deepEqual(Object.keys(catalog),options.map(d=>d.id))
+  assert.equal(route('#production/site'),'site')
   assert.equal(route('#production'),'platforms')
   assert.equal(route('#production/constructor'),null)
   assert.equal(route('#production/paint/other'),null)
   const harness=await workshopHarness(),scene=harness.create('paint')
   const frames=[]
   scene.active(true)
-  for(const {id} of DIRECTIONS){
+  for(const {id} of options){
     const link='#production/'+id
     assert.equal(route(link),id)
     assert.equal(scene.setDirection(id),true)
@@ -138,4 +146,27 @@ test('Все направления CRM имеют прямую ссылку, р
   assert.equal(scene.direction,'electrics')
   scene.dispose()
   assert.equal(harness.next,null)
+})
+
+test('Панорама различает все участки, фон и поворот камеры',async()=>{
+  const {create,pointer,step}=await workshopHarness(),hits=[]
+  const scene=create('site',id=>hits.push(id))
+  scene.active(true)
+  step()
+  const areas=[
+    ['paint',.22,.33],['platforms',.48,.29],['pneuma',.72,.24],
+    ['resale',.28,.72],['towing',.53,.67],['electrics',.79,.60]
+  ]
+  for(const [id,x,y] of areas){
+    pointer('down',x,y)
+    pointer('up',x,y)
+    assert.equal(hits.at(-1),id)
+  }
+  pointer('down',.01,.01)
+  pointer('up',.01,.01)
+  pointer('down',.22,.33)
+  pointer('move',.48,.29)
+  pointer('up',.48,.29)
+  assert.equal(hits.length,areas.length)
+  scene.dispose()
 })
