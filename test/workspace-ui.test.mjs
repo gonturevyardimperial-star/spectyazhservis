@@ -215,3 +215,49 @@ test('Несохранённая архивная смета и роль про�
   await browser.purchaseFromLegacyEstimate()
   assert.equal(writes, 0)
 })
+
+test('Владелец скачивает подтверждённый архив через export, временный URL освобождается', async () => {
+  const state = { exporting: false }
+  const archive = { format: 'sts-workspace-v1', exportedAt: 1798765200, data: { schema: 1, rev: 2, clients: [], orders: [], materials: [], payments: [], proposals: [], scenario: { month: '2027-01' } } }
+  const messages = [], requests = [], releases = [], timers = [], links = []
+  let capturedBlob
+  const browser = browserFunctions(['backupFilename', 'exportBackup'], {
+    state, CONFIG: { preview: true }, workApi: '/synthetic-only', isOwner: () => true,
+    Blob, URL: { createObjectURL(blob) { capturedBlob = blob; return 'blob:synthetic-backup' }, revokeObjectURL(value) { releases.push(value) } },
+    renderBackupState: () => {}, feedback: (...args) => messages.push(args), verifyData: () => {},
+    request: async (path, body) => { requests.push([path, body]); return archive },
+    setTimeout: fn => { timers.push(fn) },
+    document: { body: { appendChild(link) { links.push(link) } }, createElement() { return { click() { this.clicked = true }, remove() { this.removed = true } } } }
+  })
+  await browser.exportBackup()
+  assert.deepEqual(serial(requests), [['/synthetic-only', { op: 'export' }]])
+  assert.deepEqual(JSON.parse(await capturedBlob.text()), archive)
+  assert.match(links[0].download, /^STS-CRM-test-backup-\d{14}\.json$/)
+  assert.equal(links[0].clicked, true)
+  assert.equal(links[0].removed, true)
+  assert.equal(state.exporting, false)
+  assert.equal(messages.at(-1)[2], 'success')
+  assert.deepEqual(releases, [])
+  timers.forEach(run => run())
+  assert.deepEqual(releases, ['blob:synthetic-backup'])
+})
+
+test('Экспорт недоступен сотруднику; ошибочный ответ не запускает скачивание и снимает busy', async () => {
+  const state = { exporting: false }
+  const messages = []
+  let owner = false, calls = 0, downloads = 0
+  const browser = browserFunctions(['exportBackup'], {
+    state, CONFIG: { preview: false }, workApi: '/synthetic-only', isOwner: () => owner,
+    renderBackupState: () => {}, feedback: (...args) => messages.push(args),
+    request: async () => { calls++; return { format: 'invalid' } },
+    URL: { createObjectURL() { downloads++; return 'blob:invalid' } }
+  })
+  await browser.exportBackup()
+  assert.equal(calls, 0)
+  owner = true
+  await browser.exportBackup()
+  assert.equal(calls, 1)
+  assert.equal(downloads, 0)
+  assert.equal(state.exporting, false)
+  assert.equal(messages.at(-1)[2], 'error')
+})
