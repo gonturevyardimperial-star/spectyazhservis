@@ -3,6 +3,8 @@
 'use strict'
 const steel='#444749', dark='#242628', silver='#b3b4b1', ice='#eeeee9', yellow='#e5b72e', teal='#436671', orange='#b94f20'
 const clamp=(x,min=0,max=1)=>Math.max(min,Math.min(x,max))
+const parkingColumns=6,parkingCapacity=parkingColumns*2
+const parkingPitch=large=>large?13.5:5.75
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 const moving=node=>{node.userData.moving=true;return node}
 function makeKit(compact=false){
@@ -775,10 +777,10 @@ window.createProductionScene=function(canvas,{onLoss,onSelect,onProject,directio
     currentKit.changed=false
   }
   function setOccupancy(posts,count,models=[],areas={}){
-    vehicles=models.slice(0,10)
+    vehicles=models.slice(0,4+parkingCapacity)
     departments={...areas}
     occupancy=posts.slice(0,4)
-    waiting=Math.min(count,6)
+    waiting=Math.min(count,parkingCapacity)
     model.setOccupancy?.(occupancy,waiting,vehicles)
     for(const [id,select] of currentKit.positions)select(departments[id])
     refreshGeometry()
@@ -891,7 +893,8 @@ window.createProductionScene=function(canvas,{onLoss,onSelect,onProject,directio
   function cameraTarget(){
     const target=[...views[view]]
     if(view==='all' && height>width*1.23){
-      if(current==='site'){target[3]=-1.42;target[4]=.98;target[5]=20.1}
+      // Keep parking rows horizontal in portrait mode, too.
+      if(current==='site'||current==='welding'){target[3]=0;target[4]=.8}
       else{target[3]=-.92;target[4]=.86;target[5]=22.9}
     }
     return target
@@ -915,11 +918,12 @@ window.createProductionScene=function(canvas,{onLoss,onSelect,onProject,directio
     const aspect=width/height
     let fit=view==='all'&&!campus?Math.max(minHeight,6.7+Math.sin(pitch)*10.35+Math.abs(Math.sin(yaw))*5.45):minHeight
     let fitWidth=span
-    if(campus&&(view==='all'||view==='top')){
-      // Project the whole site onto the camera axes, including its rotated corners.
+    if((campus||current==='welding')&&(view==='all'||view==='top')){
+      // Project the shop and both rows of parking onto the camera axes.
+      const [w,d,h]=campus?[21.04,21.12,2.58]:[18.65,18.47,6.32]
       const c=Math.cos(yaw),s=Math.abs(Math.sin(yaw))
-      fitWidth=Math.max(span,21.04*c+16.96*s)
-      fit=Math.max(fit,(16.96*c+21.04*s)*Math.sin(pitch)+2.58*Math.cos(pitch))
+      fitWidth=Math.max(span,w*c+d*s)
+      fit=Math.max(fit,(d*c+w*s)*Math.sin(pitch)+h*Math.cos(pitch))
     }
     const half=Math.max(fitWidth/aspect,fit)*.5/zoom
     Object.assign(camera,{left:-half*aspect,right:half*aspect,top:half,bottom:-half})

@@ -178,13 +178,14 @@ test('Посты и стоянка перестраиваются на пауз�
   const scene=create('site',null,(id,x,y,w,h)=>positions.set(id,x>0&&x<w&&y>0&&y<h))
   scene.active(true)
   const empty=step()
-  assert.equal(positions.size,17)
+  assert.equal(positions.size,23)
   assert.ok(positions.get('welding'))
   scene.setOccupancy([2,0,1,2],3)
   assert.ok(!step().equals(empty))
   positions.clear()
   scene.setDirection('welding')
   const occupied=step()
+  assert.equal(positions.size,17)
   for(const name of ['weld1','weld2','weld3','weld4','queue'])assert.ok(positions.get(name),name)
   scene.setOccupancy([2,0,1,2],0)
   const noQueue=step()
@@ -193,6 +194,53 @@ test('Посты и стоянка перестраиваются на пауз�
   assert.ok(!step().equals(noQueue))
   scene.setDirection('site')
   assert.ok(step().equals(empty))
+  scene.dispose()
+})
+
+test('Один кадр показывает 11 шасси в двух рядах и свободное место в панораме и на стоянке',async()=>{
+  const {create,step}=await workshopHarness(),positions=new Map()
+  const scene=create('site',null,(spot,x,y,w,h)=>{
+    if(x>0&&x<w&&y>0&&y<h)positions.set(spot,[12+x,50+y])
+  })
+  const posts=[2,1,1,2],models=[1,2,3,4,1,2,3,4,5,6,6,5,4,3,2,1]
+  const slots=Array.from({length:12},(_,i)=>'park'+i)
+  scene.active(true)
+  scene.setOccupancy(posts,11,models)
+  for(const [id,views] of [['site',['all','parking']],['welding',['all','queue']]]){
+    scene.setDirection(id)
+    let eleven
+    for(const view of views){
+      positions.clear()
+      scene.select(view)
+      eleven=step()
+      // Raycast all twelve slots in this exact frame, without moving the camera.
+      for(const [i,spot] of slots.entries()){
+        const name=id+' / '+view+' / '+spot
+        assert.ok(positions.has(spot),name)
+        const hit=scene.hitAt(...positions.get(spot))
+        assert.equal(hit?.spot,spot,name)
+        assert.equal(hit.vehicle,i<11,name)
+      }
+      const ys=slots.map(spot=>positions.get(spot)[1])
+      assert.ok(Math.max(...ys.slice(0,6))<Math.min(...ys.slice(6)),id+' / '+view+' / два ряда')
+    }
+    // A late queue entry must use its own model code, not a generic fallback.
+    const changed=models.slice()
+    changed[14]=3
+    scene.setOccupancy(posts,11,changed)
+    assert.ok(!step().equals(eleven),id+' / модель 11')
+    scene.setOccupancy(posts,11,models)
+    assert.ok(step().equals(eleven))
+  }
+  scene.setOccupancy(posts,12,models)
+  const full=step()
+  const last=positions.get('park11')
+  assert.equal(scene.hitAt(...last)?.vehicle,true)
+  scene.setOccupancy(posts,12,[...models.slice(0,15),3])
+  assert.ok(!step().equals(full),'Последнее место использует шестнадцатый код модели')
+  scene.setOccupancy(posts,11,models)
+  step()
+  assert.equal(scene.hitAt(...last)?.vehicle,false)
   scene.dispose()
 })
 

@@ -371,6 +371,9 @@ body[data-current=production] #report-month{display:none}
 #floor-dialog .floor-cameras{padding-bottom:max(10px,env(safe-area-inset-bottom))}
 #floor-dialog #floor-canvas{touch-action:none}
 body:has(#floor-dialog[open]){overflow:hidden}
+@media(min-width:761px){
+  #floor-slot #floor-player:is([data-station=site],[data-station=welding]) .floor-stage{aspect-ratio:1.55}
+}
 @media(min-width:1051px) and (max-width:1310px){
   .nav-inner{gap:4px}
   .nav-button{gap:5px;padding-inline:6px;font-size:13px}
@@ -472,7 +475,7 @@ body:has(#floor-dialog[open]){overflow:hidden}
 
 /* Labels contain private CRM text and are projected onto the public geometry. */
 #floor-slot{scroll-margin-top:82px}
-#floor-pins{position:absolute;inset:0;pointer-events:none;overflow:hidden;container-type:inline-size}
+#floor-pins{position:absolute;inset:0;pointer-events:none;overflow:hidden;container-type:size}
 .order-pin{position:absolute;top:0;left:0;max-width:16%;min-width:76px;padding:4px 9px;border-radius:9px;border:2px solid #142f45;background:#fffcf3;color:#0c2c44;line-height:1.15;text-align:center;pointer-events:auto;font-size:13px;box-shadow:0 3px 0 #142f4540;cursor:pointer}
 .order-pin::after{content:"";position:absolute;top:100%;left:calc(50% - 6px);border:6px solid transparent;border-top:8px solid #142f45}
 .order-pin small,.order-pin b,.bay-tile>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -638,10 +641,13 @@ body:has(#floor-dialog[open]){overflow:hidden}
 #move-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:12px}
 #move-choices button{white-space:normal;line-height:1.25;font-size:14px}
 #move-choices button:first-child:nth-last-child(11){grid-column:1/-1;background:#ffcf61;color:#102d40}
-#floor-player[data-station=site] .order-pin.post-mark,
-#floor-player[data-station=site] .order-pin.parking:not([data-pin=queue]){min-width:0;padding:4px 5px;font-size:11px;min-height:27px;border-radius:7px;max-width:9.6%}
-#floor-player[data-station=site] .order-pin.post-mark{width:4.7%;padding:2px;min-height:24px}
-#floor-player[data-station=site] .order-pin.post-mark small,#floor-player[data-station=site] .order-pin.parking:not([data-pin=queue]) small{display:none}
+#floor-player[data-station=site] .order-pin.post-mark{min-width:0;width:4.7%;padding:2px;font-size:11px;min-height:24px;border-radius:7px}
+#floor-player[data-station=site] .order-pin.post-mark small{display:none}
+/* Both rows use a single-line order number. The accessible name retains
+   the queue rank, stage and vehicle even when the map is compact. */
+#floor-player .order-pin[data-pin^=park]{min-width:0;max-width:8.4%;min-height:0;padding:3px 4px;line-height:1.05;font-size:12px;border-radius:5px;box-shadow:0 1px 2px #15171934}
+#floor-player .order-pin[data-pin^=park]::after,#floor-player .order-pin[data-pin^=park] small{display:none}
+#floor-player:is([data-station=welding],[data-floor-view=parking]) .order-pin[data-pin^=park]{max-width:10.8%}
 #floor-player .order-pin[data-pin=queue]{max-width:48%;min-width:0;padding:5px 11px}
 #floor-player .order-pin.zone-target{display:none}
 #floor-player.carrying .zone-target{display:block;color:#112f40;background:#9df4d7}
@@ -661,7 +667,6 @@ body:has(#floor-dialog[open]){overflow:hidden}
   #move-dock span{font-size:13px}
   #move-dock span:nth-child(n+6){display:none}
   #floor-player[data-station=site] .order-pin.post-mark{width:5.2%;min-height:20px;font-size:10px;border-width:1px}
-  #floor-player[data-station=site] .order-pin.parking:not([data-pin=queue]){max-width:10%;min-height:24px;font-size:10px;padding:1px;border-width:1px}
   #floor-player[data-station=site] .order-pin[data-pin=welding]{max-width:24%}
   #floor-player[data-station=site] .floor-cameras button{flex:1 1 29%;white-space:normal}
 }
@@ -677,16 +682,34 @@ body:has(#floor-dialog[open]){overflow:hidden}
   #floor-dialog #move-dock span{display:grid;font-size:10px;overflow-wrap:anywhere}
   #floor-dialog #parking-bar #parking-pages button{min-height:32px}
   #floor-dialog .floor-tools{top:8px}
+  /* Keep the controls off the two rows of vehicles in landscape. */
+  #floor-dialog #floor-player:is([data-station=site],[data-station=welding]){display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+  #floor-dialog :is(#parking-bar,.floor-stage){grid-column:1/-1}
+  #floor-dialog #floor-player:is([data-station=site],[data-station=welding]) .floor-strip{position:static;border-radius:0;gap:4px}
+  #floor-dialog #floor-player:is([data-station=site],[data-station=welding]) .floor-strip button{min-width:36px;font-size:11px;padding-inline:5px}
+  #floor-dialog #floor-player[data-station] #floor-cameras button{min-width:0}
 }
 @media(max-height:610px) and (orientation:landscape) and (min-width:540px){
   #floor-dialog #parking-pages{flex:0 0 auto;padding:0 0 0 6px;border-left:1px solid #547085;border-top:0}
+}
+/* The same offset for the canvas and its private overlay keeps hit testing
+   aligned while the mobile toolbar occupies the upper part of the stage. */
+@media(max-width:760px){
+  #floor-player[data-station=site] :is(#floor-canvas,#floor-pins){top:56px;height:calc(100% - 56px)}
+}
+@media(max-height:610px) and (orientation:landscape){
+  #floor-dialog #floor-player[data-station=site] :is(#floor-canvas,#floor-pins){top:0;height:100%}
 }
 @container(min-width:840px){
   #floor-player[data-station=site] .order-pin.post-mark:not(.vacant) small{display:block;font-size:10px}
   #floor-player[data-station=site] .order-pin.post-mark{width:4.85%}
 }
 @container(max-width:620px){
-  #floor-player[data-station=welding] .order-pin.parking:not([data-pin=queue]){font-size:10px;max-width:12%;padding-inline:1px}
+  #floor-player .order-pin[data-pin^=park]{font-size:clamp(10px,2.7cqw,12px);padding:1px;letter-spacing:-.25px;border-radius:4px}
+  #floor-player:is([data-station=welding],[data-floor-view=parking]) .order-pin[data-pin^=park]{font-size:clamp(11px,2.9cqw,12px)}
+}
+@container (max-width:330px) or (max-height:350px){
+  #floor-player[data-station=site]:not([data-floor-view=parking]) .order-pin[data-pin^=park]{font-size:clamp(9px,min(2.95cqw,4.2cqh),10px);padding:1px 0;letter-spacing:-.25px;border-radius:3px}
 }
 
 .vehicle-entry{display:flex;align-items:stretch;gap:8px}
@@ -1241,6 +1264,7 @@ function highlightFloor(){
   const direction=floorOptions.find(d=>d.id===floorDirection),info=floorCatalog[floorDirection];
   if(state.section==='production')$('page-description').textContent=info.note;
   $('floor-player').dataset.station=floorDirection;
+  $('floor-player').dataset.floorView=floorCamera;
   $('floor-fleet').setAttribute('aria-pressed',String(floorDirection==='fleet'));
   movementHint();
   $('floor-canvas').setAttribute('aria-label',direction.name+'. '+info.note+' Стрелки поворачивают камеру, плюс и минус меняют масштаб.');
@@ -1323,7 +1347,7 @@ function floorPlacement(o){
 function silhouette(o){return o?.vehicle?vehicleModel(o.vehicle)?.kind||0:0}
 // A slot such as park0 always refers to the same visible order for the label,
 // the numeric model code and the canvas hit test. The complete queue stays sorted.
-const parkingSize=6;
+const parkingSize=12;
 function parkingPage({queue,posts},requested=0){
   const last=Math.max(0,Math.ceil(queue.length/parkingSize)-1);
   const page=Math.min(last,Math.max(0,requested)),start=page*parkingSize;
@@ -1479,7 +1503,7 @@ function showFloorGroup(label,caption,records,assign='',allowQueue=false){
 function openBay(id){
   if(!liveFloor)return;
   if(id==='queue'){
-    showFloorGroup('Стоянка · '+liveFloor.queue.length,'Шасси по порядку поступления. В 3D они показаны по шесть машин.',liveFloor.queue,'',true);
+    showFloorGroup('Стоянка · '+liveFloor.queue.length,'Шасси по порядку поступления. На стоянке два ряда по шесть мест.',liveFloor.queue,'',true);
     return;
   }
   const order=liveFloor.posts[postIds.indexOf(id)];
@@ -1746,9 +1770,13 @@ function projectPin(id,x,y,w,h){
   const compact=w<620;
   const offscreen=x<8||x>w-8||y<0||y>h;
   const mini=floorDirection==='site';
-  const hidden=offscreen||(id.startsWith('park')&&compact&&mini&&floorCamera!=='parking')||
-    (id==='queue'&&liveFloor.queue.length>0&&(!compact||!mini||floorCamera==='parking'));
-  if(mini&&id==='welding')y-=compact?23:Math.min(52,h*.092);
+  const hidden=offscreen||(id==='queue'&&liveFloor.queue.length>0);
+  if(mini&&id==='welding')y-=compact?26:Math.min(52,h*.092);
+  // Lift the number above the roof, leaving room for the truck in the row behind.
+  if(id.startsWith('park')){
+    const offset=mini&&floorCamera!=='parking' ? .012 : .016;
+    y-=Math.max(0,Math.min(w,h*1.55)*offset-2);
+  }
   if(button.hidden!==!!hidden)button.hidden=!!hidden;
   if(hidden)return;
   const pad=postIds.includes(id)||id.startsWith('park')?18:compact?33:60;

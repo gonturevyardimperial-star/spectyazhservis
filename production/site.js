@@ -131,9 +131,9 @@ function buildSite(root,kit){
   label(site,'СТС',3.263,1.511,-6.482,7.492,-16.357,dark,paint)
   label(site,'СПЕЦТЯЖСЕРВИС',12.357,1.421,1.821,7.496,-16.352,ice,dark)
   box(site,bright,16.513,.037,.106,0,8.488,-16.314)
-  // The six full-size waiting chassis occupy a single front apron.
-  // Local coordinates run from 24 to 36.5 along Z, clear of the service road.
-  const apronZ=30.25,apron=group(site,0,0,apronZ)
+  // Extend the front apron towards the viewer, keeping the service road clear.
+  const extension=parkingPitch(true),apronZ=30.25+extension/2
+  const apron=group(site,0,0,apronZ)
   apron.userData.station='queue'
   const queue=buildChassisParking(apron,kit,true)
   for(const [key,[x,y,z]] of Object.entries(queue.anchors)){
@@ -141,17 +141,17 @@ function buildSite(root,kit){
   }
   const deck=(...a)=>box(apron,...a)
   const deep='#292b2e',gold='#e4b339'
-  deck(dark,53.6,1.22,12.58,0,-.96,-.105,.298)
-  deck(steel,53.49,.327,12.572,0,-.5,-.102,.098)
-  deck(road,53.37,.342,12.486,0,-.184,-.085,.087)
+  deck(dark,53.6,1.22,12.58+extension,0,-.96,-.105,.298)
+  deck(steel,53.49,.327,12.572+extension,0,-.5,-.102,.098)
+  deck(road,53.37,.342,12.486+extension,0,-.184,-.085,.087)
   for(const side of [-1,1]){
     const x=side*23.58
     // Striped buffers, bright lane reflectors and bollards.
-    deck(road,5.303,.082,11.826,x,.023,0,.033)
-    for(let i=0;i<9;i++){
-      deck(gold,4.103,.026,.164,x,.086,-4.496+i*1.115).rotation.y=-side*.432
+    deck(road,5.303,.082,11.826+extension,x,.023,0,.033)
+    for(let i=0;i<21;i++){
+      deck(gold,4.103,.026,.164,x,.086,-11.15+i*1.115).rotation.y=-side*.432
     }
-    for(const z of [-5.142,5.142])for(const offset of [-1.829,1.829]){
+    for(const z of [-11.9,0,11.9])for(const offset of [-1.829,1.829]){
       cyl(apron,deep,.343,.383,.349,x+offset,.239,z,8)
       cyl(apron,gold,.187,.219,1.423,x+offset,.848,z,8)
       for(const y of [.731,1.195])cyl(apron,deep,.214,.23,.184,x+offset,y,z,8)
@@ -165,16 +165,16 @@ function buildSite(root,kit){
     box(sign,deep,3.587,3.657,.182,0,4.409,.049,.077)
     box(sign,ice,3.465,3.514,.131,0,4.409,.216,.063)
     label(sign,'P',3.166,3.204,0,4.409,.296,ice,'#27537d')
-    deck(stone,.279,.29,12.091,side*26.372,.074,.022)
-    deck(gold,.109,.034,11.631,side*26.021,.098,.022)
-    for(const z of [-3.61,0,3.61])deck(ice,.215,.062,.358,side*26.375,.235,z)
-    for(const u of [11.214,16.729,22.244])deck(steel,.052,1.161,.04,u*side,-.814,6.191)
+    deck(stone,.279,.29,12.091+extension,side*26.372,.074,.022)
+    deck(gold,.109,.034,11.631+extension,side*26.021,.098,.022)
+    for(const z of [-9,-4.5,0,4.5,9])deck(ice,.215,.062,.358,side*26.375,.235,z)
+    for(const u of [11.214,16.729,22.244])deck(steel,.052,1.161,.04,u*side,-.814,6.191+extension/2)
   }
-  deck(deep,18.434,1.786,.412,0,-.646,5.986,.156)
-  deck(gold,17.963,.097,.151,0,.132,6.163)
-  label(apron,'СТОЯНКА ШАССИ',16.814,1.422,0,-.721,6.215,ice,deep)
+  deck(deep,18.434,1.786,.412,0,-.646,5.986+extension/2,.156)
+  deck(gold,17.963,.097,.151,0,.132,6.163+extension/2)
+  label(apron,'СТОЯНКА ШАССИ',16.814,1.422,0,-.721,6.215+extension/2,ice,deep)
   for(const side of [-1,1]){
-    deck(gold,.128,.045,11.792,side*20.676,.063,0)
+    deck(gold,.128,.045,11.792+extension,side*20.676,.063,0)
   }
   const van=moving(group(site))
   const roll=buildTransit(van,kit)
@@ -184,9 +184,9 @@ function buildSite(root,kit){
     anchors,
     setOccupancy(posts,waiting,vehicles){welding.setOccupancy(posts,0,vehicles);queue.setWaiting(waiting,vehicles)},
     views:{
-      all:[0,.959,1.91,-.085,.674,22.64,13.83],
-      top:[0,.728,1.91,0,1.37,21.73,17.39],
-      parking:[0,1.07,8.567,-.056,.577,17.48,5.84],
+      all:[0,.98,3.96,-.065,.633,22.95,15.92],
+      top:[0,.728,3.96,0,1.37,21.73,21.44],
+      parking:[0,.984,10.39,-.054,.653,17.57,7.13],
       shop:[0,.79,-3.59,-.094,.53,19.03,5.6],
       yard:[0,.73,2.3,.102,.63,19.03,5.6]
     },

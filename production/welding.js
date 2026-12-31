@@ -1,4 +1,4 @@
-// Four welding fixtures and six parking spaces. Only anonymous occupancy
+// Four welding fixtures and two rows of parking spaces. Only anonymous occupancy
 // codes and a bounded queue length enter the model.
 function buildWelding(root,kit,{campus=false}={}){
   const {T,box,cyl,mesh,group,beam,label,glow,shadow}=kit
@@ -9,10 +9,10 @@ function buildWelding(root,kit,{campus=false}={}){
   kit.room(root)
   const pavement=kit.asphalt()
   const views={
-    all:[0,2.63,0,.303,.634,23.12,15.95],
+    all:[0,2.6,2.875,.112,.622,21.5,17.55],
     posts:[0,1.82,-2.62,-.065,.51,18.96,9.25],
-    queue:[0,1.04,3.7,-.096,.44,18.77,7.85],
-    top:[0,.95,0,0,1.45,19.5,13.47]
+    queue:[0,1.06,6.43,-.068,.667,19.22,10.3],
+    top:[0,.95,2.875,0,1.45,19.5,19.6]
   }
 
   let parking
@@ -30,9 +30,12 @@ function buildWelding(root,kit,{campus=false}={}){
       box(lane,ice,2.008,.03,.107,0,.021,1.758)
     }
   }else{
-    const apron=group(root,0,0,3.534)
+    const extension=parkingPitch(false),apronZ=3.534+extension/2
+    box(root,'#373739',18.36,.31,extension,0,-.191,6.165+extension/2)
+    box(root,pavement,18.36,.053,extension,0,-.0265,6.165+extension/2)
+    const apron=group(root,0,0,apronZ)
     parking=buildChassisParking(apron,kit,false)
-    for(const [id,[x,y,z]] of Object.entries(parking.anchors))anchors[id]=[x,y,z+3.534]
+    for(const [id,[x,y,z]] of Object.entries(parking.anchors))anchors[id]=[x,y,z+apronZ]
   }
 
   // Shutter leaves, pegboards and lift columns are part of the drop target.
@@ -212,26 +215,30 @@ function buildWelding(root,kit,{campus=false}={}){
   return {views,anchors,setOccupancy,animate(t){for(const station of bays)station.animate(t)}}
 }
 
-// The local apron and the campus share the same six logical spaces. Keep
+// The local apron and the campus share the same twelve logical spaces. Keep
 // each truck separate from its floor so a parked truck can be picked alone.
 function buildChassisParking(lot,kit,large){
   const {group,box,label,cyl}=kit
   const ink='#202327',asphalt=kit.asphalt(),gold='#e5b232',white='#eeeee9'
   const cars=[]
   const step=large?6.75:2.914,depth=large?11.8:5.076,size=large?1.943:.794
-  const w=step*6,anchors={queue:[0,large?4.26:2.46,-depth*.348]}
+  const pitch=parkingPitch(large),totalDepth=depth+pitch,w=step*parkingColumns
+  const anchors={queue:[0,large?4.26:2.46,-totalDepth*.348]}
   const b=(...args)=>box(lot,...args)
   lot.userData.spot='queue'
-  b(asphalt,w+.49,.025,depth,0,.004,0)
+  b(asphalt,w+.49,.025,totalDepth,0,.004,0)
   for(const side of [-1,1]){
-    b(gold,w+.473,.052,.076*size,0,.029,side*(depth/2-.07*size))
-    b(gold,.091*size,.034,depth,side*(w/2+.116*size),.029,0)
+    b(gold,w+.473,.052,.076*size,0,.029,side*(totalDepth/2-.07*size))
+    b(gold,.091*size,.034,totalDepth,side*(w/2+.116*size),.029,0)
+    b(gold,w,.02,.057*size,0,.032,side*(pitch-depth)/2)
   }
-  for(let i=0;i<6;i++){
-    const slot=group(lot,(i-2.5)*step,0,0)
+  for(let i=-6;i<=6;i++)b(white,step*.28,.016,.06*size,i*step*.45,.035,0)
+  for(let i=0;i<parkingCapacity;i++){
+    const col=i%parkingColumns,row=Math.floor(i/parkingColumns)
+    const slot=group(lot,(col-(parkingColumns-1)/2)*step,0,(row-.5)*pitch)
     const id='park'+i
     slot.userData.spot=id
-    anchors[id]=[slot.position.x,2.246*size,1.134*size]
+    anchors[id]=[slot.position.x,2.246*size,slot.position.z+1.134*size]
     const line=(...a)=>box(slot,...a)
     line(asphalt,step-.048,.014,depth-.34*size,0,.023,0)
     for(const side of [-1,1]){
@@ -254,13 +261,13 @@ function buildChassisParking(lot,kit,large){
   }
   if(!large){
     // The raised parking sign sits between the robot lanes and the queue.
-    for(const x of [-1.6,1.6])cyl(lot,ink,.037,.048,1.183,x,.602,-2.435,8)
-    b(ink,4.144,.739,.152,0,1.227,-2.441,.061)
-    label(lot,'P',.536,.548,-1.612,1.227,-2.354,white,'#29567a')
-    label(lot,'СТОЯНКА',2.927,.516,.366,1.227,-2.354,gold,ink)
+    for(const x of [-1.6,1.6])cyl(lot,ink,.037,.048,1.183,x,.602,-2.435-pitch/2,8)
+    b(ink,4.144,.739,.152,0,1.227,-2.441-pitch/2,.061)
+    label(lot,'P',.536,.548,-1.612,1.227,-2.354-pitch/2,white,'#29567a')
+    label(lot,'СТОЯНКА',2.927,.516,.366,1.227,-2.354-pitch/2,gold,ink)
   }
   function setWaiting(waiting,vehicles=[]){
-    const count=Number.isInteger(waiting)?clamp(waiting,0,6):0
+    const count=Number.isInteger(waiting)?clamp(waiting,0,parkingCapacity):0
     cars.forEach(({node,mark},i)=>{
       node.visible=i<count;mark.visible=!node.visible
       if(node.visible)node.userData.setModel(vehicles[4+i])
