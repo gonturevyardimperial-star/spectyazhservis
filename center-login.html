@@ -178,7 +178,12 @@ form.onsubmit=async e=>{
  try{
   const r=await fetch('/api/login',{method:'POST',headers:{'X-Panel':'sts','Content-Type':'application/json'},body,redirect:'error',cache:'no-store'})
   if(!r.ok){msg.textContent=r.status===401?'Проверьте логин и пароль.':r.status===429?'Слишком много попыток. Повторите через пять минут.':'Сервис временно недоступен.';return}
-  form.reset();location.replace('/center')
+  form.reset()
+  if(location.hash==='#production'){
+   // Request the authenticated page, keeping preview links in their own database.
+   if(['/workspace','/workspace/','/preview/owner','/preview/manager','/preview/viewer'].includes(location.pathname))location.reload()
+   else location.replace('/workspace#production')
+  }else location.replace('/center')
  }catch{msg.textContent='Не удалось подключиться. Проверьте интернет.'}
  finally{btn.disabled=false}
 }

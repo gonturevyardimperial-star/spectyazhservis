@@ -4,6 +4,7 @@ import http from 'node:http'
 import {readFileSync} from 'node:fs'
 import {workspaceRequest} from '../workspace.mjs'
 import {seedPreview} from '../workspace-preview.mjs'
+import {productionAsset,productionPath} from '../production-asset.mjs'
 
 const values=new Map()
 let version=0
@@ -20,7 +21,19 @@ await seedPreview(store)
 const literal=value=>JSON.stringify(value).replaceAll('<','\\u003c')
 const server=http.createServer(async(req,res)=>{
  try{
-  const url=new URL(req.url,'http://127.0.0.1:4173')
+  const origin='http://'+req.headers.host
+  const url=new URL(req.url,origin)
+  if(url.pathname===productionPath){
+   if(!['GET','HEAD'].includes(req.method)){res.writeHead(405);res.end();return}
+   if(url.origin!==origin||req.headers.origin&&req.headers.origin!==origin||
+      req.headers['sec-fetch-site']&&!['same-origin','none'].includes(req.headers['sec-fetch-site'])){
+    res.writeHead(403);res.end();return
+   }
+   const asset=productionAsset({preview:true})
+   const body=Buffer.from(await asset.arrayBuffer())
+   res.writeHead(200,{...Object.fromEntries(asset.headers),'content-length':body.length})
+   res.end(req.method==='HEAD'?undefined:body);return
+  }
   const theme=['light','dark'].includes(url.searchParams.get('theme'))?url.searchParams.get('theme'):'system'
   const themeQuery=theme==='system'?'':'?theme='+theme
   const role=url.pathname.endsWith('/manager')?'manager':url.pathname.endsWith('/viewer')?'viewer':'owner'

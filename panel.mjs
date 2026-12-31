@@ -7,6 +7,7 @@ import {workspaceRequest,readOrderForSupply,addTrustedSupplyReport} from './work
 import {integrationStatus,syncWorkspace} from './workspace-sync.mjs'
 import {requestWorkspaceSync} from './workspace-sync-runner.mjs'
 import {scopedPreviewStore,seedPreview} from './workspace-preview.mjs'
+import {productionAsset,productionPath} from './production-asset.mjs'
 const centerDoc=readFileSync(new URL('./center.html',import.meta.url),'utf8')
 const centerLogin=readFileSync(new URL('./center-login.html',import.meta.url),'utf8')
 const workspaceDoc=readFileSync(new URL('./workspace.html',import.meta.url),'utf8')
@@ -1378,6 +1379,12 @@ export async function serve(req,context,store,config){
  try{
    const {origin,pathname:path}=new URL(req.url)
    check(origin===config.origin,404)
+   if(path===productionPath){
+     check(['GET','HEAD'].includes(req.method),405)
+     check(!req.headers.has('origin')||req.headers.get('origin')===origin,403)
+     check(!req.headers.has('sec-fetch-site')||['same-origin','none'].includes(req.headers.get('sec-fetch-site')),403)
+     return productionAsset({headers:baseHeaders})
+   }
    const center=['/center','/center/','/legacy-center'].includes(path)
    const workspace=['/workspace','/workspace/'].includes(path)
    const previewRole=/^\/preview\/(owner|manager|viewer)$/.exec(path)?.[1]

@@ -317,6 +317,115 @@ tbody tr:hover,.cost-row:hover{background:var(--hover-bg)}
 }
 #direction-metrics{scroll-margin-block-start:74px}
 @media print{body{background:none}.hero-art,.direction-art,.wi{display:none}}
+/* Production model and the separate order summary */
+body[data-current=production] #report-month{display:none}
+.nav-button[data-section=production] .wi{color:var(--green)}
+.nav-button[data-section=production][aria-current] .wi{color:#152f45}
+.floor-layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,22vw,324px);align-items:start;gap:18px}
+#floor-slot,.floor-orders{min-width:0}
+#floor-player{display:flex;flex-direction:column;min-width:0;box-shadow:0 5px var(--shade);overflow:hidden;border:2px solid var(--rim);border-radius:18px;background:var(--paper)}
+.floor-stage{position:relative;isolation:isolate;aspect-ratio:1.88;min-height:360px;background:radial-gradient(ellipse at 50% 85%,#65a8be88,transparent 58%),linear-gradient(165deg,#e1f7fc,#a2d9ed 80%)}
+.floor-stage:before{content:"";position:absolute;inset:0;background-image:linear-gradient(to right,#ffffff43 1px,transparent 1px),linear-gradient(to bottom,#ffffff43 1px,transparent 1px);background-size:35px 35px;mask-image:linear-gradient(0deg,#000,transparent 98%)}
+.floor-stage:after{content:"";position:absolute;inset:64% 8% 2%;z-index:-1;background:radial-gradient(ellipse,#0c405e55,transparent 67%);transform:rotate(-5deg)}
+#floor-canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+#floor-canvas:active{cursor:grabbing}
+#floor-canvas:focus-visible{outline:3px solid #006955;outline-offset:-4px}
+.floor-badge,.floor-tools{position:absolute;display:flex;gap:7px;top:14px}
+.floor-badge{align-items:center;left:14px;color:#f5fcff;background:#142f45ed;border-radius:8px;font-size:12px;font-weight:750;padding:6px 11px;pointer-events:none}
+.floor-badge span:first-child{width:8px;height:8px;border-radius:50%;background:#65ebc5}
+.floor-tools{right:12px;flex-direction:column;z-index:1}
+.floor-key,.floor-cameras button{display:inline-flex;gap:6px;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:7px;border-radius:11px;font-size:14px;font-weight:780;cursor:pointer}
+.floor-key{background:#fffcf4f5;border:2px solid #132d41;color:#142f45;box-shadow:0 2px #142f45}
+.floor-key:hover,.floor-key:focus-visible{background:#ffd667}
+.floor-key:active{box-shadow:none;transform:translateY(2px)}
+.floor-key:disabled,.floor-cameras button:disabled{opacity:.6;cursor:default}
+.floor-strip,.floor-hint,.floor-cameras{display:flex;align-items:center;gap:8px}
+.floor-strip{padding:10px 14px 12px;background:#142f45;color:#fff}
+.floor-strip .floor-key{border-color:#071828;box-shadow:0 2px #071828;padding-inline:12px}
+#floor-play{background:#ffbf36;min-width:112px}
+#floor-play:hover{background:#ffd26e}
+#floor-speed{min-width:61px}
+.floor-hint{margin-left:auto;font-size:13px;font-weight:580;color:#d0e7f2}
+.floor-cameras{padding:10px;justify-content:space-between;gap:5px}
+.floor-cameras button{flex:1;background:transparent;color:var(--ink);border:2px solid transparent;letter-spacing:-.3px;white-space:nowrap}
+.floor-cameras button:hover{background:var(--hover-bg)}
+.floor-cameras button[aria-pressed=true]{color:#102d40;background:#8fe5d3;border-color:#153349;box-shadow:0 2px #153349}
+#floor-loading{position:absolute;inset:0;background:#d6f1fa;color:#142f45;display:grid;align-content:center;justify-items:center;gap:15px;text-align:center;padding:20px;font-weight:700}
+.floor-orders .panel-heading{padding:18px 17px 14px}
+.floor-orders h2{font-size:19px}
+.floor-orders p,.floor-foot{font-size:13px;line-height:1.45}
+.floor-total{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;font-weight:760;background:#ffca52;color:#142f45;border-block:2px solid #142f45}
+.floor-total strong{font-size:24px;line-height:1.2}
+#floor-jobs button{width:100%;display:flex;align-items:center;gap:9px;padding:11px 14px;font-size:14px;text-align:left;background:none;border:0;border-bottom:1px solid var(--divider);color:var(--ink);font-weight:730}
+#floor-jobs button:enabled:hover{background:var(--hover-bg)}
+#floor-jobs button:focus-visible{outline-offset:-3px}
+#floor-jobs .dept-svg{display:block;width:54px;height:36px;margin:0;flex:none}
+#floor-jobs strong{margin-left:auto;font-size:17px}
+#floor-jobs .wi{width:16px;height:16px}
+.floor-foot{color:var(--muted);padding:16px}
+#floor-dialog{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--paper)}
+#floor-dialog[open]{display:flex}
+#floor-dialog::backdrop{background:#142f45}
+#floor-dialog #floor-player{width:100%;height:100%;border-radius:0}
+#floor-dialog .floor-stage{flex:1 1 0;min-height:0;aspect-ratio:auto}
+#floor-dialog .floor-cameras{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+#floor-dialog #floor-canvas{touch-action:none}
+body:has(#floor-dialog[open]){overflow:hidden}
+@media(min-width:1051px) and (max-width:1310px){
+  .nav-inner{gap:4px}
+  .nav-button{gap:5px;padding-inline:6px;font-size:13px}
+}
+@media(max-width:980px){
+  .floor-layout{grid-template-columns:minmax(0,1fr)}
+  #floor-jobs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #floor-jobs button:nth-child(odd){border-right:1px solid var(--divider)}
+}
+@media(max-width:760px){
+  body[data-current=production] .pagehead{display:grid;grid-template-columns:1fr 44px}
+  body[data-current=production] .head-tools{align-self:start;display:block}
+  body[data-current=production] #refresh{font-size:0;gap:0;min-width:44px;width:44px;padding:8px;display:inline-flex;justify-content:center}
+  body[data-current=production] #refresh svg{width:21px;height:21px}
+  body[data-current=production] #page-description{font-size:12px}
+  .floor-stage{min-height:302px;aspect-ratio:1.42}
+  .floor-tools{flex-direction:row;right:8px;top:7px;gap:6px}
+  .floor-key{min-height:42px;min-width:42px}
+  .floor-badge{left:10px;top:12px;font-size:11px}
+  .floor-strip{padding:8px 10px 10px}
+  .floor-hint{font-size:12px}
+  .floor-cameras{flex-wrap:wrap;padding:9px;justify-content:center}
+  .floor-cameras button{font-size:13px;padding:6px}
+}
+@media(max-width:560px){
+  .floor-cameras button{flex:1 0 29%;padding:5px 2px}
+  .floor-cameras button:nth-child(n+4){flex-basis:40%}
+  .floor-hint{font-size:11px;line-height:1.25;max-width:112px}
+  .floor-hint svg{display:none}
+  #floor-play{min-width:0;font-size:12px;padding:5px 8px;gap:2px}
+  #floor-speed{min-width:44px;font-size:12px;padding:5px 8px}
+  .floor-stage{aspect-ratio:1.14;min-height:280px}
+  #floor-jobs{grid-template-columns:minmax(0,1fr)}
+  #floor-jobs button:nth-child(odd){border-right:0}
+  .floor-tools{gap:4px}
+  .floor-key{min-height:44px;min-width:44px;border-radius:9px}
+  .floor-tools .floor-key{min-width:42px}
+  .floor-badge{padding:6px 8px}
+}
+@media(max-width:350px){
+  .floor-badge{font-size:10px;gap:4px;padding:5px 6px;left:6px}
+  .floor-tools{gap:3px;right:5px}
+  .floor-tools .floor-key{min-width:40px}
+  .floor-hint{max-width:90px}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #floor-dialog .floor-strip{position:absolute;z-index:2;bottom:72px;left:7px;border-radius:13px;padding:5px}
+  #floor-dialog .floor-hint{display:none}
+  #floor-dialog .floor-tools{flex-direction:column}
+}
+@media(prefers-color-scheme:dark){
+  .floor-stage{background:radial-gradient(ellipse at center,#386487,#19374b 83%)}
+  .floor-stage:before{opacity:.26}
+}
+
 </style>
 </head>
 <body>
@@ -460,6 +569,7 @@ tbody tr:hover,.cost-row:hover{background:var(--hover-bg)}
 </symbol>
 <symbol id="wi-overview" viewBox="0 0 24 24"><path d="M3 21V10l7-4v5l6-4v6h5v8ZM16 10l1-7h3l1 10M7 16h1m3 0h1m3 0h1"/></symbol>
 <symbol id="wi-directions" viewBox="0 0 24 24"><path d="M3 5h12v12H8m-5-3v-4h12m0-2h3l4 5v4h-1m-6 0h1"/><circle cx="6" cy="17" r="2.5"/><circle cx="18.5" cy="17" r="2.5"/></symbol>
+<symbol id="wi-production" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 10 9-5m-9 5L3 7m9 5v10M7.5 4.5l9 5"/></symbol>
 <symbol id="wi-clients" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 6 0 0 1 14 0v2Zm14-17a4 4 0 0 1 0 8m2 2q4 1 4 7h-3"/></symbol>
 <symbol id="wi-purchases" viewBox="0 0 24 24"><path d="M2 7l10-5 10 5v11l-10 5-10-5Zm0 0 10 5 10-5m-10 5v10M7 5l10 5v4"/></symbol>
 <symbol id="wi-costing" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M8 6h8v3H8Zm0 8h.1m3.9 0h.1m3.9 0v4m-8 0h.1m3.9 0h.1"/></symbol>
@@ -475,9 +585,9 @@ tbody tr:hover,.cost-row:hover{background:var(--hover-bg)}
 
 <a href="#main" class="visually-hidden">К содержимому</a>
 <header class="topbar"><div class="frame"><div class="brand"><div class="brandmark" aria-hidden="true">СТС</div><div><div class="brand-title">Спецтяжсервис</div><div class="brand-caption">Единая CRM</div></div></div><div class="identity"><div class="account"><div id="user-name">Учётная запись</div><div id="user-role" class="role">Проверка доступа</div></div><div id="user-avatar" class="avatar" aria-hidden="true">СТ</div><a class="logout" href="/logout">Выйти</a></div></div></header>
-<nav class="topnav" aria-label="Разделы системы"><div class="frame nav-inner" id="main-nav"><button type="button" class="nav-button" data-section="overview">Обзор</button><button type="button" class="nav-button" data-section="directions">Направления</button><button type="button" class="nav-button" data-section="clients">Клиенты</button><button type="button" class="nav-button" data-section="purchases">Закупки</button><button type="button" class="nav-button" data-section="costing" data-owner>Себестоимость</button><button type="button" class="nav-button" data-section="plan" data-owner>План прибыли</button><button type="button" class="nav-button" data-section="agents">Агенты</button><button type="button" class="nav-button" data-section="access" data-owner>Настройки</button></div></nav>
+<nav class="topnav" aria-label="Разделы системы"><div class="frame nav-inner" id="main-nav"><button type="button" class="nav-button" data-section="overview">Обзор</button><button type="button" class="nav-button" data-section="directions">Направления</button><button type="button" class="nav-button" data-section="production">Производство</button><button type="button" class="nav-button" data-section="clients">Клиенты</button><button type="button" class="nav-button" data-section="purchases">Закупки</button><button type="button" class="nav-button" data-section="costing" data-owner>Себестоимость</button><button type="button" class="nav-button" data-section="plan" data-owner>План прибыли</button><button type="button" class="nav-button" data-section="agents">Агенты</button><button type="button" class="nav-button" data-section="access" data-owner>Настройки</button></div></nav>
 <main id="main" class="frame">
-<div class="pagehead"><div><div class="eyebrow" id="page-eyebrow">Спецтяжсервис</div><h1 id="page-title">Обзор предприятия</h1><p class="muted" id="page-description">Статусы заказов и план на месяц.</p></div><div class="head-tools"><label class="visually-hidden" for="report-month">Отчётный месяц</label><input id="report-month" class="month-input" type="month" aria-label="Отчётный месяц"><button id="refresh" type="button" class="button"><svg class="wi" aria-hidden="true"><use href="#wi-reload"/></svg>Обновить</button></div></div>
+<div class="pagehead"><div><div class="eyebrow" id="page-eyebrow">Спецтяжсервис</div><h1 id="page-title">Обзор предприятия</h1><p class="muted" id="page-description">Статусы заказов и план на месяц.</p></div><div class="head-tools"><label class="visually-hidden" for="report-month">Отчётный месяц</label><input id="report-month" class="month-input" type="month" aria-label="Отчётный месяц"><button id="refresh" type="button" aria-label="Обновить" class="button"><svg class="wi" aria-hidden="true"><use href="#wi-reload"/></svg>Обновить</button></div></div>
 <div class="syncbar"><span id="sync-dot" class="syncdot"></span><span id="sync-status" role="status">Загрузка общей базы…</span><span id="dirty-label" class="dirty-label" hidden>Есть несохранённые изменения</span></div>
 <div id="notice" class="notice" role="status" hidden></div>
 <div id="conflict" class="notice warn" role="alert" hidden><div class="notice-row"><span>Другой сотрудник обновил базу. Ваш ввод сохранён на экране. Загрузите текущие данные, проверьте изменения и повторите сохранение.</span><button id="resolve-conflict" class="button" type="button">Загрузить текущие данные</button></div></div>
@@ -592,6 +702,47 @@ tbody tr:hover,.cost-row:hover{background:var(--hover-bg)}
 <div class="metrics" id="overview-metrics"><div class="metric"><div class="metric-label">В работе</div><div class="metric-value">—</div><div class="metric-note">Ожидаем данные</div></div><div class="metric"><div class="metric-label">Ожидают материалы</div><div class="metric-value">—</div></div><div class="metric"><div class="metric-label">Завершено за месяц</div><div class="metric-value">—</div></div><div class="metric"><div class="metric-label">Клиентов в общей базе</div><div class="metric-value">—</div></div></div>
 <div class="two-columns"><div class="panel stations"><div class="panel-heading"><div><h2>Направления</h2></div></div><div class="panel-body"><div class="direction-grid" id="direction-cards"></div></div></div><aside class="panel"><div class="panel-heading"><div><h2>Требуют внимания</h2><p>Сроки, материалы и полнота данных</p></div></div><div class="panel-body" id="attention-list"><div class="empty"><strong>Загружаем заказы</strong></div></div></aside></div>
 </section>
+<section id="section-production" data-view="production" hidden aria-label="Производство">
+  <div class="floor-layout">
+    <div id="floor-slot">
+      <div id="floor-player">
+        <div class="floor-stage">
+          <canvas id="floor-canvas" tabindex="0" role="img" aria-label="Трёхмерная модель цеха сборки эвакуаторов. Стрелки поворачивают камеру, плюс и минус меняют масштаб."></canvas>
+          <div class="floor-badge"><span aria-hidden="true"></span><span id="floor-mode">3D-модель</span></div>
+          <div class="floor-tools">
+            <button type="button" class="floor-key" id="floor-expand" aria-label="Развернуть цех" title="Развернуть цех"><svg class="wi" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
+            <button type="button" class="floor-key" data-player id="floor-plus" aria-label="Приблизить" title="Приблизить" disabled><svg class="wi" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+            <button type="button" class="floor-key" data-player id="floor-minus" aria-label="Отдалить" title="Отдалить" disabled><svg class="wi" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+            <button type="button" class="floor-key" data-player id="floor-center" aria-label="Вернуть исходный ракурс" title="Вернуть исходный ракурс" disabled><svg class="wi" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.4 7.1M3 4v7h7"/></svg></button>
+          </div>
+          <div id="floor-loading" role="status"><div id="floor-message">Загружаем модель цеха…</div><button hidden id="floor-retry" class="button" type="button">Загрузить ещё раз</button></div>
+        </div>
+        <div class="floor-strip">
+          <button type="button" id="floor-play" data-player class="floor-key" disabled>
+            <svg class="wi" aria-hidden="true" viewBox="0 0 24 24"><path id="floor-play-icon" d="M8 5v14m8-14v14" stroke-width="4"/></svg>
+            <span>Пауза</span>
+          </button>
+          <button type="button" id="floor-speed" class="floor-key" data-player aria-label="Скорость анимации" title="Изменить скорость" disabled>1×</button>
+          <span class="floor-hint"><svg class="wi" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 13-4 4 4 4M2 17h8m8-14 4 4-4 4m4-4h-8M7 10a5 5 0 1 1 10 4"/></svg>Потяните, чтобы повернуть</span>
+        </div>
+        <div class="floor-cameras" role="group" aria-label="Ракурс камеры">
+          <button type="button" disabled data-player data-camera="all" aria-pressed="true">Весь цех</button>
+          <button type="button" disabled data-player data-camera="truck" aria-pressed="false">Платформа</button>
+          <button type="button" disabled data-player data-camera="weld" aria-pressed="false">Сварка</button>
+          <button type="button" disabled data-player data-camera="crane" aria-pressed="false">Кран-балка</button>
+          <button type="button" disabled data-player data-camera="lift" aria-pressed="false">Погрузчик</button>
+        </div>
+      </div>
+    </div>
+    <aside class="panel floor-orders">
+      <div class="panel-heading"><div><h2>Заказы в CRM</h2><p>Открытые заказы по направлениям</p></div></div>
+      <div class="floor-total">Всего активных <strong id="floor-count">—</strong></div>
+      <div id="floor-jobs"></div>
+      <div class="floor-foot">Выберите направление, чтобы открыть его заказы.</div>
+    </aside>
+  </div>
+</section>
+<dialog id="floor-dialog" aria-label="Модель цеха на весь экран"></dialog>
 <section id="section-directions" data-view="directions" class="section-stack" hidden aria-label="Направления">
 <div><div class="direction-tabs" id="direction-tabs" role="group" aria-label="Направление бизнеса"></div><div class="mini-metrics" id="direction-metrics"></div><div class="panel"><div class="panel-heading"><div><h2 id="direction-title">Платформы</h2><p id="direction-description">Клиент, машина и работы в одной карточке заказа</p></div><span class="status" id="direction-total">Заказов: 0</span></div><div class="toolbar"><label class="visually-hidden" for="order-search">Поиск заказов</label><input class="grow" id="order-search" type="search" placeholder="Клиент, машина, номер или VIN"><label class="visually-hidden" for="order-status-filter">Статус заказа</label><select id="order-status-filter"><option value="">Все статусы</option><option value="draft">Новые</option><option value="in_progress">В работе</option><option value="waiting_parts">Ждут материалы</option><option value="ready">Готовы к выдаче</option><option value="overdue">Просроченные</option><option value="active">Все активные</option><option value="completed">Все завершённые</option><option value="completed_month">Завершены в месяце</option><option value="cancelled">Отменены</option></select><button id="new-client" class="button" type="button" data-edit>Добавить клиента</button><button id="new-order" class="button primary" type="button" data-edit>+ Новый заказ</button></div><div id="orders-list"></div></div></div>
 </section>
@@ -673,8 +824,103 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;
 const money=value=>value===null||value===undefined?'—':new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:value%100===0?0:2}).format(value/100);
 const fmt=value=>new Intl.NumberFormat('ru-RU').format(value||0);
 const state={data:null,section:CURRENT_USER.role==='owner'?'overview':'directions',direction:'platforms',dirty:new Set(),loading:false,mutating:false,conflict:false,pending:new Map()};
-const titles={overview:['Обзор предприятия','Статусы заказов и план на месяц.'],directions:['Работа по направлениям','Клиенты, машины и заказы — без повторного ввода данных.'],clients:['Клиенты и обращения','Одна карточка клиента связывает контакты, примечания и все его заказы.'],purchases:['Закупки и материалы','Позиции, сроки и готовность материалов по каждому заказу.'],costing:['Себестоимость заказов','Смета, фактические расходы и отклонения.'],plan:['План прибыли','Объёмы работ, затраты и цель на выбранный месяц.'],agents:['Рабочие агенты','Поручения на подбор материалов с привязкой к заказу.'],access:['Настройки и доступ','Сотрудники, общая база и обновление связанных таблиц.']};
+// Load the local 3D engine on first visit, inheriting this document's CSP nonce.
+const floorNonce=document.currentScript.nonce;
+let floorScene=null,floorPending=false,floorSpeed=1,floorCamera='all';
+const floorDialog=$('floor-dialog');
+function floorOrders(records){
+  return DIRECTIONS.map(({id})=>records.filter(o=>o.direction===id&&matchesOrderFilter(o,'active')).length);
+}
+function renderFloorOrders(){
+  const counts=floorOrders(orders());
+  $('floor-count').textContent=fmt(counts.reduce((sum,n)=>sum+n,0));
+  $('floor-jobs').querySelectorAll('button').forEach((button,i)=>{
+    button.querySelector('strong').textContent=fmt(counts[i]);
+    button.disabled=false;
+  });
+}
+DIRECTIONS.forEach(d=>{
+  const button=document.createElement('button');
+  button.type='button';button.disabled=true;
+  button.innerHTML=departmentArt(d.id)+d.name+'<strong>—</strong><svg class="wi" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>';
+  button.addEventListener('click',()=>{
+    state.direction=d.id;$('order-search').value='';$('order-status-filter').value='active';
+    renderDirectionTabs();renderOrders();navigate('directions',true);
+  });
+  $('floor-jobs').append(button);
+});
+function floorStatus(text,retry=false){
+  $('floor-loading').hidden=!text;$('floor-message').textContent=text;$('floor-retry').hidden=!retry;
+  document.querySelectorAll('[data-player]').forEach(button=>button.disabled=!!text);
+}
+function updateFloorPlay(){
+  $('floor-play').querySelector('span').textContent=floorScene.playing?'Пауза':'Запустить';
+  $('floor-play-icon').setAttribute('d',floorScene.playing?'M8 5v14m8-14v14':'M7 5v14l11-7z');
+  $('floor-play-icon').setAttribute('stroke-width',floorScene.playing?'4':'2');
+}
+function floorStart(){
+  if(floorPending||floorScene)return;
+  floorPending=true;floorStatus('Загружаем модель цеха…');
+  const fail=()=>{floorPending=false;floorStatus('Не удалось загрузить модель. Заказы доступны в списке.',true);};
+  function init(){
+    try{
+      floorScene=window.createProductionScene($('floor-canvas'),{onLoss:lost=>floorStatus(lost?'Восстанавливаем изображение…':'',lost)});
+      $('floor-mode').textContent=floorScene.simplified?'3D · Лайт':'3D-модель';
+      floorScene.setSpeed(floorSpeed);floorScene.select(floorCamera);
+      floorScene.active(state.section==='production');
+      updateFloorPlay();floorStatus('');floorPending=false;
+    }catch{fail()}
+  }
+  if(window.createProductionScene){init();return}
+  const script=document.createElement('script');
+  script.src='/assets/production.js';script.nonce=floorNonce;
+  script.onload=init;script.onerror=fail;
+  document.head.append(script);
+}
+$('floor-retry').onclick=()=>{
+  floorScene?.dispose();floorScene=null;
+  const canvas=$('floor-canvas');canvas.replaceWith(canvas.cloneNode(false));
+  floorStart();
+};
+$('floor-play').onclick=()=>{floorScene.setPlaying(!floorScene.playing);updateFloorPlay()};
+$('floor-speed').onclick=()=>{
+  floorSpeed=floorSpeed===1?2:floorSpeed===2 ? .5 : 1;
+  $('floor-speed').textContent=String(floorSpeed).replace('.',',')+'×';floorScene.setSpeed(floorSpeed);
+};
+$('floor-plus').onclick=()=>floorScene.magnify(1.2);
+$('floor-minus').onclick=()=>floorScene.magnify(1/1.2);
+$('floor-center').onclick=()=>floorScene.select(floorCamera);
+const floorCameras=document.querySelectorAll('[data-camera]');
+floorCameras.forEach(button=>button.onclick=()=>{
+  floorCamera=button.dataset.camera;
+  floorCameras.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+  floorScene.select(floorCamera);
+});
+function changeFloorSize(expanded){
+  const button=$('floor-expand');
+  button.title=expanded?'Свернуть цех':'Развернуть цех';button.setAttribute('aria-label',button.title);
+  button.querySelector('path').setAttribute('d',expanded?'M6 6l12 12M6 18 18 6':'M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6');
+}
+$('floor-expand').onclick=()=>{
+  if(floorDialog.open){floorDialog.close();return}
+  floorDialog.append($('floor-player'));floorDialog.showModal();changeFloorSize(true);
+  $('floor-expand').focus({preventScroll:true});
+};
+floorDialog.addEventListener('close',()=>{
+  $('floor-slot').append($('floor-player'));changeFloorSize(false);$('floor-expand').focus({preventScroll:true});
+});
+function showFloor(visible){
+  if(visible&&!floorScene)floorStart();
+  else floorScene?.active(visible);
+  if(!visible&&floorDialog.open)floorDialog.close();
+  if(visible&&location.hash!=='#production')history.replaceState(history.state,'','#production');
+  if(!visible&&location.hash==='#production')history.replaceState(history.state,'',location.pathname+location.search);
+}
+window.addEventListener('hashchange',()=>{if(location.hash==='#production')navigate('production')});
+
+const titles={production:['Производство','Сборка эвакуатора в 3D. Выберите ракурс, чтобы рассмотреть работу цеха.'],overview:['Обзор предприятия','Статусы заказов и план на месяц.'],directions:['Работа по направлениям','Клиенты, машины и заказы — без повторного ввода данных.'],clients:['Клиенты и обращения','Одна карточка клиента связывает контакты, примечания и все его заказы.'],purchases:['Закупки и материалы','Позиции, сроки и готовность материалов по каждому заказу.'],costing:['Себестоимость заказов','Смета, фактические расходы и отклонения.'],plan:['План прибыли','Объёмы работ, затраты и цель на выбранный месяц.'],agents:['Рабочие агенты','Поручения на подбор материалов с привязкой к заказу.'],access:['Настройки и доступ','Сотрудники, общая база и обновление связанных таблиц.']};
 function navigate(section,showOrders=false){if(!titles[section])return;if(['costing','plan','access'].includes(section)&&CURRENT_USER.role!=='owner')return;state.section=section;document.body.dataset.current=section;document.querySelectorAll('[data-view]').forEach(x=>x.hidden=x.dataset.view!==section);document.querySelectorAll('.nav-button').forEach(x=>{if(x.dataset.section===section)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});$('page-title').textContent=titles[section][0];$('page-description').textContent=titles[section][1];
+  showFloor(section==='production');
   const nav=$('main-nav'),active=nav.querySelector('[aria-current=page]');
   if(active&&nav.scrollWidth>nav.clientWidth)nav.scrollLeft=active.offsetLeft-(nav.clientWidth-active.offsetWidth)/2;
   if(showOrders && section==='directions'){
@@ -691,7 +937,7 @@ $('direction-tabs').innerHTML=DIRECTIONS.map(d=>`<button type="button" class="di
 $('direction-cards').innerHTML=DIRECTIONS.map(d=>`<button class="direction-card" type="button" data-direction="${d.id}"><span class="direction-art">${departmentArt(d.id)}</span><span class="direction-card-head">${d.name}</span><span class="direction-card-line">В работе <span class="direction-card-value">—</span></span><span class="bar-track"><span class="bar-fill"></span></span><small>Заказы из общей базы</small></button>`).join('');
 for(const id of ['order-direction','purchase-direction','client-direction','cost-direction'])$(''+id).insertAdjacentHTML('beforeend',DIRECTIONS.map(d=>`<option value="${d.id}">${d.name}</option>`).join(''));
 $('scenario-rows').innerHTML=DIRECTIONS.map(d=>`<tr data-plan-direction="${d.id}"><td class="direction-cell">${departmentArt(d.id)}${d.name}</td>${['volume','price','materials','labor','other','capacity'].map(key=>`<td><input aria-label="${d.name}: ${{volume:'объём за месяц',price:'цена',materials:'материалы',labor:'труд',other:'прочее',capacity:'предел в месяц'}[key]}" data-plan-field="${key}" class="${key==='volume'?'volume-input':key==='capacity'?'capacity-input':''}" type="${key==='volume'||key==='capacity'?'number':'text'}" ${key==='volume'||key==='capacity'?'min="0" step="1"':'inputmode="decimal"'} placeholder="${key==='volume'?'0':'—'}"></td>`).join('')}</tr>`).join('');
-navigate(state.section);
+navigate(location.hash==='#production'?'production':state.section);
 const STATUS={draft:'Новый',in_progress:'В работе',waiting_parts:'Ждём материалы',ready:'Готов к выдаче',completed:'Завершён',cancelled:'Отменён',estimate:'В смете',ordered:'Заказано',received:'Получено',queued:'В очереди',working:'Выполняется',checking:'Проверяется',sending:'Доставка отчёта',done:'Готово',proposal:'Результат',failed:'Ошибка',error:'Ошибка',expired:'Срок истёк',uncertain:'Требует проверки',undelivered:'Доставка не подтверждена'};
 const RESALE_STATUS={draft:'Покупка / подготовка',in_progress:'Переоборудование',waiting_parts:'Ждём комплектующие',ready:'Готов к продаже',completed:'Продано',cancelled:'Отменено'};
 const DATE_FORMAT=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',year:'numeric'});
@@ -735,7 +981,7 @@ function setSync(type,text){$('sync-dot').className='syncdot'+(type?' '+type:'')
 async function load({manual=false,preserve=true}={}){if(state.loading||state.mutating)return;state.loading=true;$('refresh').disabled=true;setSync('',manual?'Обновляем общую базу…':'Загрузка общей базы…');try{const data=await request(workApi,{op:'load',month:$('report-month').value});verifyData(data);state.data=data;state.lastLoaded=Date.now();renderData();if(!state.scenarioInitialized||!preserve||!state.dirty.has('scenario-form'))fillScenario(data.scenario);setSync('ready','Обновлено '+timeText(Date.now())+' · версия '+data.rev);if(manual){notify(state.dirty.size?'Актуальные данные загружены. Несохранённые поля оставлены на месте; проверьте их перед сохранением.':'Данные обновлены.','success');state.conflict=false;$('conflict').hidden=true;}if(state.section==='agents')void loadSupply();if(state.section==='access')void loadAccounts();}catch(error){setSync('error','Не удалось обновить данные');notify(error.message,'error');if(!state.data){$('orders-list').innerHTML=empty('База пока недоступна','Нажмите «Обновить». Записи не будут показаны как пустые данные.');$('attention-list').innerHTML=empty('Не удалось загрузить','Проверьте подключение и повторите запрос.');}}finally{state.loading=false;$('refresh').disabled=false;}}
 async function mutate(op,payload,form,feedbackId,requestKey=form.id){if(!canEdit())throw new Error('Доступ на изменение не подтверждён.');if(state.mutating)throw new Error('Дождитесь сохранения предыдущего действия.');const signature=JSON.stringify({op,...payload});let attempt=state.pending.get(requestKey);if(!attempt||attempt.signature!==signature){attempt={signature,body:{op,rev:state.data.rev,nonce:uuid(),...payload}};state.pending.set(requestKey,attempt);}state.mutating=true;formBusy(form,true);feedback(feedbackId,'Сохраняем в общую базу…');try{const data=await request(workApi,attempt.body);verifyData(data);state.data=data;state.pending.delete(requestKey);markClean(form);state.conflict=false;$('conflict').hidden=true;renderData();setSync('ready','Сохранено '+timeText(Date.now())+' · версия '+data.rev);feedback(feedbackId,'Сохранено в общей базе.','success');return data;}catch(error){if(error.status===409){state.conflict=true;$('conflict').hidden=false;state.pending.delete(requestKey);}else if(error.status&&error.status<500)state.pending.delete(requestKey);feedback(feedbackId,error.message,'error');throw error;}finally{state.mutating=false;formBusy(form,false);}}
 function selectedActual(){const d=state.data;if(!isOwner()||!d?.summary)return null;if(d.summary.month===$('report-month').value)return d.summary.actual;const rows=DIRECTIONS.map(({id})=>{const os=orders().filter(o=>o.direction===id&&o.status==='completed'&&o.completedDate?.startsWith($('report-month').value+'-'));const cs=os.map(o=>d.summary.costing.find(c=>c.orderId===o.id));const incomplete=os.filter((o,i)=>o.price===null||!cs[i]?.actual?.complete).length;const revenue=os.every(o=>o.price!==null)?os.reduce((sum,o)=>sum+o.price,0):null;const cost=cs.every(c=>c?.actual?.complete)?cs.reduce((sum,c)=>sum+c.actual.total,0):null;return {id,completed:os.length,revenue,cost,incomplete,grossProfit:incomplete?null:revenue-cost};});const revenue=rows.every(r=>r.revenue!==null)?rows.reduce((s,r)=>s+r.revenue,0):null;const cost=rows.every(r=>r.cost!==null)?rows.reduce((s,r)=>s+r.cost,0):null;return {directions:rows,revenue,cost,complete:rows.every(r=>!r.incomplete),grossProfit:rows.every(r=>!r.incomplete)?revenue-cost:null};}
-function renderData(){const d=state.data;document.querySelectorAll('[data-owner]').forEach(x=>x.hidden=!isOwner());document.querySelectorAll('[data-edit]').forEach(x=>{x.hidden=d.role==='viewer';x.disabled=!canEdit();});$('hero-manager').hidden=isOwner();if(['costing','plan','access'].includes(state.section)&&!isOwner())navigate('directions');$('legacy-note').hidden=!isOwner()||!CONFIG.legacyAvailable;if(d.migration?.message)$('migration-message').textContent=d.migration.message;if(d.migration?.status==='imported')$('main').append($('legacy-note'));renderDirectionTabs();renderOverview();renderOrders();renderClients();renderPurchases();renderCosting();renderSelections();syncReviewMaterial();renderActual();renderOrderMaterials();renderProposals();renderAgentConnection();renderIntegration();renderBackupState();renderImportState();renderAddendumState();if(isOwner()&&!state.dirty.has('scenario-form'))fillScenario(d.scenario);}
+function renderData(){const d=state.data;document.querySelectorAll('[data-owner]').forEach(x=>x.hidden=!isOwner());document.querySelectorAll('[data-edit]').forEach(x=>{x.hidden=d.role==='viewer';x.disabled=!canEdit();});$('hero-manager').hidden=isOwner();if(['costing','plan','access'].includes(state.section)&&!isOwner())navigate('directions');$('legacy-note').hidden=!isOwner()||!CONFIG.legacyAvailable;if(d.migration?.message)$('migration-message').textContent=d.migration.message;if(d.migration?.status==='imported')$('main').append($('legacy-note'));renderDirectionTabs();renderFloorOrders();renderOverview();renderOrders();renderClients();renderPurchases();renderCosting();renderSelections();syncReviewMaterial();renderActual();renderOrderMaterials();renderProposals();renderAgentConnection();renderIntegration();renderBackupState();renderImportState();renderAddendumState();if(isOwner()&&!state.dirty.has('scenario-form'))fillScenario(d.scenario);}
 function renderDirectionTabs(){document.querySelectorAll('#direction-tabs [data-direction]').forEach(button=>{const id=button.dataset.direction;button.setAttribute('aria-pressed',String(id===state.direction));const count=orders().filter(o=>o.direction===id&&!['completed','cancelled'].includes(o.status)).length;button.querySelector('.tab-count').textContent=fmt(count)+' в работе';});}
 function renderOverview(){const os=orders(),month=$('report-month').value,active=os.filter(o=>!['completed','cancelled'].includes(o.status)),waiting=os.filter(o=>o.status==='waiting_parts'),completed=os.filter(o=>o.status==='completed'&&o.completedDate?.startsWith(month+'-'));const actual=selectedActual();$('overview-metrics').innerHTML=metric('Активные заказы',fmt(active.length),'Открыть список по направлениям','','active')+metric('Ждут материалы',fmt(waiting.length),'Открыть ожидающие заказы','','waiting_parts')+metric('Завершено за месяц',fmt(completed.length),monthText(month),'','completed_month')+(isOwner()?metric('Выручка по завершённым',money(actual?.revenue),actual?.revenue===null?'Есть заказы без цены':'По дате завершения'):metric('Клиентов в общей базе',fmt(clients().length),'Одна карточка на все направления'));
 const scenario=state.data.scenario,forecast=state.data.summary?.forecast;if(isOwner()){const net=forecast?.netProfit;$('hero-profit').textContent=money(net);$('hero-caption').textContent=net===null||net===undefined?'Заполните все расходы и налоговую настройку':'Сценарий · '+monthText(scenario?.month);$('hero-goal').textContent=scenario?.goal!==null&&scenario?.goal!==undefined?'Цель '+money(scenario.goal):'Цель не задана';const gap=state.data.summary?.goal?.gap;$('hero-gap').textContent=forecast?.capacityWarnings?.length?'Проверьте мощность':gap===0?'Цель достигнута':gap!=null?'До цели '+money(gap):'Недостаточно данных';const progress=net!=null&&scenario?.goal>0?Math.max(0,Math.min(100,net/scenario.goal*100)):0;$('hero-goal-fill').style.width=progress+'%';}
