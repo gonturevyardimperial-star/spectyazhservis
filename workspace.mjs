@@ -146,6 +146,14 @@ function orderRecord(raw,state){
     // Import-only facts cannot be forged or erased by an ordinary order edit.
     number:previous?.number??null,reviewNotes:clone(previous?.reviewNotes??[]),
     openingPaid:previous?.openingPaid??0}
+  if(previous?.costLines){
+    // Older order forms may omit protected totals, but may not replace them.
+    for(const key of ['estimatedLabor','estimatedOther']){
+      check(!Object.hasOwn(raw,key)||record[key]===previous[key])
+      record[key]=previous[key]
+    }
+    record.costLines=clone(previous.costLines)
+  }
   if(previous?.costReview){
     // Only the owner's review can replace its item totals or attest them again.
     for(const key of ['actualLabor','actualOther','costsComplete']){
@@ -325,6 +333,8 @@ export function orderCosting(order,materials){
     const other=actual?order.actualOther:order.estimatedOther
     if(labor===null)missing.push('labor');else parts.push(labor)
     if(other===null)missing.push('other');else parts.push(other)
+    if(order.costLines?.some(item=>actual?item.plan>0&&item.actual===null:item.actual>0&&item.plan===null))
+      missing.push(actual?'lineActual':'linePlan')
     if(order.direction==='resale'){
       if(order.purchasePrice===null)missing.push('purchasePrice');else parts.push(order.purchasePrice)
     }
@@ -348,7 +358,28 @@ export function orderCosting(order,materials){
     grossProfit:order.status==='completed'&&order.price!==null&&actual.complete?order.price-actual.total:null}
 }
 
-function reviewCosts(state,raw,actor,at){
+function costSubtotal(items,kind,key){
+  const amounts=items.filter(row=>row.kind===kind&&row[key]!==null).map(row=>row[key])
+  const total=amounts.length?amountSum(amounts):null
+  check(money(total))
+  return total
+}
+
+// The old review dialog replaces only actuals. Keep every planned line, pairing
+// each incoming actual with at most one plan of the same kind and name.
+function mergeReviewedLines(order,items){
+  if(isDeepStrictEqual(items,order.costReview?.items))return order.costLines
+  const nameKey=value=>value.normalize().toLowerCase().replace(/\s+/g,' ')
+  const lines=order.costLines.filter(line=>line.plan!==null).map(line=>({...line,actual:null}))
+  for(const {kind,name,amount} of items){
+    const line=lines.find(row=>row.actual===null&&row.kind===kind&&nameKey(row.name)===nameKey(name))
+    if(line)line.actual=amount
+    else lines.push({kind,name,plan:null,actual:amount})
+  }
+  return lines
+}
+
+function reviewCosts(state,raw,actor,at,lines){
   check(shape(raw,['orderId','items','materialsComplete','noMaterials','confirm'])&&idOK(raw.orderId))
   check(['materialsComplete','noMaterials','confirm'].every(key=>typeof raw[key]==='boolean'))
   check(Array.isArray(raw.items)&&raw.items.length<=100)
@@ -359,18 +390,81 @@ function reviewCosts(state,raw,actor,at){
     check(row.amount!==null&&money(row.amount))
     return {kind:row.kind,name:text(row.name,240,true),amount:row.amount}
   })
-  const subtotal=kind=>{
-    const amounts=items.filter(row=>row.kind===kind).map(row=>row.amount)
-    const total=amounts.length?amountSum(amounts):null
-    check(money(total))
-    return total
-  }
   check(!raw.noMaterials||!state.materials.some(row=>row.orderId===order.id&&actualMaterial(row)))
-  const record={...order,actualLabor:subtotal('labor'),actualOther:subtotal('other'),
+  const record={...order,actualLabor:costSubtotal(items,'labor','amount'),actualOther:costSubtotal(items,'other','amount'),
     materialsComplete:raw.materialsComplete,costsComplete:raw.confirm,
     costReview:{items,noMaterials:raw.noMaterials,at,by:actor}}
+  if(lines)record.costLines=lines
+  else if(order.costLines)record.costLines=mergeReviewedLines(order,items)
   if(raw.confirm)check(orderCosting(record,state.materials).actual.complete)
   put(state,'orders',record,actor,at)
+}
+
+function patchOrderMaterials(state,order,patches,actor,at){
+  check(Array.isArray(patches)&&patches.length<=MAX_ROWS)
+  const ids=new Set(),linked=new Set()
+  for(const patch of patches){
+    check(shape(patch,['id','name','unit','quantity','unitPrice','estimatedQuantity','estimatedUnitPrice',
+      'status','sourceEstimateId','actualOnly'])&&idOK(patch.id)&&!ids.has(patch.id))
+    ids.add(patch.id)
+    const previous=state.materials.find(row=>row.id===patch.id)
+    check(!previous||previous.orderId===order.id,409)
+    const {sourceEstimateId,actualOnly,...fields}=patch
+    const link=Object.hasOwn(patch,'sourceEstimateId')
+    const direct=Object.hasOwn(patch,'actualOnly')
+    check(!link||!previous&&!direct&&idOK(sourceEstimateId))
+    check(!direct||!previous&&actualOnly===true)
+    if(!previous)check(fields.status!=='cancelled')
+    if(previous?.importMode==='estimate_only'){
+      // One archival estimate, never a receipt. Keep both representations in sync.
+      fields.quantity=fields.estimatedQuantity
+      fields.unitPrice=fields.estimatedUnitPrice
+    }
+    if(link||direct){
+      check(fields.estimatedQuantity==null&&fields.estimatedUnitPrice==null)
+      fields.estimatedQuantity=null
+      fields.estimatedUnitPrice=null
+    }
+    const record=materialRecord({...fields,orderId:order.id,note:previous?.note??''},state)
+    if(link||direct){
+      record.importMode='actual_only'
+      record.sourceEstimateId=link?sourceEstimateId:null
+    }
+    if(record.sourceEstimateId&&record.status!=='cancelled'&&(!previous||previous.status==='cancelled'))
+      linked.add(record.sourceEstimateId)
+    put(state,'materials',record,actor,at)
+  }
+  // Validate the final state, allowing an explicit cancellation and a replacement
+  // in the same save regardless of the ordering of the submitted patches.
+  for(const id of linked){
+    const source=state.materials.find(m=>m.id===id)
+    check(order.status!=='cancelled'&&source?.orderId===order.id&&
+      source.importMode==='estimate_only'&&source.status==='estimate',409)
+    check(state.materials.filter(m=>m.sourceEstimateId===id&&m.status!=='cancelled').length===1,409)
+  }
+}
+
+function saveOrderCosts(state,raw,actor,at){
+  check(shape(raw,['orderId','items','materials','materialsComplete','noMaterials','confirm','price','purchasePrice'])&&
+    idOK(raw.orderId)&&money(raw.price)&&money(raw.purchasePrice))
+  const order=state.orders.find(row=>row.id===raw.orderId)
+  check(order,404)
+  check(order.direction==='resale'||raw.purchasePrice===null)
+  check(Array.isArray(raw.items)&&raw.items.length<=200)
+  const lines=raw.items.map(row=>{
+    check(shape(row,['kind','name','plan','actual'])&&['labor','other'].includes(row.kind))
+    check(money(row.plan)&&money(row.actual)&&(row.plan!==null||row.actual!==null))
+    return {kind:row.kind,name:text(row.name,240,true),plan:row.plan,actual:row.actual}
+  })
+  check(lines.filter(line=>line.plan!==null).length<=100)
+  const items=lines.filter(line=>line.actual!==null).map(({kind,name,actual})=>({kind,name,amount:actual}))
+  patchOrderMaterials(state,order,raw.materials,actor,at)
+  order.price=raw.price
+  order.purchasePrice=raw.purchasePrice
+  order.estimatedLabor=costSubtotal(lines,'labor','plan')
+  order.estimatedOther=costSubtotal(lines,'other','plan')
+  reviewCosts(state,{orderId:order.id,items,materialsComplete:raw.materialsComplete,
+    noMaterials:raw.noMaterials,confirm:raw.confirm},actor,at,lines)
 }
 
 export function forecastScenario(scenario){
@@ -598,6 +692,10 @@ export function workspaceView(raw,user,{month}={}){
       {status:'not_imported',message:'Новые записи сохраняются в общей базе CRM. Исторический перенос ещё не выполнен.'},
     now:nowSeconds(),updatedAt:state.updatedAt}
   if(role!=='owner')for(const order of result.orders){
+    if(order.costLines){
+      delete order.costLines
+      order.hasCostLines=true
+    }
     if(order.costReview){
       delete order.costReview
       order.hasCostReview=true
@@ -642,8 +740,9 @@ export async function workspaceRequest(store,user,body){
   const isAddendum=body?.op==='importLegacyAddendum'
   const isPurchase=body?.op==='purchaseFromLegacyEstimate'
   const isReview=body?.op==='reviewCosts'
-  check(isScenario||isImport||isAddendum||isPurchase||isReview||Object.hasOwn(operations,body?.op??''))
-  if(isScenario||isImport||isAddendum||isReview)check(user.role==='owner',403)
+  const isOrderCosts=body?.op==='saveOrderCosts'
+  check(isScenario||isImport||isAddendum||isPurchase||isReview||isOrderCosts||Object.hasOwn(operations,body?.op??''))
+  if(isScenario||isImport||isAddendum||isReview||isOrderCosts)check(user.role==='owner',403)
   check(shape(body,isScenario?['op','rev','nonce','scenario']:isImport||isAddendum?['op','rev','nonce','payload']:
     isPurchase?['op','rev','nonce','sourceId','id']:['op','rev','nonce','record'])&&count(body.rev)&&idOK(body.nonce))
   if(isPurchase)check(idOK(body.sourceId)&&idOK(body.id))
@@ -670,6 +769,7 @@ export async function workspaceRequest(store,user,body){
     else if(isAddendum)applyLegacyAddendum(state,addendum,user.id,at)
     else if(isPurchase)purchaseFromLegacyEstimate(state,body.sourceId,body.id,user.id,at)
     else if(isReview)reviewCosts(state,body.record,user.id,at)
+    else if(isOrderCosts)saveOrderCosts(state,body.record,user.id,at)
     else if(isScenario)state.scenario=scenarioRecord(body.scenario)
     else {
       const [key,validate]=operations[body.op]

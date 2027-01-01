@@ -808,6 +808,80 @@ button.vehicle-item:focus-visible{outline:3px solid var(--blue);outline-offset:-
   .ledger-totals{display:grid;gap:1px}
 }
 
+/* Order cost editor */
+#order-dialog:has(#order-cost-fold[open]){width:min(1040px,calc(100% - 20px));scroll-padding-top:104px}
+#order-dialog:has(#order-cost-fold[open]) .dialog-head{position:static}
+#order-cost-fold[open]{overflow:visible}
+#order-cost-fold[open] ~ *{display:none!important}
+#order-cost-fold summary b:after{content:'Изменить ›';padding-left:12px}
+#order-cost-fold[open] summary b:after{content:'К заказу'}
+#order-cost-fold[open]>summary span{display:none}
+#inline-cost-form{--gutter:18px}
+#ic-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;position:sticky;top:0;z-index:3;background:var(--navy);color:#fff;padding:14px var(--gutter);box-shadow:0 3px 8px #162c4624}
+#ic-summary span{font-size:13px;color:#d4e4ee;display:block}
+#ic-summary strong{font-size:clamp(16px,2.1vw,22px);line-height:1.32}
+#ic-summary .positive{color:#8ce4b8}
+#ic-summary .negative{color:#ffafa2}
+#inline-cost-form p,#ic-details{font-size:14px;line-height:1.45;color:var(--muted);margin:0}
+#inline-cost-form .ic-unlinked{margin-top:8px;padding:10px 12px;color:var(--warn-ink);background:var(--pale);border-left:3px solid var(--amber)}
+.ic-price,.ic-footer,.ic-section{padding:16px var(--gutter);border-bottom:1px solid var(--line)}
+.ic-price{display:flex;gap:14px;align-items:center;background:var(--head-bg)}
+.ic-price label{flex:1 0 165px;max-width:230px}
+.ic-price p{flex:3}
+.ic-section h3{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin:0 0 10px;font-size:18px}
+.ic-section h3 span{font-size:14px;color:var(--blue)}
+.ic-row,.ic-material,.ic-mat-fields,.ic-name,.ic-pair{display:grid;align-items:start;gap:10px;grid-template-columns:minmax(0,1.7fr) repeat(2,minmax(0,1fr)) 42px}
+.ic-row,.ic-material{margin-bottom:10px}
+.ic-material{grid-template-columns:minmax(0,1fr) 42px;border-bottom:1px dashed var(--line);padding:10px 0}
+.ic-mat-fields{grid-template-columns:1.2fr 1fr 1fr minmax(124px,.66fr)}
+.ic-name,.ic-pair{grid-template-columns:minmax(0,1fr) 50px;gap:6px}
+.ic-pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.ic-pair b{grid-column:1/-1;color:var(--blue);font-size:14px}
+.ic-pair:last-of-type b{color:var(--green)}
+#inline-cost-form label{display:block;color:var(--label-ink);font-size:13px;font-weight:600;min-width:0}
+#inline-cost-form label span{display:block;margin-bottom:4px}
+#inline-cost-form input:not([type=checkbox]),#inline-cost-form select{min-width:0;width:100%;height:43px;background:var(--paper);color:var(--ink);border:1px solid var(--field-border);padding:8px;border-radius:8px;font-size:16px;font-weight:500}
+#inline-cost-form input[data-cost-key=actual]{background:var(--mint)}
+#inline-cost-form :focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+#inline-cost-form .ic-check{display:flex;align-items:center;gap:10px;font-size:15px;margin-top:12px}
+.ic-check input{flex:none;width:20px;height:20px;accent-color:var(--green)}
+.ic-type{align-self:center;justify-self:center;color:var(--muted);font-size:14px}
+.ic-actions{display:flex;flex-wrap:wrap;gap:8px}
+.ic-footer{display:grid;gap:12px;border-bottom:0}
+.ic-footer .ic-actions button:last-child{margin-left:auto}
+#inline-cost-form .ic-remove{margin-top:23px;font-size:23px;line-height:1;min-height:43px;padding:4px;color:var(--red)}
+#inline-cost-form [data-removed]>:not(.ic-remove){opacity:.58;text-decoration:line-through}
+#inline-cost-form [data-removed] .ic-remove{color:var(--blue)}
+#inline-cost-form [hidden]{display:none!important}
+@media(max-width:940px){
+  .ic-mat-fields{grid-template-columns:1fr 1fr}
+  .ic-name{grid-column:1/-1;grid-template-columns:1fr 80px}
+  .ic-mat-fields>label{grid-column:1/-1}
+  .ic-price{flex-wrap:wrap}
+  .ic-price p{flex-basis:100%}
+}
+@media(max-width:700px){
+  #order-dialog:has(#order-cost-fold[open]){width:100%;max-width:100%;max-height:100dvh;border-radius:8px;scroll-padding-top:144px}
+  #order-dialog:has(#order-cost-fold[open]) .dialog-body{padding:0}
+  #order-cost-fold[open]{margin:0;border:0}
+  #inline-cost-form{--gutter:12px}
+  #ic-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;padding:10px var(--gutter)}
+  #ic-summary span{font-size:12px}
+  #ic-summary strong{font-size:17px}
+  .ic-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px;gap:8px}
+  .ic-row>label:first-child{grid-column:1/3}
+  .ic-row>.ic-remove{grid-column:3;grid-row:1}
+  .ic-row>label:nth-child(3){grid-column:2/4}
+  .ic-material{position:relative;grid-template-columns:minmax(0,1fr)}
+  .ic-material .ic-remove{position:absolute;top:10px;right:0;width:40px}
+  .ic-mat-fields{grid-template-columns:1fr;gap:8px}
+  .ic-name{padding-right:48px;grid-template-columns:minmax(0,1fr) 54px}
+  .ic-pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 24%;align-items:end}
+  .ic-pair b{grid-column:auto;align-self:center;margin-top:21px;text-align:right}
+  .ic-price label{max-width:none;flex-basis:130px}
+  .ic-footer .ic-actions button{width:100%}
+}
+
 </style>
 </head>
 <body>
@@ -1298,7 +1372,7 @@ button.vehicle-item:focus-visible{outline:3px solid var(--blue);outline-offset:-
 <dialog id="order-dialog" class="dialog" aria-labelledby="order-dialog-title"><div class="dialog-head"><div><h2 id="order-dialog-title">Новый заказ</h2><p id="order-dialog-description">Клиент, машина, работы и материалы</p></div><div id="order-picture" aria-hidden="true"></div><button class="close-button" type="button" data-close="order-dialog" aria-label="Закрыть">×</button></div><div class="dialog-body"><details id="order-cost-fold" hidden></details><div id="order-review-notes" class="notice warn" hidden></div><form id="order-form"><input type="hidden" name="id"><div class="form-grid"><div class="field"><label for="order-direction">Направление *</label><select id="order-direction" name="direction" required></select></div><div class="field"><label for="order-status">Статус *</label><select id="order-status" name="status"><option value="draft">Новый заказ</option><option value="in_progress">В работе</option><option value="waiting_parts">Ждём материалы</option><option value="ready">Готов к выдаче</option><option value="completed">Завершён</option><option value="cancelled">Отменён</option></select></div><div class="field"><label for="order-station">Цех или место</label><select id="order-station" name="station"></select></div>
 <div class="field"><label for="order-stage">Этап работ</label><input id="order-stage" name="stage" maxlength="80" autocomplete="off" placeholder="Например, сварка подрамника" list="stage-ideas"><datalist id="stage-ideas"><option value="Ожидает заезда"><option value="Приёмка шасси"><option value="Изготовление подрамника"><option value="Сварка платформы"><option value="Монтаж КМУ"><option value="Сборка"><option value="Подготовка к покраске"><option value="Покраска"><option value="Монтаж пневмоподвески"><option value="Электромонтаж"><option value="Контроль качества"><option value="Подготовка к выдаче"></datalist></div>
 <div class="span-2" id="station-hint"></div>
-<div class="client-tools span-2"><div class="field"><label id="order-client-label" for="order-client">Клиент *</label><select id="order-client" name="clientId" required><option value="">Выберите клиента</option></select></div><div class="client-actions"><button class="button" id="edit-order-client" type="button">Карточка клиента</button><button class="button" id="client-from-order" type="button">+ Новый</button></div></div><div class="field span-2"><label for="order-vehicle">Машина / объект работ *</label><div class="vehicle-entry"><input id="order-vehicle" name="vehicle" required maxlength="200" placeholder="Марка, модель, исполнение"><button type="button" id="vehicle-open" class="button" aria-haspopup="dialog" aria-controls="vehicle-catalog">Справочник</button></div></div><div class="field"><label for="order-plate">Госномер</label><input id="order-plate" name="plate" maxlength="40" placeholder="Номер автомобиля"></div><div class="field"><label for="order-vin">VIN / номер шасси</label><input id="order-vin" name="vin" maxlength="60" placeholder="Для точного подбора деталей"></div><div class="field span-2"><label for="order-work" id="order-work-label">Работы и комплектация</label><textarea id="order-work" name="workDescription" maxlength="4000" placeholder="Перечислите работы, параметры и пожелания клиента"></textarea></div><div class="field"><label for="order-due">Плановая дата готовности</label><input id="order-due" name="dueDate" type="date"></div><div class="field"><label for="order-completed">Дата завершения / продажи</label><input id="order-completed" name="completedDate" type="date"></div><div class="field"><label id="order-price-label" for="order-price">Цена для клиента, ₽</label><input id="order-price" name="price" type="text" inputmode="decimal" placeholder="Сумма или пока пусто"></div></div><fieldset id="resale-fields" class="form-section" hidden><legend>Собственная машина для перепродажи</legend><p class="small muted">Покупка машины → переоборудование своими средствами → продажа. Покупателя можно указать позже.</p><div class="form-grid"><div class="field"><label for="order-purchase-price">Стоимость покупки машины, ₽</label><input id="order-purchase-price" name="purchasePrice" type="text" inputmode="decimal" placeholder="Фактическая цена приобретения"></div><div class="field"><label for="order-purchase-date">Дата покупки</label><input id="order-purchase-date" name="purchaseDate" type="date"></div></div></fieldset><fieldset class="form-section"><legend>Работы и дополнительные расходы</legend><div class="form-grid"><div class="field"><label for="order-est-labor">Смета: оплата труда, ₽</label><input id="order-est-labor" name="estimatedLabor" type="text" inputmode="decimal" placeholder="Сумма или 0"></div><div class="field"><label for="order-act-labor">Факт: оплата труда, ₽</label><input id="order-act-labor" name="actualLabor" type="text" inputmode="decimal" placeholder="Сумма или 0"></div><div class="field"><label for="order-est-other">Смета: прочие расходы, ₽</label><input id="order-est-other" name="estimatedOther" type="text" inputmode="decimal" placeholder="Без повторения материалов"></div><div class="field"><label for="order-act-other">Факт: прочие расходы, ₽</label><input id="order-act-other" name="actualOther" type="text" inputmode="decimal" placeholder="Без повторения материалов"></div></div><label class="checkbox-row"><input type="checkbox" name="materialsComplete">Все материалы и расходники внесены</label><p class="check-help">Отметьте после добавления полного списка, в том числе если материалы не нужны.</p><label class="checkbox-row"><input type="checkbox" name="costsComplete">Фактические расходы по заказу проверены</label><p class="check-help">Проверьте полученные материалы, труд и прочие расходы. Для отсутствующих расходов укажите 0.</p></fieldset><div class="small muted" id="order-cost-note"></div><button type="button" class="button" id="order-cost-open" hidden>Сверить расходы по строкам</button><div id="order-feedback" class="form-feedback" role="status" hidden></div><div class="form-actions"><button class="button" type="button" data-close="order-dialog">Закрыть</button><button class="button primary" type="submit" id="order-save">Сохранить заказ</button></div></form><section id="order-materials-section" hidden><div class="inline-heading"><h3 id="order-materials-title">Материалы по заказу</h3><button class="button" id="material-from-order" type="button" data-edit>+ Добавить</button></div><div id="order-materials-list"></div></section><section id="order-payments-section" hidden><div class="inline-heading"><h3>Оплаты по заказу</h3><button class="button" id="payment-from-order" type="button" data-edit>+ Внести оплату</button></div><div id="order-payments-summary" class="payment-summary"></div><div id="order-payments-list"></div><p class="inline-feedback">Авансы и возвраты меняют расчёты с клиентом. Выручка месяца учитывается по дате завершения заказа.</p></section><section id="order-proposals-section" class="order-proposals" hidden><div class="inline-heading"><h3>Предложения снабжения</h3><button class="button" id="supply-from-order" type="button" data-edit>Подобрать материалы</button></div><div id="order-proposals-list"></div></section></div></dialog>
+<div class="client-tools span-2"><div class="field"><label id="order-client-label" for="order-client">Клиент *</label><select id="order-client" name="clientId" required><option value="">Выберите клиента</option></select></div><div class="client-actions"><button class="button" id="edit-order-client" type="button">Карточка клиента</button><button class="button" id="client-from-order" type="button">+ Новый</button></div></div><div class="field span-2"><label for="order-vehicle">Машина / объект работ *</label><div class="vehicle-entry"><input id="order-vehicle" name="vehicle" required maxlength="200" placeholder="Марка, модель, исполнение"><button type="button" id="vehicle-open" class="button" aria-haspopup="dialog" aria-controls="vehicle-catalog">Справочник</button></div></div><div class="field"><label for="order-plate">Госномер</label><input id="order-plate" name="plate" maxlength="40" placeholder="Номер автомобиля"></div><div class="field"><label for="order-vin">VIN / номер шасси</label><input id="order-vin" name="vin" maxlength="60" placeholder="Для точного подбора деталей"></div><div class="field span-2"><label for="order-work" id="order-work-label">Работы и комплектация</label><textarea id="order-work" name="workDescription" maxlength="4000" placeholder="Перечислите работы, параметры и пожелания клиента"></textarea></div><div class="field"><label for="order-due">Плановая дата готовности</label><input id="order-due" name="dueDate" type="date"></div><div class="field"><label for="order-completed">Дата завершения / продажи</label><input id="order-completed" name="completedDate" type="date"></div><div class="field"><label id="order-price-label" for="order-price">Цена для клиента, ₽</label><input id="order-price" name="price" type="text" inputmode="decimal" placeholder="Сумма или пока пусто"></div></div><fieldset id="resale-fields" class="form-section" hidden><legend>Собственная машина для перепродажи</legend><p class="small muted">Покупка машины → переоборудование своими средствами → продажа. Покупателя можно указать позже.</p><div class="form-grid"><div class="field"><label for="order-purchase-price">Стоимость покупки машины, ₽</label><input id="order-purchase-price" name="purchasePrice" type="text" inputmode="decimal" placeholder="Фактическая цена приобретения"></div><div class="field"><label for="order-purchase-date">Дата покупки</label><input id="order-purchase-date" name="purchaseDate" type="date"></div></div></fieldset><fieldset class="form-section"><legend>Работы и дополнительные расходы</legend><div class="form-grid"><div class="field"><label for="order-est-labor">Смета: оплата труда, ₽</label><input id="order-est-labor" name="estimatedLabor" type="text" inputmode="decimal" placeholder="Сумма или 0"></div><div class="field"><label for="order-act-labor">Факт: оплата труда, ₽</label><input id="order-act-labor" name="actualLabor" type="text" inputmode="decimal" placeholder="Сумма или 0"></div><div class="field"><label for="order-est-other">Смета: прочие расходы, ₽</label><input id="order-est-other" name="estimatedOther" type="text" inputmode="decimal" placeholder="Без повторения материалов"></div><div class="field"><label for="order-act-other">Факт: прочие расходы, ₽</label><input id="order-act-other" name="actualOther" type="text" inputmode="decimal" placeholder="Без повторения материалов"></div></div><label class="checkbox-row"><input type="checkbox" name="materialsComplete">Все материалы и расходники внесены</label><p class="check-help">Отметьте после добавления полного списка, в том числе если материалы не нужны.</p><label class="checkbox-row"><input type="checkbox" name="costsComplete">Фактические расходы по заказу проверены</label><p class="check-help">Проверьте полученные материалы, труд и прочие расходы. Для отсутствующих расходов укажите 0.</p></fieldset><div class="small muted" id="order-cost-note"></div><button type="button" class="button" id="order-cost-open" hidden>Изменить план и факт по статьям</button><div id="order-feedback" class="form-feedback" role="status" hidden></div><div class="form-actions"><button class="button" type="button" data-close="order-dialog">Закрыть</button><button class="button primary" type="submit" id="order-save">Сохранить заказ</button></div></form><section id="order-materials-section" hidden><div class="inline-heading"><h3 id="order-materials-title">Материалы по заказу</h3><button class="button" id="material-from-order" type="button" data-edit>+ Добавить</button></div><div id="order-materials-list"></div></section><section id="order-payments-section" hidden><div class="inline-heading"><h3>Оплаты по заказу</h3><button class="button" id="payment-from-order" type="button" data-edit>+ Внести оплату</button></div><div id="order-payments-summary" class="payment-summary"></div><div id="order-payments-list"></div><p class="inline-feedback">Авансы и возвраты меняют расчёты с клиентом. Выручка месяца учитывается по дате завершения заказа.</p></section><section id="order-proposals-section" class="order-proposals" hidden><div class="inline-heading"><h3>Предложения снабжения</h3><button class="button" id="supply-from-order" type="button" data-edit>Подобрать материалы</button></div><div id="order-proposals-list"></div></section></div></dialog>
 <dialog id="material-dialog" class="dialog" aria-labelledby="material-dialog-title"><div class="dialog-head"><div><h2 id="material-dialog-title">Материал по заказу</h2><p>Цена и количество участвуют в расчёте себестоимости</p></div><button class="close-button" type="button" data-close="material-dialog" aria-label="Закрыть">×</button></div><div class="dialog-body"><div id="material-import-note" class="notice warn" hidden style="margin-bottom:18px"></div><form id="material-form"><input type="hidden" name="id"><div class="form-grid"><div class="field span-2"><label for="material-order">Заказ / машина *</label><select id="material-order" name="orderId" required></select></div><div class="field span-2"><label for="material-name">Материал, деталь или расходник *</label><input id="material-name" name="name" required maxlength="300" placeholder="Название, артикул или спецификация"></div><div class="field"><label for="material-quantity">Количество *</label><input id="material-quantity" name="quantity" type="number" min="0.001" step="0.001" required value="1"></div><div class="field"><label for="material-unit">Единица измерения *</label><input id="material-unit" name="unit" required maxlength="30" value="шт" placeholder="шт, м, кг, л"></div><div class="field"><label for="material-price">Цена за единицу, ₽</label><input id="material-price" name="unitPrice" type="text" inputmode="decimal" placeholder="Оставьте пустым, если неизвестна"></div><div class="field"><label for="material-status">Статус *</label><select id="material-status" name="status"><option value="estimate">В смете</option><option value="ordered">Заказано</option><option value="received">Получено</option><option value="cancelled">Отменено</option></select></div><div class="field span-2"><label for="material-note">Примечание</label><textarea id="material-note" name="note" maxlength="2000" placeholder="Поставщик, срок, замена или особенности подбора"></textarea></div></div><button type="button" class="button" id="material-compare" hidden>Сравнить позицию с базой</button><div id="material-feedback" class="form-feedback" role="status" hidden></div><div class="form-actions"><button class="button" type="button" data-close="material-dialog">Закрыть</button><button id="material-to-purchase" class="button" type="button" hidden>Добавить в закупки</button><button class="button primary" type="submit">Сохранить позицию</button></div></form></div></dialog>
 <dialog id="payment-dialog" class="dialog" aria-labelledby="payment-dialog-title"><div class="dialog-head"><div><h2 id="payment-dialog-title">Оплата по заказу</h2><p id="payment-order-caption">Поступление денег или возврат клиенту</p></div><button class="close-button" type="button" data-close="payment-dialog" aria-label="Закрыть">×</button></div><div class="dialog-body"><form id="payment-form"><input name="id" type="hidden"><input name="orderId" type="hidden"><div class="form-grid"><div class="field"><label for="payment-type">Операция</label><select id="payment-type" name="type"><option value="payment">Оплата от клиента</option><option value="refund">Возврат клиенту</option></select></div><div class="field"><label for="payment-date">Дата *</label><input id="payment-date" name="date" type="date" required></div><div class="field span-2"><label for="payment-amount">Сумма, ₽ *</label><input id="payment-amount" name="amount" type="text" inputmode="decimal" required placeholder="Сумма операции"></div><div class="field span-2"><label for="payment-note">Примечание</label><textarea id="payment-note" name="note" maxlength="2000" placeholder="Аванс, окончательный расчёт, основание возврата"></textarea></div></div><p class="field-hint">Возврат не может превышать сумму полученных оплат по этому заказу.</p><div id="payment-feedback" class="form-feedback" role="status" hidden></div><div class="form-actions"><button class="button" type="button" data-close="payment-dialog">Закрыть</button><button class="button primary" type="submit">Сохранить операцию</button></div></form></div></dialog>
 <script>
@@ -2145,7 +2219,7 @@ function renderClients(){const rows=clientListRows($('client-search').value,$('c
 function renderOrders(){const dir=DIRECTIONS.find(d=>d.id===state.direction),list=orders().filter(o=>o.direction===state.direction);$('direction-title').textContent=dir.name;$('direction-description').textContent=dir.description;$('direction-total').textContent='Заказов: '+fmt(list.length);const completed=list.filter(o=>o.status==='completed').length;$('direction-metrics').innerHTML=`<span>Всего <strong>${fmt(list.length)}</strong></span><span>Активных <strong>${fmt(list.filter(o=>!['completed','cancelled'].includes(o.status)).length)}</strong></span><span>${dir.id==='resale'?'Продано':'Завершено'} <strong>${fmt(completed)}</strong></span>`;const query=$('order-search').value.trim().toLocaleLowerCase('ru'),filter=$('order-status-filter').value;const filtered=list.filter(o=>matchesOrderFilter(o,filter)&&(!query||[o.number,o.vehicle,o.plate,o.vin,o.workDescription,clientName(o.clientId),o.id].join(' ').toLocaleLowerCase('ru').includes(query))).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));if(!filtered.length){$('orders-list').innerHTML=empty(list.length?'Ничего не найдено':'Здесь пока нет заказов',list.length?'Измените поиск или фильтр статуса.':dir.id==='resale'?'Создайте карточку собственной машины, укажите цену покупки и работы по переоборудованию.':'Добавьте клиента, машину и список работ. Материалы будут связаны с этим заказом.',canEdit()?'<button type="button" class="button primary" data-action="new-order">+ Новый заказ</button>':'');return;}$('orders-list').innerHTML=`<div class="table-wrap"><table class="order-table"><thead><tr><th>Машина / заказ</th><th>${dir.id==='resale'?'Покупатель':'Клиент'}</th><th>Статус</th><th>Готовность</th><th class="right">${dir.id==='resale'?'Цена продажи':'Цена заказа'}</th></tr></thead><tbody>${filtered.map(o=>`<tr><td><button class="order-link" type="button" data-order-id="${esc(o.id)}">${esc(o.vehicle)}<small>${esc('№ '+orderNumber(o)+(o.plate||o.vin?' · '+(o.plate||o.vin):''))}</small></button></td><td><span class="mobile-label">${dir.id==='resale'?'Покупатель':'Клиент'}</span>${esc(clientName(o.clientId))}</td><td>${badge(o.status,o.direction)}</td><td><span class="mobile-label">${o.status==='completed'?'Завершён':'Плановая дата'}</span><span class="${o.status!=='completed'&&o.status!=='cancelled'&&o.dueDate&&o.dueDate<today()?'text-danger':''}">${dateText(o.status==='completed'?o.completedDate:o.dueDate)}</span></td><td class="right"><span class="mobile-label">Цена</span><strong>${money(o.price)}</strong>${isOwner()?`<button class="ledger-shortcut" type="button" data-card-cost="${esc(o.id)}">Себестоимость</button>`:''}</td></tr>`).join('')}</tbody></table></div>`;}
 function materialSum(rows){return rows.every(m=>m.amount!==null&&m.amount!==undefined)?rows.reduce((s,m)=>s+m.amount,0):null;}
 function renderPurchases(){const all=materials().filter(m=>m.status!=='cancelled');$('purchase-metrics').innerHTML=metric('Смета / уточнение',fmt(all.filter(m=>m.status==='estimate').length),'Проверьте перед закупкой')+metric('Заказано',fmt(all.filter(m=>m.status==='ordered').length),'Ожидаем поступления')+metric('Получено',fmt(all.filter(m=>m.status==='received').length),'Материалы для выполнения работ')+metric('Без цены',fmt(all.filter(m=>m.unitPrice===null).length),'Требуют уточнения');const dir=$('purchase-direction').value,status=$('purchase-status').value,rows=materials().filter(m=>{const o=orders().find(o=>o.id===m.orderId);return(!dir||o?.direction===dir)&&(!status||m.status===status);}).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));if(!rows.length){$('materials-list').innerHTML=empty('Нет позиций для этого отбора','Откройте заказ и добавьте необходимые детали и расходники.');return;}$('materials-list').innerHTML=`<div class="table-wrap"><table class="order-table"><thead><tr><th>Материал</th><th>Заказ / машина</th><th>Статус</th><th>Количество</th><th class="right">Сумма</th></tr></thead><tbody>${rows.map(m=>{const o=orders().find(o=>o.id===m.orderId);return `<tr><td><button class="order-link" type="button" data-material-id="${esc(m.id)}">${esc(m.name)}<small>${esc(m.note||'№ '+shortId(m.id))}</small></button></td><td><span class="mobile-label">Заказ</span>${esc(o?.vehicle||'Заказ не найден')}<small>${esc(directionName(o?.direction))}</small></td><td>${m.importMode==='actual_only'&&m.status==='estimate'?'<span class="status estimate">Статус уточняется</span>':badge(m.status)}${m.importMode==='estimate_only'?'<small>Перенесённая смета</small>':m.importMode==='actual_only'?'<small>Перенесённая закупка</small>':''}</td><td><span class="mobile-label">Количество</span>${fmt(m.quantity)} ${esc(m.unit)}<small>${money(m.unitPrice)} / ${esc(m.unit)}</small></td><td class="right"><span class="mobile-label">Сумма</span><strong>${money(m.amount)}</strong></td></tr>`;}).join('')}</tbody></table></div>`;}
-function missingLabel(key){if(key.startsWith('materialPending:'))return 'есть неполученные материалы';if(key.startsWith('materialPrice:'))return 'неполная цена или количество материала';return {labor:'не указан труд',other:'не указаны прочие расходы',purchasePrice:'не указана покупка машины',materialsUnconfirmed:'список материалов не подтверждён',costsUnconfirmed:'нужна сверка',noMaterialsUnconfirmed:'проверить отсутствие материалов'}[key]||'данные не заполнены';}
+function missingLabel(key){if(key.startsWith('materialPending:'))return 'есть неполученные материалы';if(key.startsWith('materialPrice:'))return 'неполная цена или количество материала';return {lineActual:'не указан факт по отдельным статьям',linePlan:'не указан план по отдельным статьям',labor:'не указан труд',other:'не указаны прочие расходы',purchasePrice:'не указана покупка машины',materialsUnconfirmed:'список материалов не подтверждён',costsUnconfirmed:'нужна сверка',noMaterialsUnconfirmed:'проверить отсутствие материалов'}[key]||'данные не заполнены';}
 function costRank(order,cost){
   if(cost.actual.complete)return 3;
   return order.status==='completed'?0:order.status==='cancelled'?2:1;
@@ -2169,7 +2243,7 @@ function costCell(label,item){
   return `<div><small>${label}${item.complete?'':item.hasKnown?' · часть':' · неполно'}</small><strong>${value}</strong></div>`;
 }
 // Item amounts use the same integer kopecks and inclusion rules as orderCosting.
-// The linked sheet detail splits already included totals. It never adds expenses.
+// A historical breakdown splits existing subtotals without adding expenses.
 const costGroups={
   material:['Материалы и услуги','#168881'],labor:['Оплата труда','#427bc3'],
   other:['Прочие расходы','#d98a22'],vehicle:['Покупка машины','#965fbc'],
@@ -2180,7 +2254,7 @@ function costParts(o,c,rows,actual){
   function add(kind,name,value,note=''){
     lines.push({kind,name,value:value??null,note});
   }
-  const source=c.source&&!c.source.mismatch?c.source:null;
+  const source=!o.costLines&&c.source&&!c.source.mismatch?c.source:null;
   for(const m of rows){
     if(m.status==='cancelled')continue;
     if(actual?(m.importMode==='estimate_only'||m.status!=='received'):m.importMode==='actual_only')continue;
@@ -2198,6 +2272,8 @@ function costParts(o,c,rows,actual){
       else add(kind,costGroups[kind][0],kind==='labor'?o.actualLabor:o.actualOther);
     }
     if(!lines.some(x=>x.kind==='material')&&o.costReview?.noMaterials)add('material','Материалы не требовались',0);
+  }else if(o.costLines){
+    for(const line of o.costLines)if(line.plan!==null)add(line.kind,line.name,line.plan);
   }else if(source){
     const labels=['Сварочные работы','Малярные работы','Сборка и монтаж'];
     source.labor.forEach((value,i)=>{if(value!=null)add('labor',labels[i],value);});
@@ -2313,15 +2389,346 @@ function costBreakdown(o,c,ms){
     <div class="ledger-note">Прочерк означает, что сумма неизвестна. Отменённые позиции исключены.</div>
   </div>`;
 }
+// Convert legacy totals once. A general labor payment is never split across
+// estimated trades without evidence of how the payment was allocated.
+function costEditorLines(o,source){
+  if(o.costLines)return o.costLines.map(x=>({...x}));
+  const lines=[];
+  for(const kind of ['labor','other']){
+    const labor=kind==='labor',title=labor?'Оплата труда':'Прочие расходы';
+    const estimated=labor?o.estimatedLabor:o.estimatedOther,paid=labor?o.actualLabor:o.actualOther;
+    const plans=source&&!source.mismatch?(labor?source.labor:[source.documents]):[];
+    const labels=labor?['Сварочные работы','Малярные работы','Сборка и монтаж']:['Документы'];
+    const group=[];
+    plans.forEach((v,i)=>{if(v!=null)group.push({kind,name:labels[i],plan:v,actual:null});});
+    if(!group.length&&estimated!=null)group.push({kind,name:title,plan:estimated,actual:null});
+    const rows=(o.costReview?.items||[]).filter(x=>x.kind===kind);
+    if(!rows.length&&paid!=null)rows.push({name:title,amount:paid});
+    for(const {name,amount} of rows){
+      const match=group.find(x=>x.actual===null&&x.name.trim().toLowerCase()===name.trim().toLowerCase());
+      if(match)match.actual=amount;
+      else group.push({kind,name,plan:null,actual:amount});
+    }
+    lines.push(...group);
+  }
+  return lines;
+}
+function inlineAmount(q,p){
+  if(q==null||p==null)return null;
+  const n=Number((BigInt(Math.round(q*1000))*BigInt(p)+500n)/1000n);
+  if(!Number.isSafeInteger(n)||n>9000000000000000)throw new Error('Проверьте количество и цену материала.');
+  return n;
+}
+function inlineTotals(record,rows,resale){
+  const groups={labor:record.items.filter(x=>x.kind==='labor'),other:record.items.filter(x=>x.kind==='other'),material:[]};
+  const active=rows.filter(m=>m.status!=='cancelled');
+  const pending=[],budget=[];
+  for(const m of active){
+    const plan=m.importMode==='actual_only'?null:inlineAmount(m.estimatedQuantity,m.estimatedUnitPrice);
+    const actual=m.importMode==='estimate_only'||m.status!=='received'?null:inlineAmount(m.quantity,m.unitPrice);
+    groups.material.push({id:m.id,plan,actual});
+    if(plan===null&&m.importMode!=='actual_only')budget.push(m.name||'материал');
+    if(actual===null&&m.importMode!=='estimate_only')pending.push((m.name||'материал')+(m.status==='received'?' — нет цены':' — ждём получения'));
+  }
+  const subtotals={};
+  for(const [kind,lines] of Object.entries(groups)){
+    const sum=key=>lines.some(x=>x[key]!=null)?lines.reduce((n,x)=>n+(x[key]??0),0):null;
+    const plan=sum('plan'),actual=sum('actual');
+    subtotals[kind]={plan,actual};
+    if(kind==='material')continue;
+    const label=kind==='labor'?'работы':'прочие расходы';
+    if(plan===null)budget.push(label);
+    if(actual===null)pending.push(label);
+    for(const x of lines){
+      if(x.actual>0&&x.plan===null&&plan!==null)budget.push(x.name);
+      if(x.plan>0&&x.actual===null&&actual!==null)pending.push(x.name);
+    }
+    if(plan>1e12||actual>1e12)throw new Error('Слишком большая сумма в разделе «'+label+'».');
+  }
+  if(resale&&record.purchasePrice===null){budget.push('покупка машины');pending.push('покупка машины');}
+  if(!record.materialsComplete){budget.push('список материалов');pending.push('список материалов');}
+  if(!active.some(m=>m.importMode!=='estimate_only')&&!record.noMaterials)pending.push('подтвердите отсутствие материалов');
+  function total(key){
+    const list=Object.values(subtotals).map(x=>x[key]).filter(x=>x!==null);
+    if(resale&&record.purchasePrice!=null)list.push(record.purchasePrice);
+    const value=list.reduce((a,b)=>a+b,0);
+    if(value>9000000000000000)throw new Error('Слишком большая сумма заказа.');
+    return list.length?value:null;
+  }
+  const plan=total('plan'),actual=total('actual');
+  const balance=v=>record.price==null||v==null?null:record.price-v;
+  return {plan,actual,plannedProfit:balance(plan),balance:balance(actual),pending,budget,subtotals,materials:groups.material};
+}
+function inlineInput(key,label,value,numeric=true,max=240){
+  return `<label><span>${esc(label)}</span><input data-cost-key="${key}" ${numeric?'inputmode="decimal" placeholder="—"':'maxlength="'+max+'"'} value="${esc(value??'')}"></label>`;
+}
+function inlineLine({kind,name,plan,actual}){
+  return `<div class="ic-row" data-article="${kind}">
+    ${inlineInput('name','Статья',name,false)}
+    ${inlineInput('plan','План, ₽',toInput(plan))}
+    ${inlineInput('actual','Факт, ₽',toInput(actual))}
+    <button type="button" class="button ic-remove" data-ic="remove" aria-label="Убрать статью" title="Убрать статью">×</button></div>`;
+}
+function inlineMaterial(m,fresh=false){
+  const archive=m.importMode==='estimate_only',fact=m.importMode==='actual_only';
+  const columns=(plan)=>`<div class="ic-pair">
+    ${inlineInput(plan?'estimatedQuantity':'quantity',plan?'План · кол-во':'Факт · кол-во',plan?m.estimatedQuantity:m.quantity)}
+    ${inlineInput(plan?'estimatedUnitPrice':'unitPrice','Цена, ₽',toInput(plan?m.estimatedUnitPrice:m.unitPrice))}
+    <b data-product="${plan?'plan':'actual'}"></b></div>`;
+  return `<div class="ic-material" data-mat="${esc(m.id)}" data-mode="${m.importMode}" data-source="${esc(m.sourceEstimateId||'')}" ${fresh?'data-new=""':''}>
+    <div class="ic-mat-fields">
+      <div class="ic-name">${inlineInput('name','Материал или деталь',m.name,false)}${inlineInput('unit','Ед.',m.unit,false,24)}</div>
+      ${fact?`<span class="ic-type">${m.sourceEstimateId?'Закупка по смете':'Только факт'}</span>`:columns(true)}
+      ${archive?'<div class="ic-type"><button class="button" type="button" data-ic="receipt">Внести факт</button><span hidden>Есть закупка ↓</span></div>':columns(false)}
+      ${archive?'<span class="ic-type">Архивная смета</span>':`<label><span>Статус</span><select data-cost-key="status">${['estimate','ordered','received'].map((s,i)=>`<option value="${s}" ${s===m.status?'selected':''}>${[fact?'Уточняется':'Смета','Заказано','Получено'][i]}</option>`).join('')}</select></label>`}
+    </div>
+    <button type="button" class="button ic-remove" data-ic="remove" aria-label="Убрать материал" title="Убрать материал">×</button></div>`;
+}
+function inlineMaterialOrder(ms){
+  const sources=new Set(ms.filter(m=>m.importMode==='estimate_only').map(m=>m.id));
+  const links=new Map(),rest=[];
+  for(const m of ms){
+    if(!sources.has(m.sourceEstimateId)){rest.push(m);continue;}
+    if(!links.has(m.sourceEstimateId))links.set(m.sourceEstimateId,[]);
+    links.get(m.sourceEstimateId).push(m);
+  }
+  return rest.flatMap(m=>[m,...(links.get(m.id)||[])]);
+}
+function inlineForm(o,c,ms){
+  const lines=costEditorLines(o,c.source);
+  function section(kind,title){
+    const rows=lines.filter(x=>x.kind===kind);
+    if(!rows.length)rows.push({kind,name:kind==='labor'?'Оплата труда':'Прочие расходы'});
+    return `<section class="ic-section"><h3>${title}<span data-subtotal="${kind}"></span></h3>
+      <div id="ic-${kind}">${rows.map(inlineLine).join('')}</div>
+      <button class="button" type="button" data-ic="add" data-kind="${kind}">+ Добавить статью</button></section>`;
+  }
+  const resale=o.direction==='resale';
+  return `<form id="inline-cost-form" autocomplete="off" data-rev="${state.data.rev}">
+    <div id="ic-summary" aria-live="polite" aria-atomic="true"></div>
+    <div class="ic-price">${inlineInput('price',resale?'Цена продажи, ₽':'Цена для клиента, ₽',toInput(o.price))}
+      ${resale?inlineInput('purchasePrice','Покупка авто, ₽',toInput(o.purchasePrice)):''}
+      <p>Пустое поле означает, что сумма неизвестна. Укажите 0, если расхода нет. Валовая прибыль рассчитана до общих расходов и налогов.</p></div>
+    ${section('labor','Работы')}
+    <section class="ic-section"><h3>Материалы и запчасти<span data-subtotal="material"></span></h3>
+      <p>В факт входят только позиции со статусом «Получено». Сверьте закупки перед добавлением, чтобы не учесть одну деталь дважды.</p>
+      <p class="ic-unlinked" id="ic-unlinked" hidden></p>
+      <div id="ic-materials">${inlineMaterialOrder(ms).map(m=>inlineMaterial(m)).join('')}</div>
+      <div class="ic-actions"><button type="button" class="button" data-ic="material">+ Материал</button>
+        <button type="button" class="button" data-ic="purchase">+ Расход без сметы</button></div>
+      <label class="ic-check" id="ic-none-wrap"><input type="checkbox" id="ic-none" ${o.costReview?.noMaterials||(!o.costReview&&c.actual.complete&&!ms.length)?'checked':''}>Материалы по факту не потребовались</label>
+      <label class="ic-check"><input type="checkbox" id="ic-complete" ${o.materialsComplete?'checked':''}>Список материалов проверен и заполнен полностью</label>
+    </section>
+    ${section('other','Прочие расходы')}
+    <div class="ic-footer">
+      <div id="ic-details" class="small"></div>
+      <button class="button" type="button" data-ic="reload" id="ic-reload" hidden>Сверить с последней версией</button>
+      <div class="form-feedback" id="ic-feedback" role="status" hidden></div>
+      <div class="ic-actions"><button class="button" type="submit" value="draft">Сохранить черновик</button>
+        <button class="button primary" type="submit" value="confirm">Подтвердить факт</button>
+        <button class="button" type="button" data-ic="back">К заказу</button></div>
+    </div></form>`;
+}
+function inlineValue(row,key){
+  return row.querySelector('[data-cost-key="'+key+'"]')?.value.trim()||'';
+}
+function readInlineCosts(form,o,validate){
+  const items=[],rows=[],patches=[];
+  const existing=new Map(materials().filter(m=>m.orderId===o.id).map(m=>[m.id,m]));
+  for(const row of form.querySelectorAll('[data-article]:not([data-removed])')){
+    const name=inlineValue(row,'name');
+    const plan=parseMoney(inlineValue(row,'plan'),name||'План');
+    const actual=parseMoney(inlineValue(row,'actual'),name||'Факт');
+    if(plan===null&&actual===null)continue;
+    if(validate&&!name)throw new Error('Укажите название для каждой заполненной статьи.');
+    items.push({kind:row.dataset.article,name,plan,actual});
+  }
+  for(const row of form.querySelectorAll('[data-mat]')){
+    const id=row.dataset.mat,previous=existing.get(id),removed=row.hasAttribute('data-removed');
+    if(removed){
+      if(previous){
+        const {name,unit,quantity,unitPrice,estimatedQuantity,estimatedUnitPrice}=previous;
+        patches.push({id,name,unit,quantity,unitPrice,estimatedQuantity,estimatedUnitPrice,status:'cancelled'});
+      }
+      continue;
+    }
+    const mode=row.dataset.mode,archive=mode==='estimate_only';
+    const get=key=>inlineValue(row,key);
+    const estimatedQuantity=parseQuantity(get('estimatedQuantity'),'Количество по плану',!archive);
+    const estimatedUnitPrice=parseMoney(get('estimatedUnitPrice'),'Цена по плану');
+    const m={id,name:get('name'),unit:get('unit'),estimatedQuantity,estimatedUnitPrice,
+      quantity:archive?estimatedQuantity:parseQuantity(get('quantity'),'Количество'),
+      unitPrice:archive?estimatedUnitPrice:parseMoney(get('unitPrice'),'Цена по факту'),
+      status:archive?'estimate':get('status')};
+    if(validate&&(!m.name||!m.unit))throw new Error('Укажите название и единицу измерения материала.');
+    if(!previous&&mode==='actual_only'){
+      if(row.dataset.source)m.sourceEstimateId=row.dataset.source;
+      else m.actualOnly=true;
+    }
+    if(!previous||Object.keys(m).some(key=>m[key]!==previous[key]))patches.push(m);
+    rows.push({...m,importMode:mode,sourceEstimateId:row.dataset.source||null});
+  }
+  const record={orderId:o.id,items,materials:patches,price:parseMoney(inlineValue(form,'price'),'Цена для клиента'),
+    purchasePrice:parseMoney(inlineValue(form,'purchasePrice'),'Покупка машины'),materialsComplete:$('ic-complete').checked,
+    noMaterials:$('ic-none').checked,confirm:false};
+  return {record,result:inlineTotals(record,rows,o.direction==='resale')};
+}
+function inlineMetrics(o,result,confirmed){
+  const {plan,actual,plannedProfit,balance,budget,pending}=result;
+  const final=confirmed&&o.status==='completed'&&!pending.length;
+  const metric=(title,value,profit=false)=>`<div><span>${title}</span><strong class="${profit&&value!=null?(value<0?'negative':'positive'):''}">${money(value)}</strong></div>`;
+  return metric(budget.length?'План · неполный':'План затрат',plan)+metric(pending.length?'Факт · неполный':confirmed?'Факт подтверждён':'Факт затрат',actual)+
+    metric('Прибыль по плану',budget.length?null:plannedProfit,true)+
+    metric(pending.length?'Остаток до сверки':final?'Валовая прибыль':'Предв. прибыль',balance,!pending.length);
+}
+function refreshInlineCosts(validate=false){
+  const form=$('inline-cost-form');
+  if(!form)return;
+  const o=orders().find(x=>x.id===$('order-cost-fold').dataset.id);
+  const confirmed=o.costsComplete&&!state.dirty.has(form.id);
+  const active=[...form.querySelectorAll('[data-mat]:not([data-removed])')];
+  const sources=new Set(active.map(row=>row.dataset.source).filter(Boolean));
+  const unlinked=active.filter(row=>row.dataset.mode==='actual_only'&&!row.dataset.source&&!row.hasAttribute('data-new'));
+  const warning=$('ic-unlinked');
+  warning.hidden=!unlinked.length||!active.some(row=>row.dataset.mode==='estimate_only');
+  warning.textContent=warning.hidden?'':'Уже внесены закупки без привязки к смете — '+unlinked.map(row=>inlineValue(row,'name')).join(', ')+'. Проверьте их ниже. Добавляйте только новые закупки.';
+  for(const row of active){
+    const button=row.querySelector('[data-ic="receipt"]');
+    if(button){
+      button.hidden=sources.has(row.dataset.mat)||o.status==='cancelled';
+      button.nextElementSibling.hidden=!sources.has(row.dataset.mat);
+    }
+  }
+  const hasMaterials=active.some(row=>row.dataset.mode!=='estimate_only');
+  $('ic-none-wrap').hidden=hasMaterials;
+  if(hasMaterials)$('ic-none').checked=false;
+  try{
+    const {record,result}=readInlineCosts(form,o,validate);
+    $('ic-summary').innerHTML=inlineMetrics(o,result,confirmed);
+    for(const node of form.querySelectorAll('[data-subtotal]')){
+      const s=result.subtotals[node.dataset.subtotal];
+      node.textContent='План '+money(s.plan)+'   ·   Факт '+money(s.actual);
+    }
+    const byId=new Map(result.materials.map(m=>[m.id,m]));
+    for(const row of active){
+      const m=byId.get(row.dataset.mat);
+      for(const node of row.querySelectorAll('[data-product]'))node.textContent=money(m[node.dataset.product]);
+    }
+    const {budget,pending,plan,actual}=result;
+    const notes=[];
+    if(record.items.some(x=>x.actual>0&&x.plan===null&&record.items.some(p=>p.kind===x.kind&&p.plan>0&&p.actual===null))){
+      notes.push('Если расход за несколько работ уже внесён одной суммой, уберите её при распределении по статьям.');
+    }
+    if(record.price==null)notes.push('Введите цену для расчёта прибыли.');
+    if(budget.length)notes.push('Для полного плана заполните или проверьте — '+budget.join(', ')+'.');
+    if(pending.length)notes.push('Для подтверждения факта — '+pending.join(', ')+'. Остаток по введённым расходам может измениться.');
+    else if(!confirmed)notes.push('Данные заполнены. Проверьте расходы и подтвердите факт.');
+    if(!budget.length&&!pending.length)notes.push(actual===plan?'Расходы совпадают с планом.':(actual>plan?'Превышение плана на ':'Экономия к плану ')+money(Math.abs(actual-plan))+'.');
+    if(o.status!=='completed')notes.push('В отчёт о прибыли попадут только завершённые заказы с подтверждённым фактом.');
+    if(o.costsComplete)notes.push('Сохранение черновика снимет подтверждение расходов.');
+    $('ic-details').textContent=notes.join(' ');
+    return {record,result};
+  }catch(error){
+    $('ic-summary').textContent=error.message;
+    $('ic-details').textContent='';
+    for(const node of form.querySelectorAll('[data-product],[data-subtotal]'))node.textContent='—';
+    if(validate)throw error;
+  }
+}
 function showCardCost(o){
   const el=$('order-cost-fold');
   const c=isOwner()&&o&&state.data?.summary?.costing?.find(x=>x.orderId===o.id);
   if(!c){el.hidden=true;el.open=false;el.innerHTML='';delete el.dataset.id;return;}
   if(el.dataset.id!==o.id)el.open=false;
+  else if(state.dirty.has('inline-cost-form'))return;
   el.dataset.id=o.id;el.hidden=false;
-  el.innerHTML=`<summary>Себестоимость · № ${esc(orderNumber(o))}<span>${c.estimated.complete?'Смета '+money(c.estimated.total):'Нет полной сметы'}</span></summary>`+
-    costBreakdown(o,c,materials().filter(m=>m.orderId===o.id));
+  const ms=materials().filter(m=>m.orderId===o.id&&m.status!=='cancelled');
+  state.inlineBase=JSON.stringify([o,ms]);
+  const amount=group=>group.complete?money(group.total):group.hasKnown?money(group.known)+' (часть)':'—';
+  el.innerHTML=`<summary>Себестоимость<span>План ${amount(c.estimated)}</span><span>Факт ${amount(c.actual)}</span>${c.grossProfit==null?'':`<span>Прибыль ${money(c.grossProfit)}</span>`}<b></b></summary>`+inlineForm(o,c,ms);
+  refreshInlineCosts();
 }
+function inlineCancel(){
+  const form=$('inline-cost-form');
+  if(!form)return true;
+  if(form.inert)return false;
+  if(state.dirty.has(form.id)){
+    if(!window.confirm('Выйти без сохранения изменений себестоимости?'))return false;
+    markClean(form);
+    state.pending.delete('inline-cost-form');
+    showCardCost(orders().find(x=>x.id===$('order-cost-fold').dataset.id));
+  }
+  return true;
+}
+function inlineChanged(){
+  markDirty($('inline-cost-form'));
+  feedback('ic-feedback','');
+  refreshInlineCosts();
+}
+async function reloadInlineCosts(){
+  const form=$('inline-cost-form'),id=$('order-cost-fold').dataset.id;
+  if(state.loading||state.mutating||form.inert)return;
+  form.inert=true;
+  const before=state.data;
+  try{
+    await load({manual:true});
+    if(state.data===before){feedback('ic-feedback','Обновить заказ не удалось. Ввод сохранён в форме.','error');return;}
+    const current=orders().find(o=>o.id===id);
+    const ms=materials().filter(m=>m.orderId===id&&m.status!=='cancelled');
+    if(!current||!isOwner()){markClean(form);$('order-dialog').close();return;}
+    if(state.inlineBase===JSON.stringify([current,ms])){
+      form.dataset.rev=String(state.data.rev);
+      $('ic-reload').hidden=true;
+      feedback('ic-feedback','Сам заказ не изменился. Можно сохранить введённые суммы повторно.');
+      return;
+    }
+    if(!window.confirm('В CRM уже изменили этот заказ или материалы. Заменить ваш несохранённый ввод последней сохранённой версией?'))return;
+    markClean(form);
+    state.pending.delete(form.id);
+    openOrder(id);
+    $('order-cost-open').click();
+    feedback('ic-feedback','Открыта последняя сохранённая версия.');
+  }finally{form.inert=false;}
+}
+async function submitInlineCosts(event){
+  event.preventDefault();
+  const form=event.target;
+  if(!isOwner()||state.mutating||form.inert)return;
+  const dialog=$('order-dialog'),scroll=dialog.scrollTop;
+  try{
+    if(state.loading||state.dirty.has('order-form'))throw new Error('Сначала завершите обновление заказа.');
+    if(Number(form.dataset.rev)!==state.data.rev||state.conflict){
+      $('ic-reload').hidden=false;
+      throw new Error('База обновилась. Сверьте заказ с последней версией перед сохранением.');
+    }
+    const {record,result}=refreshInlineCosts(true);
+    record.confirm=event.submitter?.value==='confirm';
+    if(record.confirm&&result.pending.length)throw new Error('Для подтверждения проверьте расходы — '+result.pending.join(', ')+'. Можно сохранить черновик.');
+    const prior=orders().find(x=>x.id===record.orderId);
+    if(!record.confirm&&prior.costsComplete&&!window.confirm('Сохранить черновик и снять подтверждение расходов?'))return;
+    form.inert=true;
+    await mutate('saveOrderCosts',{record},form,'ic-feedback');
+    const saved=orders().find(x=>x.id===record.orderId),main=$('order-form');
+    // If a background load completed just as the dialog opened, refresh the
+    // ordinary fields too. Never associate stale vehicle/stage fields with a new revision.
+    if(state.orderAtOpen!==JSON.stringify(prior)){
+      openOrder(saved.id);
+      $('order-cost-fold').open=true;
+    }
+    state.orderAtOpen=JSON.stringify(saved);
+    for(const k of ['price','purchasePrice','estimatedLabor','estimatedOther','actualLabor','actualOther'])setFormValue(main,k,toInput(saved[k]));
+    for(const k of ['materialsComplete','costsComplete'])setFormValue(main,k,saved[k]);
+    if(materials().some(m=>m.orderId===saved.id))$('order-direction').disabled=true;
+    setOrderCostMode(saved);
+    dialog.scrollTop=scroll;
+    feedback('ic-feedback',record.confirm?'Факт подтверждён. Отчёт обновлён.':'Черновик сохранён. Отчёт обновлён.','success');
+  }catch(error){
+    if(error.status===409)$('ic-reload').hidden=false;
+    feedback('ic-feedback',error.status===409?'База обновилась. Ввод остался в форме. Сверьте заказ с последней версией.':error.message,'error');
+  }finally{form.inert=false;}
+  $('ic-feedback')?.scrollIntoView({block:'nearest'});
+}
+
 
 function renderCosting(){
   if(!isOwner()||!state.data?.summary){
@@ -2715,9 +3122,11 @@ $('vehicle-open').onclick=()=>{
 $('vehicle-search').oninput=renderVehicleCatalog;
 $('vehicle-brand').onchange=renderVehicleCatalog;
 function openOrder(id=null){const form=$('order-form');if(!allowReplaceDraft(form))return;const order=orders().find(o=>o.id===id);
+  $('order-cost-fold').open=false;
   state.orderAtOpen=JSON.stringify(order);
   clearForm(form,'order-feedback');stationChoices(order);setFormValue(form,'id',order?.id||uuid());const defaults={direction:state.direction,status:'draft'};for(const name of ['direction','status','vehicle','plate','vin','workDescription','stage','dueDate','completedDate','purchaseDate'])setFormValue(form,name,order?.[name]??defaults[name]??'');for(const name of ['price','estimatedLabor','actualLabor','estimatedOther','actualOther','purchasePrice'])setFormValue(form,name,toInput(order?.[name]));for(const name of ['costsComplete','materialsComplete'])setFormValue(form,name,order?.[name]);changeOrderDirection();setFormValue(form,'clientId',order?.clientId||'');$('edit-order-client').disabled=!$('order-client').value;$('order-dialog-title').textContent=order?'Заказ · '+orderNumber(order):state.direction==='resale'?'Машина для перепродажи':'Новый заказ';const locked=!!order&&(materials().some(m=>m.orderId===order.id)||(state.data?.payments||[]).some(p=>p.orderId===order.id));$('order-direction').disabled=locked||!canEdit();form.querySelectorAll('input,textarea,select').forEach(input=>{if(input.id!=='order-direction'&&input.id!=='order-completed')input.disabled=!canEdit();});$('order-save').hidden=!canEdit();$('client-from-order').hidden=!canEdit();changeOrderStatus();renderOrderMaterials();renderOrderReview();setOrderCostMode(order);
   showDialog('order-dialog');
+  $('order-dialog').scrollTop=0;
 }
 function renderOrderMaterials(){renderOrderReview();renderOrderPayments();renderOrderProposals();const id=field($('order-form'),'id').value,exists=orders().some(o=>o.id===id);showCardCost(orders().find(o=>o.id===id));if($('order-dialog').open)setOrderCostMode(orders().find(o=>o.id===id));$('order-materials-section').hidden=!exists;if(!exists)return;const rows=materials().filter(m=>m.orderId===id);$('order-materials-list').innerHTML=rows.length?rows.map(m=>`<div class="material-line"><div><strong>${esc(m.name)}</strong><small>${fmt(m.quantity)} ${esc(m.unit)} · ${money(m.amount)} · ${esc(materialStatus(m))}${m.importMode==='estimate_only'?' · перенесённая смета, не расход':m.importMode==='actual_only'?(m.sourceEstimateId?' · закупка по архивной смете':' · перенесённая закупочная позиция'):''}</small></div><button class="button" type="button" data-material-id="${esc(m.id)}">${canEdit()?'Изменить':'Открыть'}</button></div>`).join(''):'<p class="small muted">Пока нет материалов. Добавьте детали и расходники или подтвердите, что они не нужны.</p>';}
 function openMaterial(id=null,orderId=null){if(!orders().length){notify('Сначала создайте заказ, к которому будут привязаны материалы.','warn');navigate('directions');return;}const form=$('material-form');if(!allowReplaceDraft(form))return;const material=materials().find(m=>m.id===id);clearForm(form,'material-feedback');renderSelections();if(material&&!Array.from($('material-order').options).some(option=>option.value===material.orderId)){const parentOrder=orders().find(order=>order.id===material.orderId);if(parentOrder)$('material-order').insertAdjacentHTML('beforeend',`<option value="${esc(parentOrder.id)}">${esc(orderName(parentOrder))} · отменён</option>`);}setFormValue(form,'id',material?.id||uuid());setFormValue(form,'orderId',material?.orderId||orderId||'');for(const name of ['name','unit','status','note'])setFormValue(form,name,material?.[name]??({unit:'шт',status:'estimate'}[name]||''));setFormValue(form,'quantity',material?.quantity??1);setFormValue(form,'unitPrice',toInput(material?.unitPrice));setFormValue(form,'estimatedQuantity',material?.estimatedQuantity??'');setFormValue(form,'estimatedUnitPrice',toInput(material?.estimatedUnitPrice));const archive=material?.importMode==='estimate_only';for(const option of $('material-status').options)option.disabled=archive&&!['estimate','cancelled'].includes(option.value);$('material-estimate-fields').hidden=!material||material.importMode==='actual_only';$('material-dialog-title').textContent=material?(archive?'Архивная смета · ':'Материал · ')+shortId(material.id):'Добавить материал';form.querySelectorAll('input,textarea,select').forEach(input=>input.disabled=!canEdit());$('material-order').disabled=!!material||!canEdit()||$('cost-dialog').open;$('material-compare').hidden=true;form.querySelector('button[type=submit]').hidden=!canEdit();renderMaterialImportContext();showDialog('material-dialog');}
@@ -2767,6 +3176,12 @@ for(const [id,max] of [['client-name',160],['material-name',240],['material-unit
 function setOrderCostMode(order){
   const form=$('order-form'),reviewed=!!(order?.costReview||order?.hasCostReview);
   const archived=order?.number&&!materials().some(m=>m.orderId===order.id&&m.status!=='cancelled'&&m.importMode!=='estimate_only');
+  if(order?.costLines||order?.hasCostLines){
+    for(const key of ['estimatedLabor','estimatedOther']){
+      setFormValue(form,key,toInput(order[key]));
+      field(form,key).disabled=true;
+    }
+  }
   const check=field(form,'costsComplete');
   if(reviewed){
     for(const key of ['actualLabor','actualOther','costsComplete']){
@@ -2777,17 +3192,66 @@ function setOrderCostMode(order){
     check.disabled=!canEdit()||!!archived;
     if(archived)check.checked=false;
   }
-  $('order-cost-note').textContent=reviewed?'Суммы труда и прочих расходов заполняются по строкам сверки. Изменения материалов и покупки машины требуют повторной проверки.':
+  $('order-cost-note').textContent=order?.costLines||order?.hasCostLines?'Суммы по статьям изменяет владелец в разделе «Себестоимость» этой карточки.':reviewed?'Суммы труда и прочих расходов заполняются по строкам сверки. Изменения материалов и покупки машины требуют повторной проверки.':
     archived?'В перенесённом заказе нет поступлений. Владелец может подтвердить отсутствие расхода материалов в сверке.':'';
   $('order-cost-open').hidden=!order||!isOwner();
 }
 $('order-cost-open').addEventListener('click',()=>{
   if(state.dirty.has('order-form')){feedback('order-feedback','Сначала сохраните изменения заказа.','error');return;}
-  const id=field($('order-form'),'id').value;
-  $('order-dialog').close();
-  navigate('costing');
-  openCostReview(id);
+  $('order-cost-fold').open=true;
+  $('order-dialog').scrollTop=0;
+  $('order-cost-fold').querySelector('summary').focus({preventScroll:true});
 });
+$('order-cost-fold').addEventListener('submit',submitInlineCosts);
+$('order-cost-fold').addEventListener('input',inlineChanged);
+$('order-cost-fold').addEventListener('click',event=>{
+  const fold=event.currentTarget;
+  if(event.target.closest('summary')){
+    if(fold.open){
+      if(!inlineCancel())event.preventDefault();
+    }else if(state.dirty.has('order-form')){
+      event.preventDefault();
+      window.alert('Сначала сохраните изменения заказа, затем откройте себестоимость.');
+    }
+    return;
+  }
+  const button=event.target.closest('[data-ic]');
+  if(!button)return;
+  const action=button.dataset.ic;
+  if(action==='reload'){void reloadInlineCosts();return;}
+  if(action==='back'){
+    if(inlineCancel()){fold.open=false;$('order-dialog').scrollTop=0;}
+    return;
+  }
+  if(action==='add'){
+    const kind=button.dataset.kind,root=$('ic-'+kind);
+    root.insertAdjacentHTML('beforeend',inlineLine({kind,name:''}));
+    root.lastElementChild.querySelector('input').focus();
+  }else if(action==='remove'){
+    const row=button.closest('[data-article],[data-mat]');
+    const removed=row.toggleAttribute('data-removed');
+    row.querySelectorAll('input,select,[data-ic="receipt"]').forEach(x=>x.disabled=removed);
+    button.textContent=removed?'↶':'×';
+    button.title=removed?'Восстановить':'Убрать';
+    button.setAttribute('aria-label',button.title);
+    if(row.dataset.mat)$('ic-complete').checked=false;
+  }else{
+    const archive=button.closest('[data-mat]');
+    if(archive&&!$('ic-unlinked').hidden&&!window.confirm($('ic-unlinked').textContent+' Добавить новую закупку?'))return;
+    const fact=action!=='material';
+    const m={id:uuid(),name:archive?inlineValue(archive,'name'):'',unit:archive?inlineValue(archive,'unit'):'шт',
+      quantity:archive?inlineValue(archive,'estimatedQuantity'):1,estimatedQuantity:fact?null:1,
+      sourceEstimateId:archive?.dataset.mat,importMode:fact?'actual_only':'both',status:fact?'received':'estimate'};
+    const wrap=$('ic-materials');
+    if(archive)archive.insertAdjacentHTML('afterend',inlineMaterial(m,true));
+    else wrap.insertAdjacentHTML('beforeend',inlineMaterial(m,true));
+    (archive?archive.nextElementSibling:wrap.lastElementChild).querySelector(archive?'[data-cost-key="unitPrice"]':'input').focus();
+    $('ic-complete').checked=false;
+  }
+  inlineChanged();
+});
+
+
 $('costing-list').addEventListener('toggle',event=>{
   const fold=event.target;
   if(!fold.open||!fold.dataset.fold||!isOwner())return;
@@ -2820,7 +3284,12 @@ $('cost-search').addEventListener('input',renderCosting);
 for(const id of ['cost-direction','cost-filter'])$(id).addEventListener('change',renderCosting);
 $('costing-list').addEventListener('click',event=>{
   const button=event.target.closest('[data-review]');
-  if(button)openCostReview(button.dataset.review);
+  if(!button)return;
+  const order=orders().find(o=>o.id===button.dataset.review);
+  if(order?.costLines){
+    openOrder(order.id);
+    if($('order-dialog').open&&$('order-cost-fold').dataset.id===order.id)$('order-cost-open').click();
+  }else openCostReview(button.dataset.review);
 });
 $('cost-fields').addEventListener('click',event=>{
   const button=event.target.closest('button');
@@ -2863,7 +3332,7 @@ for(const id of ['cost-accept','cost-reset'])$(id).addEventListener('click',()=>
 
 document.querySelectorAll('form').forEach(form=>{form.addEventListener('input',()=>{if(['client-form','order-form','material-form','payment-form','scenario-form','agent-form'].includes(form.id))markDirty(form);if(form.id==='scenario-form'){$('scenario-status').textContent='Есть изменения';taxFields();renderForecast();}});form.addEventListener('change',()=>{if(['client-form','order-form','material-form','payment-form','scenario-form','agent-form'].includes(form.id))markDirty(form);if(form.id==='scenario-form'){taxFields();renderForecast();}});});
 $('client-form').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget;if(!form.reportValidity())return;try{const record={};for(const name of ['id','name','phone','email','note'])record[name]=field(form,name).value.trim();await mutate('upsertClient',{record},form,'client-feedback');$('client-dialog').close();if(state.clientForOrder){$('order-client').value=record.id;$('edit-order-client').disabled=false;markDirty($('order-form'));}notify('Клиент сохранён. Его карточка доступна во всех направлениях.','success');}catch(error){feedback('client-feedback',error.message,'error');}});
-$('order-dialog').addEventListener('cancel',e=>{if(state.savingOrder)e.preventDefault()});
+$('order-dialog').addEventListener('cancel',e=>{if(state.savingOrder||!inlineCancel())e.preventDefault()});
 $('order-form').addEventListener('submit',async event=>{
   event.preventDefault();
   const form=event.currentTarget,dialog=$('order-dialog');
@@ -2917,7 +3386,7 @@ $('agent-form').addEventListener('submit',sendSupply);
 $('payment-from-order').addEventListener('click',()=>openPayment(null,field($('order-form'),'id').value));$('supply-from-order').addEventListener('click',()=>startOrderSupply());$('new-client').addEventListener('click',()=>openClient());$('new-client-directory').addEventListener('click',()=>openClient());$('new-order').addEventListener('click',()=>openOrder());$('new-material').addEventListener('click',()=>openMaterial());$('client-from-order').addEventListener('click',()=>openClient(null,true));$('material-from-order').addEventListener('click',()=>openMaterial(null,field($('order-form'),'id').value));
 $('order-client').addEventListener('change',()=>{$('edit-order-client').disabled=!$('order-client').value;});$('edit-order-client').addEventListener('click',()=>{if($('order-client').value)openClient($('order-client').value,true);});$('order-direction').addEventListener('change',changeOrderDirection);$('order-status').addEventListener('change',changeOrderStatus);$('order-search').addEventListener('input',renderOrders);$('client-search').addEventListener('input',renderClients);$('client-direction').addEventListener('change',renderClients);$('order-status-filter').addEventListener('change',renderOrders);$('purchase-direction').addEventListener('change',renderPurchases);$('purchase-status').addEventListener('change',renderPurchases);$('refresh').addEventListener('click',()=>load({manual:true}));$('resolve-conflict').addEventListener('click',()=>load({manual:true}));$('report-month').addEventListener('change',()=>{if($('report-month').value)void load({manual:true});});
 $('reset-scenario').addEventListener('click',()=>{if(state.dirty.has('scenario-form')&&!window.confirm('Вернуть сохранённый сценарий? Несохранённые изменения сценария будут заменены.'))return;markClean($('scenario-form'));state.pending.delete('scenario-form');fillScenario(state.data?.scenario);feedback('scenario-feedback','Показан сохранённый сценарий.');});
-document.addEventListener('click',event=>{const element=event.target.closest('button,a');if(!element)return;if(element.dataset.direction){state.direction=element.dataset.direction;renderDirectionTabs();renderOrders();navigate('directions',true);}if(element.dataset.openSection)navigate(element.dataset.openSection);if(element.dataset.orderFilter){$('order-status-filter').value=element.dataset.orderFilter;$('order-search').value='';const matched=orders().find(o=>matchesOrderFilter(o,element.dataset.orderFilter));if(matched)state.direction=matched.direction;renderDirectionTabs();renderOrders();navigate('directions',true);}if(element.dataset.clientId)openClient(element.dataset.clientId);if(element.dataset.orderId)openOrder(element.dataset.orderId);if(element.dataset.paymentId)openPayment(element.dataset.paymentId);if(element.dataset.materialId)openMaterial(element.dataset.materialId);if(element.dataset.action==='new-order')openOrder();if(element.dataset.close)$(element.dataset.close).close();if(element.dataset.revokeId)void revokeAccount(element.dataset.revokeId);if(element.dataset.section==='agents'||element.dataset.openSection==='agents')void loadSupply();if(element.dataset.section==='access'||element.dataset.openSection==='access')void loadAccounts();});
+document.addEventListener('click',event=>{const element=event.target.closest('button,a');if(!element)return;if(element.dataset.direction){state.direction=element.dataset.direction;renderDirectionTabs();renderOrders();navigate('directions',true);}if(element.dataset.openSection)navigate(element.dataset.openSection);if(element.dataset.orderFilter){$('order-status-filter').value=element.dataset.orderFilter;$('order-search').value='';const matched=orders().find(o=>matchesOrderFilter(o,element.dataset.orderFilter));if(matched)state.direction=matched.direction;renderDirectionTabs();renderOrders();navigate('directions',true);}if(element.dataset.clientId)openClient(element.dataset.clientId);if(element.dataset.orderId)openOrder(element.dataset.orderId);if(element.dataset.paymentId)openPayment(element.dataset.paymentId);if(element.dataset.materialId)openMaterial(element.dataset.materialId);if(element.dataset.action==='new-order')openOrder();if(element.dataset.close&&(element.dataset.close!=='order-dialog'||inlineCancel()))$(element.dataset.close).close();if(element.dataset.revokeId)void revokeAccount(element.dataset.revokeId);if(element.dataset.section==='agents'||element.dataset.openSection==='agents')void loadSupply();if(element.dataset.section==='access'||element.dataset.openSection==='access')void loadAccounts();});
 const logout=document.querySelector('.logout');logout.href='#';logout.addEventListener('click',async event=>{event.preventDefault();if(state.dirty.size&&!window.confirm('Есть несохранённые изменения. Выйти из системы?'))return;try{await request('/api/logout',{});location.assign('/workspace');}catch(error){notify(error.message,'error');}});
 if(CONFIG.preview){const preview=document.createElement('div');preview.className='notice warn';preview.innerHTML='<strong>Тестовые данные · просмотр новой CRM</strong><div style="font-size:12px;margin-top:5px">Демонстрационные записи из отдельной базы. <a href="/preview/owner">Владелец</a> · <a href="/preview/manager">Менеджер</a> · <a href="/preview/viewer">Просмотр</a></div>';$('main').insertBefore(preview,$('main').firstChild);logout.hidden=true;}
 window.addEventListener('beforeunload',event=>{if(state.dirty.size){event.preventDefault();event.returnValue='';}});

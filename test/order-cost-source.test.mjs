@@ -102,3 +102,12 @@ test('Only the live owner view receives the private breakdown, never exports, pr
   assert.ok(!JSON.stringify(await request('owner','/api/workspace','export')).includes(asOf))
   assert.equal(network.mock.callCount(),0)
 })
+
+test('Owner-edited articles take precedence over a historical breakdown with equal subtotals',()=>{
+  const state=fixture()
+  state.orders[0].costLines=[{kind:'labor',name:'Подготовка',plan:5005,actual:null},
+    {kind:'other',name:'Сбор',plan:1001,actual:null}]
+  const result=attach(state,config(bundle,item))
+  assert.equal(result[0].source,undefined)
+  assert.equal(result[1].source.bundle,true)
+})

@@ -49,6 +49,7 @@ export function attachCostSource(result,raw){
   const byId=new Map(result.orders.map(o=>[o.id,o]))
   for(const cost of result.summary.costing){
     const order=byId.get(cost.orderId)
+    if(order?.costLines)continue
     const key=orderKey(order?.number)
     if(!key||!byNumber.has(key))continue
     const entry=byNumber.get(key)
