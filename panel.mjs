@@ -4,6 +4,7 @@ import {applyBoard,validateBoard,publicBoard} from './board.mjs'
 import {verifyReport,presentReport} from './evidence.mjs'
 import {readFileSync} from 'node:fs'
 import {workspaceRequest,readOrderForSupply,addTrustedSupplyReport} from './workspace.mjs'
+import {attachCostSource} from './order-cost-source.mjs'
 import {integrationStatus,syncWorkspace} from './workspace-sync.mjs'
 import {requestWorkspaceSync} from './workspace-sync-runner.mjs'
 import {scopedPreviewStore,seedPreview} from './workspace-preview.mjs'
@@ -1593,6 +1594,7 @@ export async function serve(req,context,store,config){
    if(path==='/api/workspace'){
      const result=await workspaceRequest(store,user,await readBody(req,512000))
      check(loggedIn(await store.get('auth'),session)?.id===user.id,401)
+     if(user.role==='owner')attachCostSource(result,process.env.WORKSPACE_COST_SOURCE_V1)
      result.integration=await integrationStatus(store)
      requestWorkspaceSync(store)
      return json(result)
