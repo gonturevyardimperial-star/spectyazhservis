@@ -4,7 +4,6 @@ import {gzipSync} from 'node:zlib'
 import {isIP} from 'node:net'
 import Redis from 'ioredis'
 import {serve} from './panel.mjs'
-import {startWorkspaceSync} from './workspace-sync-runner.mjs'
 import {parkWaitingOnce} from './workspace.mjs'
 
 const env=process.env
@@ -117,4 +116,3 @@ try{
 }catch(error){
  console.error('parking-migration',error.status===409?'review-required':'verification-unavailable')
 }
-startWorkspaceSync(store)

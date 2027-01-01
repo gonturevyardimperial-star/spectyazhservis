@@ -594,8 +594,8 @@ export function workspaceView(raw,user,{month}={}){
     materials:state.materials.map(row=>({...clone(row),amount:materialAmount(row),estimatedAmount:materialAmount(row,true)})),
     payments:clone(state.payments),proposals:clone(state.proposals),
     migration:state.legacyImport?{status:'imported',importedAt:state.legacyImport.at,counts:clone(state.legacyImport.counts),
-      message:'Исторические записи перенесены и сверены. Исходные данные сохранены. Состояние обмена с Google Таблицами показывается отдельно.'}:
-      {status:'not_imported',message:'Новые записи сохраняются в общей базе. Данные прежних таблиц ещё не перенесены и не сверены; автоматическая запись в Google Таблицы не подключена.'},
+      message:'Исторические записи перенесены. Дальнейшие изменения вносите в CRM.'}:
+      {status:'not_imported',message:'Новые записи сохраняются в общей базе CRM. Исторический перенос ещё не выполнен.'},
     now:nowSeconds(),updatedAt:state.updatedAt}
   if(role!=='owner')for(const order of result.orders){
     if(order.costReview){

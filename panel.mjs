@@ -5,8 +5,6 @@ import {verifyReport,presentReport} from './evidence.mjs'
 import {readFileSync} from 'node:fs'
 import {workspaceRequest,readOrderForSupply,addTrustedSupplyReport} from './workspace.mjs'
 import {attachCostSource} from './order-cost-source.mjs'
-import {integrationStatus,syncWorkspace} from './workspace-sync.mjs'
-import {requestWorkspaceSync} from './workspace-sync-runner.mjs'
 import {scopedPreviewStore,seedPreview} from './workspace-preview.mjs'
 import {productionAsset,productionPath} from './production-asset.mjs'
 const centerDoc=readFileSync(new URL('./center.html',import.meta.url),'utf8')
@@ -1595,19 +1593,10 @@ export async function serve(req,context,store,config){
      const result=await workspaceRequest(store,user,await readBody(req,512000))
      check(loggedIn(await store.get('auth'),session)?.id===user.id,401)
      if(user.role==='owner')attachCostSource(result,process.env.WORKSPACE_COST_SOURCE_V1)
-     result.integration=await integrationStatus(store)
-     requestWorkspaceSync(store)
      return json(result)
    }
-   if(path==='/api/workspace-sync'){
-     check(user.role==='owner',403)
-     const body=await readBody(req,1024)
-     check(shape(body,['op'])&&body.op==='sync')
-     const integration=await syncWorkspace(store)
-     check(loggedIn(await store.get('auth'),session)?.id===user.id,401)
-     requestWorkspaceSync(store)
-     return json({integration})
-   }
+   // Old clients cannot trigger a spreadsheet write, even with old service settings.
+   if(path==='/api/workspace-sync')return json({error:'CRM only'},403)
    if(path==='/api/supply'){
      const result=await supplyRequest(store,user,await readBody(req,8192))
      check(loggedIn(await store.get('auth'),session)?.id===user.id,401)
@@ -1906,7 +1895,6 @@ async function finishSupplyCommit(store,id){
    // lease replacement. A retry of this local append is safe by jobId.
    await addTrustedSupplyReport(records,{jobId:row.id,orderId:row.orderId,
      createdBy:row.requestedBy,title:'Предложения снабжения',text:row.result,sources:row.sources})
-   if(!row.previewOwner)requestWorkspaceSync(store)
  }catch(error){
    // A concurrent cancellation of the order is enforced inside the workspace
    // CAS too. Other conflicts/storage failures stay retryable and never claim

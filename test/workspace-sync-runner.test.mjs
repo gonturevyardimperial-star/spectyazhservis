@@ -139,3 +139,38 @@ test('Without integration configuration periodic ticks never call a gateway; sto
  assert.deepEqual(f.timer.pending(),[])
  assert.equal(network.mock.callCount(),0)
 })
+
+test('CRM recalculates saved orders, materials and reports locally even with previous gateway settings',async t=>{
+ const f=await fixture(t)
+ const network=t.mock.method(globalThis,'fetch',async()=>{throw Error('Network disabled')})
+ const post=body=>f.request('/api/workspace','owner',body)
+ let view=await post({op:'load'})
+ const save=async(op,record)=>{
+   view=await post({op,record,rev:view.rev,nonce:'local_only_'+view.rev})
+   assert.equal(view.integration,undefined)
+ }
+ const clientId='fixture_local_client',orderId='fixture_local_order'
+ await save('upsertClient',{id:clientId,name:'Учебный заказчик'})
+ const order={id:orderId,clientId,direction:'platforms',vehicle:'Учебное шасси',
+   status:'completed',completedDate:'2030-05-10',price:340000,estimatedLabor:10000,actualLabor:8000,
+   estimatedOther:2000,actualOther:1000,materialsComplete:true,costsComplete:true}
+ await save('upsertOrder',order)
+ const material={id:'fixture_local_item',orderId,name:'Профиль',unit:'м',status:'received',
+   quantity:3,unitPrice:2600,estimatedQuantity:2,estimatedUnitPrice:3000}
+ await save('upsertMaterial',material)
+ assert.equal(view.summary.costing[0].estimated.total,18000)
+ assert.equal(view.summary.costing[0].actual.total,16800)
+ await save('upsertMaterial',{...material,unitPrice:2900})
+ await save('upsertOrder',{...order,estimatedLabor:12500})
+ const saved=await post({op:'load',month:'2030-05'})
+ assert.equal(saved.summary.costing[0].estimated.total,20500)
+ assert.equal(saved.summary.costing[0].actual.total,17700)
+ assert.equal(saved.summary.actual.cost,17700)
+ assert.equal(saved.summary.actual.grossProfit,322300)
+ await f.request('/api/workspace-sync','owner',{op:'sync'},403)
+ const backup=await post({op:'export'})
+ assert.equal(backup.data.materials[0].unitPrice,2900)
+ await f.timer.advance(180000)
+ assert.equal(network.mock.callCount(),0)
+ assert.deepEqual(f.timer.pending(),[])
+})
