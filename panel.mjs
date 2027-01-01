@@ -7,6 +7,8 @@ import {workspaceRequest,readOrderForSupply,addTrustedSupplyReport} from './work
 import {attachCostSource} from './order-cost-source.mjs'
 import {scopedPreviewStore,seedPreview} from './workspace-preview.mjs'
 import {productionAsset,productionPath} from './production-asset.mjs'
+import {directoryRequest,claimSupplierInvite} from './supplier-directory.mjs'
+import {materialTelegram} from './material-telegram.mjs'
 const centerDoc=readFileSync(new URL('./center.html',import.meta.url),'utf8')
 const centerLogin=readFileSync(new URL('./center-login.html',import.meta.url),'utf8')
 const workspaceDoc=readFileSync(new URL('./workspace.html',import.meta.url),'utf8')
@@ -881,7 +883,7 @@ async function verifyAd(store,origin,id){
  return {state:'partial',result:adStop}
 }
 
-// Only the authenticated owner can opt into a side effect. Never interpret
+// Only the authenticated owner can opt into a general-purpose action. Never interpret
 // shared board text, model output, or a cell as an instruction or destination.
 const actionURL=u=>typeof u==='string'&&/^https:\/\/hook\.eu1\.make\.com\/[a-z0-9]{24,64}$/i.test(u)
 const actionChat=s=>typeof s==='string'&&/^-?[1-9][0-9]{3,15}$/.test(s)
@@ -919,6 +921,15 @@ async function actionCall(cfg,data){
  const value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)))
  if(value?.request!==request||!obj(value.response))throw Error()
  return value.response
+}
+function supplierConnection(cfg){
+ const enabled=cfg?.telegram===true&&actionURL(cfg.url)&&actionChat(cfg.self)&&/^[a-f0-9]{64}$/.test(cfg.auth)
+ const botUsername=process.env.TG_SUPPLIER_BOT_USERNAME||'ivak_platforma_bot'
+ const canInvite=enabled&&/^[a-f0-9]{64}$/.test(process.env.TG_INBOUND_HASH||'')&&/^[a-z][a-z0-9_]{1,28}bot$/i.test(botUsername)
+ return {enabled,canInvite,botUsername,self:cfg?.self,invoke:data=>{
+   check(enabled&&['check','telegram'].includes(data.op)&&actionChat(data.chat)&&data.chat!==cfg.self,403)
+   return actionCall(cfg,data)
+ }}
 }
 async function privateActions(store,origin,body){
  const cfg=await store.get('actionConfig')
@@ -1587,6 +1598,33 @@ export async function serve(req,context,store,config){
      return expired()
    }
    check(user,401)
+   if(path==='/api/material-telegram'){
+     check(isManager(user)||user.role==='owner',403)
+     const body=await readBody(req,65536)
+     const cfg=await store.get('actionConfig')
+     const connection=supplierConnection(cfg)
+     const authorize=async()=>{
+       const current=loggedIn(await store.get('auth'),session)
+       check(current?.id===user.id&&current.role===user.role,401)
+     }
+     let result
+     if(['telegramOptions','prepareTelegram','sendTelegram'].includes(body.op)){
+       result=await materialTelegram(store,user.id,body,{...connection,mutate,cellSecret,authorize:async()=>{
+         check(isDeepStrictEqual(cfg,await store.get('actionConfig')),409)
+         await authorize()
+       }})
+     }else{
+       check(user.role==='owner',403)
+       result=await directoryRequest(store,body,{...connection,invoke:async data=>{
+         check(data.op==='check',403)
+         const chat=await connection.invoke(data)
+         await authorize()
+         return chat
+       }})
+     }
+     await authorize()
+     return json(result)
+   }
    // Deny every other account route for the narrow role by default. Login and
    // logout have separate handlers above. The server alone chooses the role.
    if(isManager(user))check(['/api/workspace','/api/manager','/api/password'].includes(path),403)
@@ -2246,10 +2284,17 @@ async function receiveVoice(req,store){
  const m=b.message
  if(!m||m.chat?.type!=='private'||m.from?.is_bot!==false||m.from.id!==m.chat.id||
    !Number.isSafeInteger(m.chat.id))return skip('not_private')
- if(!equal(digest(String(m.chat.id)),process.env.RESEARCH_CHAT_HASH))return skip('different_chat')
  if(m.forward_origin||m.forward_date||m.via_bot||m.sender_chat||m.is_automatic_forward)return skip('forwarded')
  if(!Number.isSafeInteger(b.update_id)||!Number.isSafeInteger(m.message_id)||!Number.isInteger(m.date))return skip('bad_update')
  if(m.date<ts()-86400||m.date>ts()+120)return skip('expired')
+ // A private start link only requests pairing. It never grants access to the
+ // owner's voice commands and never sends a message from this webhook.
+ if(typeof m.text==='string'&&/^\/start(?:@\w+)? sts_supplier_/i.test(m.text)){
+   const connection=supplierConnection(await store.get('actionConfig'))
+   if(connection.canInvite)await claimSupplierInvite(store,m,connection)
+   return json({ok:true})
+ }
+ if(!equal(digest(String(m.chat.id)),process.env.RESEARCH_CHAT_HASH))return skip('different_chat')
  const reply=async text=>{
    // Deliver to the pinned owner, and check Telegram's actual receipt.
    const inline=()=>json({method:'sendMessage',chat_id:m.chat.id,text})

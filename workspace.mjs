@@ -236,6 +236,14 @@ function managerMaterials(state,orderId){
     })
   return {rev:state.rev,orderId,items}
 }
+// Use precisely the same filtered projection as the manager's material form.
+export async function readTelegramMaterials(store,orderId){
+  check(idOK(orderId))
+  const state=stateOf(await store.get(WORKSPACE_KEY))
+  const list=managerMaterials(state,orderId)
+  const order=state.orders.find(row=>row.id===orderId)
+  return {...list,active:activeOrder(order),number:order.number||order.id.slice(0,8).toUpperCase()}
+}
 function saveOrderMaterials(state,{orderId,items},actor,at){
   const order=state.orders.find(row=>row.id===orderId)
   check(order,404)

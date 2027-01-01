@@ -882,6 +882,39 @@ button.vehicle-item:focus-visible{outline:3px solid var(--blue);outline-offset:-
   .ic-footer .ic-actions button{width:100%}
 }
 
+/* Supplier directory in owner settings */
+#suppliers{scroll-margin-top:94px;overflow-wrap:anywhere}
+#suppliers .panel-heading{align-items:center;flex-wrap:wrap}
+#suppliers h2{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+#suppliers .panel-body{display:grid;gap:14px}
+#suppliers .notice,#suppliers .form-feedback{margin:0}
+#supplier-form,.supplier-link-row{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+#supplier-form .field{flex:1 1 158px}
+#supplier-form .supplier-company,.supplier-link-row .field{flex:2 1 242px}
+#supplier-form button{flex:0 1 auto}
+#supplier-mode-hint,#supplier-check-note,#supplier-invite p,#supplier-list small{font-size:13px;color:var(--muted);margin:0}
+#supplier-mode-hint{flex:1 0 100%}
+#supplier-invite{display:grid;gap:8px;padding:14px;background:var(--bluebg);border-radius:11px}
+#supplier-invite p{color:var(--blue)}
+#supplier-invite-url{font-size:14px}
+#supplier-list{position:relative;display:grid;max-height:430px;overflow-y:auto;overscroll-behavior:contain}
+.supplier-item{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.supplier-item:last-child{padding-bottom:4px}
+.supplier-identity{flex:1 1 220px;min-width:0}
+.supplier-identity b,.supplier-identity small{display:block}
+.supplier-identity small{margin-top:3px}
+.supplier-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.supplier-actions .status{font-size:12px}
+@media(max-width:640px){
+  #suppliers .panel-heading{padding:16px 14px 12px;gap:9px}
+  #suppliers .panel-body{padding:0 14px 16px}
+  #supplier-form .field,#supplier-form button,.supplier-link-row button,.supplier-actions{flex:1 1 100%}
+  #supplier-form button,.supplier-link-row button{width:100%}
+  .supplier-actions .button{flex:1 0 auto;white-space:nowrap}
+  .supplier-item{align-items:start}
+  #supplier-list{max-height:58dvh}
+}
+@media print{#suppliers{display:none!important}}
 </style>
 </head>
 <body>
@@ -1323,7 +1356,45 @@ button.vehicle-item:focus-visible{outline:3px solid var(--blue);outline-offset:-
 <div class="panel"><div class="panel-heading"><div><h2>Факт за выбранный месяц</h2><p>Завершённые заказы из той же базы. Цель и сценарий от действий менеджера не меняются.</p></div></div><div id="plan-actual"></div></div>
 </section>
 <section id="section-agents" data-view="agents" class="section-stack" hidden aria-label="Агенты"><div class="agent-grid"><div class="panel"><div class="panel-heading"><div><h2>Заявка на подбор материалов</h2><p>Результат подбора сохранится в карточке выбранного заказа</p></div></div><div class="panel-body"><div id="agent-connection" class="agent-state"></div><form id="agent-form"><div class="form-grid"><div class="field span-2"><label for="agent-order">Заказ и машина</label><select id="agent-order" name="orderId" required><option value="">Выберите заказ</option></select></div><div class="field span-2"><label for="agent-text">Что нужно найти</label><textarea id="agent-text" name="text" required minlength="4" maxlength="850" placeholder="Деталь, размеры или артикул, количество, срок и город поставки"></textarea><span class="help">Запрос создаёт поручение. Покупка и отправка сообщений поставщикам не выполняются этой формой.</span></div></div><div id="agent-feedback" class="form-feedback" role="status" hidden></div><div class="form-actions"><button type="submit" class="button primary" id="agent-submit" data-edit>Передать на подбор</button></div></form></div></div><div class="panel"><div class="panel-heading"><div><h2>Поручения и результаты</h2><p>Очередь, выполнение и готовый результат показаны отдельно</p></div></div><div class="panel-body" id="proposals-list"></div></div></div></section>
-<section id="section-access" data-view="access" class="section-stack" hidden aria-label="Настройки и доступ"><div class="panel"><div class="panel-heading"><div><h2>Одна система, разные права</h2><p>Сервер проверяет роль для каждого запроса</p></div></div><div class="panel-body"><div class="split-note"><div class="role-card"><div class="eyebrow">ВЛАДЕЛЕЦ</div><h3>Управление и финансовый результат</h3><ul><li>Все рабочие разделы и заказы</li><li>Смета, фактическая себестоимость и отклонения</li><li>План, цель и прогноз чистой прибыли</li><li>Управление учётными записями</li></ul></div><div class="role-card"><div class="eyebrow">МЕНЕДЖЕР</div><h3>Отдельный кабинет менеджера</h3><ul><li>Клиенты и контакты</li><li>Заказы всех шести направлений</li><li>Машины, работы, статусы и сроки</li><li>Заявки и получение материалов без цен</li></ul><a class="button" id="manager-link" href="/manager" target="_blank" rel="noopener">Открыть кабинет менеджера ↗</a></div></div><div class="notice" style="margin:18px 0 0">Менеджеру нужен отдельный логин с ролью «Менеджер». Адрес входа — /manager. Цены, себестоимость, платежи и отчёты закрыты. Контакты, описание работ, этапы, названия и единицы материалов общие. Указывайте расходы только в финансовых полях.</div><div id="access-management" class="section-footer">Настройки учётных записей загружаются отдельно от рабочих данных.</div></div></div><div class="panel"><div class="panel-heading"><div><h2>База CRM и резервная копия</h2><p>Хранение заказов и перенос прежних записей</p></div></div><div class="panel-body"><div class="notice">Заказы и расходы хранятся в CRM. После сохранения изменений себестоимость пересчитывается в заказе и общем отчёте. Обмен с Google Таблицами отключён.</div><div class="order-tools"><button id="backup-download" type="button" class="button" data-owner>Скачать резервную копию</button></div><div id="backup-feedback" class="form-feedback" role="status" hidden></div><form id="legacy-import-form" class="form-section"><h3>Перенос прежних заказов</h3><p class="field-hint">Выберите подготовленный JSON-файл. Перед переносом увидите количество клиентов, заказов и материалов. Импорт доступен только в пустую рабочую базу.</p><div class="field" style="margin-top:16px"><label for="legacy-import-file">Файл переноса</label><input id="legacy-import-file" type="file" accept=".json,application/json"><span class="help">Формат sts-legacy-import-v1, размер до 500 КБ. Проверка файла сама по себе не меняет базу.</span></div><div id="legacy-import-preview" class="notice" hidden style="margin-top:16px"></div><div id="legacy-import-feedback" class="form-feedback" role="status" hidden></div><div class="form-actions"><button id="legacy-import-submit" type="submit" class="button primary" disabled>Импортировать в общую базу</button></div></form><form id="legacy-addendum-form" class="form-section" hidden><h3>Примечания и записи прежней CRM</h3><p class="field-hint">Добавьте найденные при сверке примечания, обращения клиентов и закупочные позиции. Цены заказов, оплаты и сохранённый план не заменяются.</p><div class="field" style="margin-top:16px"><label for="legacy-addendum-file">Файл с дополнениями</label><input id="legacy-addendum-file" type="file" accept=".json,application/json"><span class="help">Подготовленный JSON-файл, до 500 КБ. Сначала проверьте состав; выбор файла не меняет общую базу.</span></div><div id="legacy-addendum-preview" class="notice" hidden style="margin-top:16px"></div><div id="legacy-addendum-feedback" class="form-feedback" role="status" hidden></div><div class="form-actions"><button id="legacy-addendum-submit" type="submit" class="button primary" disabled>Записать дополнение</button></div></form></div></div></section>
+<section id="section-access" data-view="access" class="section-stack" hidden aria-label="Настройки и доступ">
+<div class="panel" id="suppliers" hidden role="region" aria-labelledby="supplier-heading">
+  <div class="panel-heading">
+    <div><h2 id="supplier-heading">Поставщики Telegram</h2>
+      <p id="supplier-bot">Загружаем справочник…</p>
+    </div>
+    <button class="button" type="button" id="supplier-refresh">Обновить</button>
+  </div>
+  <div class="panel-body">
+    <div class="notice warn" id="supplier-unavailable" hidden></div>
+    <form id="supplier-form" autocomplete="off" hidden>
+      <div class="field supplier-company"><label for="supplier-name">Поставщик</label>
+        <input id="supplier-name" required maxlength="120" placeholder="Название компании или имя">
+      </div>
+      <div class="field" id="supplier-method-wrap"><label for="supplier-method">Подключение</label>
+        <select id="supplier-method"><option value="link">По ссылке</option><option value="chat">По ID чата</option></select>
+      </div>
+      <div class="field" id="supplier-chat-wrap" hidden><label for="supplier-chat">ID чата Telegram</label>
+        <input id="supplier-chat" maxlength="17" pattern="-?[1-9][0-9]{3,15}" placeholder="Числовой ID" title="От 4 до 16 цифр, для группы укажите минус в начале" disabled>
+      </div>
+      <button class="button primary" id="supplier-submit" type="submit">Создать ссылку</button>
+      <p id="supplier-mode-hint"></p>
+    </form>
+    <div id="supplier-invite" hidden>
+      <div class="supplier-link-row">
+        <div class="field"><label for="supplier-invite-url" id="supplier-link-label">Одноразовая ссылка</label>
+          <input readonly id="supplier-invite-url" autocomplete="off" spellcheck="false">
+        </div>
+        <button type="button" class="button" id="supplier-copy">Скопировать ссылку</button>
+      </div>
+      <p>Скопируйте ссылку до перезагрузки страницы и передайте только этому поставщику. Она действует 24 часа. Попросите его нажать «Запустить» (Start) в Telegram. Затем нажмите «Обновить» и проверьте чат.</p>
+    </div>
+    <div id="supplier-feedback" class="form-feedback" role="status" hidden></div>
+    <p id="supplier-check-note" hidden>Сверьте название и ID чата с поставщиком по известному вам контакту. После вашего подтверждения менеджер сможет отправлять заявки в этот чат.</p>
+    <div id="supplier-list" role="list" aria-label="Справочник поставщиков"></div>
+    <p class="small muted" id="supplier-tip" hidden>Для переписки создайте отдельную группу с менеджером и поставщиком, добавьте бота и подключите группу по ID. Ответы остаются в Telegram и в CRM не передаются.</p>
+  </div>
+</div>
+<div class="panel"><div class="panel-heading"><div><h2>Одна система, разные права</h2><p>Сервер проверяет роль для каждого запроса</p></div></div><div class="panel-body"><div class="split-note"><div class="role-card"><div class="eyebrow">ВЛАДЕЛЕЦ</div><h3>Управление и финансовый результат</h3><ul><li>Все рабочие разделы и заказы</li><li>Смета, фактическая себестоимость и отклонения</li><li>План, цель и прогноз чистой прибыли</li><li>Управление учётными записями</li></ul></div><div class="role-card"><div class="eyebrow">МЕНЕДЖЕР</div><h3>Отдельный кабинет менеджера</h3><ul><li>Клиенты и контакты</li><li>Заказы всех шести направлений</li><li>Машины, работы, статусы и сроки</li><li>Заявки и получение материалов без цен</li></ul><a class="button" id="manager-link" href="/manager" target="_blank" rel="noopener">Открыть кабинет менеджера ↗</a></div></div><div class="notice" style="margin:18px 0 0">Менеджеру нужен отдельный логин с ролью «Менеджер». Адрес входа — /manager. Цены, себестоимость, платежи и отчёты закрыты. Контакты, описание работ, этапы, названия и единицы материалов общие. Указывайте расходы только в финансовых полях.</div><div id="access-management" class="section-footer">Настройки учётных записей загружаются отдельно от рабочих данных.</div></div></div><div class="panel"><div class="panel-heading"><div><h2>База CRM и резервная копия</h2><p>Хранение заказов и перенос прежних записей</p></div></div><div class="panel-body"><div class="notice">Заказы и расходы хранятся в CRM. После сохранения изменений себестоимость пересчитывается в заказе и общем отчёте. Обмен с Google Таблицами отключён.</div><div class="order-tools"><button id="backup-download" type="button" class="button" data-owner>Скачать резервную копию</button></div><div id="backup-feedback" class="form-feedback" role="status" hidden></div><form id="legacy-import-form" class="form-section"><h3>Перенос прежних заказов</h3><p class="field-hint">Выберите подготовленный JSON-файл. Перед переносом увидите количество клиентов, заказов и материалов. Импорт доступен только в пустую рабочую базу.</p><div class="field" style="margin-top:16px"><label for="legacy-import-file">Файл переноса</label><input id="legacy-import-file" type="file" accept=".json,application/json"><span class="help">Формат sts-legacy-import-v1, размер до 500 КБ. Проверка файла сама по себе не меняет базу.</span></div><div id="legacy-import-preview" class="notice" hidden style="margin-top:16px"></div><div id="legacy-import-feedback" class="form-feedback" role="status" hidden></div><div class="form-actions"><button id="legacy-import-submit" type="submit" class="button primary" disabled>Импортировать в общую базу</button></div></form><form id="legacy-addendum-form" class="form-section" hidden><h3>Примечания и записи прежней CRM</h3><p class="field-hint">Добавьте найденные при сверке примечания, обращения клиентов и закупочные позиции. Цены заказов, оплаты и сохранённый план не заменяются.</p><div class="field" style="margin-top:16px"><label for="legacy-addendum-file">Файл с дополнениями</label><input id="legacy-addendum-file" type="file" accept=".json,application/json"><span class="help">Подготовленный JSON-файл, до 500 КБ. Сначала проверьте состав; выбор файла не меняет общую базу.</span></div><div id="legacy-addendum-preview" class="notice" hidden style="margin-top:16px"></div><div id="legacy-addendum-feedback" class="form-feedback" role="status" hidden></div><div class="form-actions"><button id="legacy-addendum-submit" type="submit" class="button primary" disabled>Записать дополнение</button></div></form></div></div></section>
 </main>
 <footer class="footer"><div class="frame"><span>СПЕЦТЯЖСЕРВИС · Единая CRM</span><span>Заказы и материалы в общей базе · Время по Москве</span></div></footer>
 <dialog id="client-dialog" class="dialog" aria-labelledby="client-dialog-title"><div class="dialog-head"><div><h2 id="client-dialog-title">Новый клиент</h2><p>Одна карточка для всех направлений</p></div><button class="close-button" type="button" data-close="client-dialog" aria-label="Закрыть">×</button></div><div class="dialog-body"><form id="client-form"><input type="hidden" name="id"><div class="form-grid"><div class="field span-2"><label for="client-name">Клиент или организация *</label><input id="client-name" name="name" required maxlength="200" autocomplete="organization" placeholder="Название организации или имя"></div><div class="field"><label for="client-phone">Телефон</label><input id="client-phone" name="phone" type="tel" autocomplete="tel" maxlength="60" placeholder="+7"></div><div class="field"><label for="client-email">Электронная почта</label><input id="client-email" name="email" type="email" autocomplete="email" maxlength="200" placeholder="Для связи по заказу"></div><div class="field span-2"><label for="client-note">Примечание</label><textarea id="client-note" name="note" maxlength="2000" placeholder="Контактное лицо, предпочтения по связи"></textarea></div></div><div id="client-feedback" class="form-feedback" role="status" hidden></div><div class="form-actions"><button class="button" type="button" data-close="client-dialog">Закрыть</button><button class="button primary" type="submit">Сохранить клиента</button></div></form></div></dialog>
@@ -2118,7 +2189,7 @@ function showFloor(visible){
 }
 window.addEventListener('hashchange',()=>{
   if(location.hash==='#costing'&&CURRENT_USER.role==='owner')return navigate('costing');
-  if(location.hash==='#access'&&CURRENT_USER.role==='owner'){navigate('access');void loadAccounts();return;}
+  if(['#access','#suppliers'].includes(location.hash)&&CURRENT_USER.role==='owner'){navigate('access');loadAccess();return;}
   const id=floorRoute(location.hash);
   if(id){
     const target=location.hash==='#production/parking'?'parking':'all';
@@ -2132,8 +2203,8 @@ const titles={production:['Производство','Выберите напр�
 function navigate(section,showOrders=false){if(!titles[section])return;if(['costing','plan','access'].includes(section)&&CURRENT_USER.role!=='owner')return;state.section=section;document.body.dataset.current=section;document.querySelectorAll('[data-view]').forEach(x=>x.hidden=x.dataset.view!==section);document.querySelectorAll('.nav-button').forEach(x=>{if(x.dataset.section===section)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});$('page-title').textContent=titles[section][0];$('page-description').textContent=titles[section][1];
   showFloor(section==='production');
   if(['costing','access'].includes(section)){
-    if(location.hash!=='#'+section)history.replaceState(history.state,'','#'+section);
-  }else if(['#costing','#access'].includes(location.hash))history.replaceState(history.state,'',location.pathname+location.search);
+    if(location.hash!=='#'+section&&!(section==='access'&&location.hash==='#suppliers'))history.replaceState(history.state,'','#'+section);
+  }else if(['#costing','#access','#suppliers'].includes(location.hash))history.replaceState(history.state,'',location.pathname+location.search);
   const nav=$('main-nav'),active=nav.querySelector('[aria-current=page]');
   if(active&&nav.scrollWidth>nav.clientWidth)nav.scrollLeft=active.offsetLeft-(nav.clientWidth-active.offsetWidth)/2;
   if(showOrders && section==='directions'){
@@ -2150,8 +2221,8 @@ $('direction-tabs').innerHTML=DIRECTIONS.map(d=>`<button type="button" class="di
 $('direction-cards').innerHTML=DIRECTIONS.map(d=>`<button class="direction-card" type="button" data-direction="${d.id}"><span class="direction-art">${departmentArt(d.id)}</span><span class="direction-card-head">${d.name}</span><span class="direction-card-line">В работе <span class="direction-card-value">—</span></span><span class="bar-track"><span class="bar-fill"></span></span><small>Заказы из общей базы</small></button>`).join('');
 for(const id of ['order-direction','purchase-direction','client-direction','cost-direction'])$(''+id).insertAdjacentHTML('beforeend',DIRECTIONS.map(d=>`<option value="${d.id}">${d.name}</option>`).join(''));
 $('scenario-rows').innerHTML=DIRECTIONS.map(d=>`<tr data-plan-direction="${d.id}"><td class="direction-cell">${departmentArt(d.id)}${d.name}</td>${['volume','price','materials','labor','other','capacity'].map(key=>`<td><input aria-label="${d.name}: ${{volume:'объём за месяц',price:'цена',materials:'материалы',labor:'труд',other:'прочее',capacity:'предел в месяц'}[key]}" data-plan-field="${key}" class="${key==='volume'?'volume-input':key==='capacity'?'capacity-input':''}" type="${key==='volume'||key==='capacity'?'number':'text'}" ${key==='volume'||key==='capacity'?'min="0" step="1"':'inputmode="decimal"'} placeholder="${key==='volume'?'0':'—'}"></td>`).join('')}</tr>`).join('');
-const ownerRoute=CURRENT_USER.role==='owner'&&['#costing','#access'].includes(location.hash);
-navigate(floorRoute(location.hash)?'production':ownerRoute?location.hash.slice(1):state.section);
+const ownerRoute=CURRENT_USER.role==='owner'&&['#costing','#access','#suppliers'].includes(location.hash);
+navigate(floorRoute(location.hash)?'production':ownerRoute?(location.hash==='#suppliers'?'access':location.hash.slice(1)):state.section);
 const STATUS={draft:'Новый',in_progress:'В работе',waiting_parts:'Ждём материалы',ready:'Готов к выдаче',completed:'Завершён',cancelled:'Отменён',estimate:'В смете',ordered:'Заказано',received:'Получено',queued:'В очереди',working:'Выполняется',checking:'Проверяется',sending:'Доставка отчёта',done:'Готово',proposal:'Результат',failed:'Ошибка',error:'Ошибка',expired:'Срок истёк',uncertain:'Требует проверки',undelivered:'Доставка не подтверждена'};
 const RESALE_STATUS={draft:'Покупка / подготовка',in_progress:'Переоборудование',waiting_parts:'Ждём комплектующие',ready:'Готов к продаже',completed:'Продано',cancelled:'Отменено'};
 const DATE_FORMAT=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',year:'numeric'});
@@ -2205,7 +2276,7 @@ function setSync(type,text){
   if(type==='ready')state.lastLoaded=Date.now();
   $('floor-mode').textContent=floorMessage();
   $('sync-dot').className='syncdot'+(type?' '+type:'');$('sync-status').textContent=text;}
-async function load({manual=false,preserve=true}={}){if(carry||state.loading||state.mutating)return;state.loading=true;$('refresh').disabled=true;setSync('',manual?'Обновляем общую базу…':'Загрузка общей базы…');try{const data=await request(workApi,{op:'load',month:$('report-month').value});verifyData(data);if(state.data&&data.rev<state.data.rev)return;state.data=data;state.floorOffline=false;state.lastLoaded=Date.now();renderData();if(!state.scenarioInitialized||!preserve||!state.dirty.has('scenario-form'))fillScenario(data.scenario);setSync('ready','Обновлено '+timeText(Date.now())+' · версия '+data.rev);if(manual){notify(state.dirty.size?'Актуальные данные загружены. Несохранённые поля оставлены на месте; проверьте их перед сохранением.':'Данные обновлены.','success');state.conflict=false;$('conflict').hidden=true;}if(state.section==='agents')void loadSupply();if(state.section==='access')void loadAccounts();}catch(error){setSync('error','Не удалось обновить данные');$('floor-summary').textContent=state.data?'Обновление не удалось. Показаны последние данные.':'Данные недоступны. Нажмите «Обновить».';
+async function load({manual=false,preserve=true}={}){if(carry||state.loading||state.mutating)return;state.loading=true;$('refresh').disabled=true;setSync('',manual?'Обновляем общую базу…':'Загрузка общей базы…');try{const data=await request(workApi,{op:'load',month:$('report-month').value});verifyData(data);if(state.data&&data.rev<state.data.rev)return;state.data=data;state.floorOffline=false;state.lastLoaded=Date.now();renderData();if(!state.scenarioInitialized||!preserve||!state.dirty.has('scenario-form'))fillScenario(data.scenario);setSync('ready','Обновлено '+timeText(Date.now())+' · версия '+data.rev);if(manual){notify(state.dirty.size?'Актуальные данные загружены. Несохранённые поля оставлены на месте; проверьте их перед сохранением.':'Данные обновлены.','success');state.conflict=false;$('conflict').hidden=true;}if(state.section==='agents')void loadSupply();if(state.section==='access')loadAccess();}catch(error){setSync('error','Не удалось обновить данные');$('floor-summary').textContent=state.data?'Обновление не удалось. Показаны последние данные.':'Данные недоступны. Нажмите «Обновить».';
   if(!state.data)$('bay-total').textContent='Нет связи с CRM';
   notify(error.message,'error');if(!state.data){$('orders-list').innerHTML=empty('База пока недоступна','Нажмите «Обновить». Записи не будут показаны как пустые данные.');$('attention-list').innerHTML=empty('Не удалось загрузить','Проверьте подключение и повторите запрос.');}}finally{state.loading=false;$('refresh').disabled=false;}}
 async function mutate(op,payload,form,feedbackId,requestKey=form.id){if(!canEdit())throw new Error('Доступ на изменение не подтверждён.');if(state.mutating)throw new Error('Дождитесь сохранения предыдущего действия.');const signature=JSON.stringify({op,...payload});let attempt=state.pending.get(requestKey);if(!attempt||attempt.signature!==signature){attempt={signature,body:{op,rev:state.data.rev,nonce:uuid(),...payload}};state.pending.set(requestKey,attempt);}state.mutating=true;formBusy(form,true);feedback(feedbackId,'Сохраняем в общую базу…');try{const data=await request(workApi,attempt.body);verifyData(data);state.data=data;state.floorOffline=false;state.pending.delete(requestKey);markClean(form);state.conflict=false;$('conflict').hidden=true;renderData();setSync('ready','Сохранено '+timeText(Date.now())+' · версия '+data.rev);feedback(feedbackId,'Сохранено в общей базе.','success');return data;}catch(error){if(error.status===409){state.conflict=true;$('conflict').hidden=false;state.pending.delete(requestKey);}else if(error.status&&error.status<500)state.pending.delete(requestKey);feedback(feedbackId,error.message,'error');throw error;}finally{state.mutating=false;formBusy(form,false);}}
@@ -3154,6 +3225,156 @@ function sourceLink(value){const url=typeof value==='string'?value:value?.url;tr
 function renderProposals(){const proposals=state.data?.proposals||[],seen=new Set();const rows=[...state.supplyRows,...proposals.filter(p=>!state.supplyRows.some(r=>r.id===(p.jobId||p.id)))].filter(row=>{const key=row.jobId||row.id;if(seen.has(key))return false;seen.add(key);return true;}).sort((a,b)=>(b.created||b.createdAt*1000||0)-(a.created||a.createdAt*1000||0));$('proposals-list').innerHTML=rows.length?rows.map(row=>{const order=orders().find(o=>o.id===row.orderId),status=row.state||row.status||'queued',result=row.result||(['proposal','done'].includes(status)?row.text:'');const links=(row.sources||[]).map(sourceLink).filter(Boolean);return `<article class="proposal"><div class="proposal-head"><div><h3>${esc(row.title||order?.vehicle||'Подбор материалов')}</h3><p>${esc(order?directionName(order.direction):'Заказ')} · ${timeText(row.created||row.createdAt)}</p></div>${badge(status)}</div>${row.text&&row.text!==result?'<p>'+esc(row.text)+'</p>':''}${result?'<div class="proposal-result">'+esc(result)+'</div>':''}${links.length?'<p>'+links.join(' · ')+'</p>':''}${!result&&['queued','working','checking'].includes(status)?'<p>Поручение принято, готового результата пока нет.</p>':''}</article>`;}).join(''):empty('Поручений пока нет','Выберите заказ и опишите, какие материалы нужно подобрать.');}
 async function loadSupply(){if(!CONFIG.agentAvailable||state.supplyLoading)return;state.supplyLoading=true;try{const data=await request(supplyApi,{op:'list'});if(!Array.isArray(data.rows))throw new Error('Сервис не подтвердил список поручений.');state.supplyRows=data.rows;state.supplyLoaded=true;renderAgentConnection();renderProposals();renderOrderProposals();}catch(error){renderAgentConnection('Список поручений не загружен');feedback('agent-feedback',error.message,'error');}finally{state.supplyLoading=false;}}
 async function sendSupply(event){event.preventDefault();const form=$('agent-form');if(!form.reportValidity()||!canEdit()||!CONFIG.agentAvailable)return;const orderId=$('agent-order').value,text=$('agent-text').value.trim();if(text.length<4||text.length>850){feedback('agent-feedback','Опишите, что нужно подобрать: от 4 до 850 символов.','error');return;}const signature=JSON.stringify({orderId,text});let attempt=state.pending.get('agent-form');if(!attempt||attempt.signature!==signature){attempt={signature,body:{op:'send',orderId,text,nonce:uuid()}};state.pending.set('agent-form',attempt);}formBusy(form,true);feedback('agent-feedback','Передаём поручение в очередь…');try{const data=await request(supplyApi,attempt.body);if(!Array.isArray(data.rows))throw new Error('Сервис не подтвердил создание поручения.');const accepted=data.accepted;if(!accepted||accepted.nonce!==attempt.body.nonce||accepted.orderId!==orderId||typeof accepted.id!=='string')throw new Error('Поручение не подтверждено. Ввод сохранён, проверьте список.');const confirmed=data.rows.find(r=>r.id===accepted.id&&r.orderId===orderId);if(!confirmed)throw new Error('Поручение принято, но его статус пока не получен. Ввод сохранён. Обновите список.');state.supplyRows=[...state.supplyRows.filter(r=>!data.rows.some(n=>n.id===r.id)),...data.rows];state.pending.delete('agent-form');markClean(form);renderProposals();renderOrderProposals();feedback('agent-feedback',confirmed.state==='done'?'Результат готов и показан в истории.':'Поручение принято в очередь. Это ещё не готовый результат.','success');}catch(error){if(error.status&&error.status<500)state.pending.delete('agent-form');feedback('agent-feedback',error.message,'error');}finally{formBusy(form,false);renderAgentConnection();}}
+function loadAccess(){
+  void loadAccounts();
+  const panel=$('suppliers');
+  panel.hidden=CONFIG.preview||CURRENT_USER.role!=='owner'||!isOwner();
+  if(panel.hidden)return;
+  void supplierRequest({op:'listSuppliers'},true);
+  if(location.hash==='#suppliers'&&!state.suppliers)requestAnimationFrame(()=>panel.scrollIntoView({block:'start'}));
+}
+function supplierMethod(){
+  const direct=$('supplier-method').value==='chat';
+  $('supplier-chat-wrap').hidden=!direct;
+  $('supplier-chat').disabled=!direct;
+  $('supplier-chat').required=direct;
+  $('supplier-submit').textContent=direct?'Проверить чат':'Создать ссылку';
+  $('supplier-mode-hint').textContent=direct?
+    'Для личного чата поставщик должен сначала запустить бота. Для группы добавьте в неё бота и введите ID группы со знаком минус.':
+    'Для личного чата передайте поставщику одноразовую ссылку. Когда он запустит бота, обновите список и подтвердите получателя.';
+}
+function supplierAddress(row){
+  const kind=row.chatType==='private'?'Личный чат':'Группа';
+  return [kind,row.display===kind+' '+row.chatId?'':row.display,'ID '+row.chatId].filter(Boolean).join(' · ');
+}
+function supplierRow(row,enabled){
+  const active=row.status==='active',pending=row.status==='pending';
+  const details=row.status==='invited'?'Ссылка действует до '+timeText(row.expiresAt)+' МСК':supplierAddress(row);
+  const badge=active?'Подключён':pending?'Ждёт подтверждения':'Ждём запуска бота';
+  const approve=pending&&enabled?'<button type="button" class="button primary" data-supplier-op="approveSupplier">Подтвердить</button>':'';
+  return `<div class="supplier-item" role="listitem" data-supplier-id="${esc(row.id)}">
+    <div class="supplier-identity"><b>${esc(row.name)}</b><small>${esc(details)}</small></div>
+    <div class="supplier-actions">
+      <span class="status ${active?'received':pending?'ordered':'estimate'}">${badge}</span>
+      ${approve}
+      <button type="button" class="button danger" data-supplier-op="removeSupplier">${active?'Отключить':'Удалить'}</button>
+    </div></div>`;
+}
+function renderSuppliers(data){
+  const {suppliers,enabled,canInvite,botUsername}=data;
+  if(!Array.isArray(suppliers)||typeof enabled!=='boolean'||typeof canInvite!=='boolean'||
+    !suppliers.every(row=>row&&typeof row.id==='string'&&typeof row.name==='string'&&
+      (row.status==='invited'||(['active','pending'].includes(row.status)&&row.chatId&&row.display))))
+    throw new Error('Invalid supplier directory');
+  const bot=botUsername?'@'+botUsername:'Бот Telegram';
+  const count=suppliers.filter(row=>row.status==='active').length;
+  $('supplier-bot').textContent=enabled?bot+' · Подключено '+count+' из '+suppliers.length:'Отправка заявок отключена';
+  $('supplier-unavailable').hidden=enabled&&canInvite;
+  $('supplier-unavailable').textContent=enabled?'Приглашения по ссылке недоступны. Подключите чат по ID.':'Проверьте настройки Telegram-бота на сервере. Добавление и подтверждение чатов пока недоступны.';
+  $('supplier-form').hidden=!enabled;
+  $('supplier-tip').hidden=!enabled;
+  $('supplier-method-wrap').hidden=!canInvite;
+  if(!canInvite)$('supplier-method').value='chat';
+  supplierMethod();
+  const url=$('supplier-invite-url');
+  if(url.dataset.id&&!suppliers.some(row=>row.status==='invited'&&row.id===url.dataset.id)){
+    url.value='';delete url.dataset.id;$('supplier-invite').hidden=true;
+  }
+  $('supplier-check-note').hidden=!suppliers.some(row=>row.status==='pending');
+  $('supplier-list').innerHTML=suppliers.map(row=>supplierRow(row,enabled)).join('')||
+    '<small role="listitem">Поставщиков пока нет. После подтверждения чат появится у менеджера в заявке на материалы.</small>';
+  state.suppliers=suppliers;
+}
+function showSupplierInvitation(data,name){
+  const row=data.suppliers.find(x=>x.name===name&&x.status==='invited');
+  const link=data.inviteLink;
+  if(!row||typeof link!=='string'||!/^https:\/\/t\.me\/[A-Za-z][A-Za-z0-9_]{4,31}\?start=sts_supplier_[A-Za-z0-9_-]{43}$/.test(link)||
+      !link.startsWith('https://t.me/'+data.botUsername+'?'))throw new Error('Invalid invitation');
+  const url=$('supplier-invite-url');
+  url.value=link;
+  url.dataset.id=row.id;
+  $('supplier-link-label').textContent='Одноразовая ссылка для «'+row.name+'»';
+  $('supplier-invite').hidden=false;
+  url.focus();url.select();
+}
+async function supplierRequest(body,quiet=false){
+  if(CONFIG.preview||CURRENT_USER.role!=='owner'||!isOwner()||state.supplierBusy)return;
+  const list=body.op==='listSuppliers',create=['inviteSupplier','addSupplier'].includes(body.op);
+  state.supplierBusy=true;
+  const panel=$('suppliers'),form=$('supplier-form');
+  panel.setAttribute('aria-busy','true');
+  form.inert=!list;
+  $('supplier-refresh').disabled=$('supplier-submit').disabled=true;
+  $('supplier-list').inert=true;
+  if(!quiet)feedback('supplier-feedback',list?'Обновляем справочник…':'Проверяем данные…');
+  try{
+    const data=await request('/api/material-telegram',body);
+    renderSuppliers(data);
+    if(body.op==='inviteSupplier')showSupplierInvitation(data,body.name);
+    if(create){
+      $('supplier-name').value='';
+      $('supplier-chat').value='';
+    }
+    const message={listSuppliers:'Справочник обновлён.',inviteSupplier:'Ссылка создана. Передайте её поставщику.',
+      addSupplier:'Чат найден. Сверьте его с поставщиком и подтвердите в списке.',
+      approveSupplier:'Поставщик доступен менеджеру для отправки заявок.',removeSupplier:'Поставщик удалён из справочника.'};
+    if(!quiet)feedback('supplier-feedback',message[body.op],'success');
+    else if(data.suppliers.some(row=>row.status==='pending')&&$('supplier-invite').hidden)feedback('supplier-feedback','');
+    else if($('supplier-feedback').classList.contains('error'))feedback('supplier-feedback','');
+    if(create){
+      const row=data.suppliers.find(x=>x.name===body.name);
+      const item=[...$('supplier-list').children].find(x=>x.dataset.supplierId===row?.id);
+      if(item)$('supplier-list').scrollTop=item.offsetTop;
+    }
+  }catch(error){
+    if(list&&!state.suppliers)$('supplier-bot').textContent='Справочник пока недоступен';
+    const problem={400:'Проверьте имя и числовой ID личного чата или группы. Каналы и собственный ID не подходят.',
+      404:list?'Справочник недоступен. Повторите попытку позже.':'Запись не найдена. Обновите справочник.',
+      409:'Имя или чат уже используются либо статус изменился. Обновите справочник перед повтором.',
+      503:'Не удалось проверить Telegram. Проверьте подключение бота и его доступ к чату.'};
+    const fallback=list?'Не удалось загрузить справочник. Нажмите «Обновить».':'Сервер не подтвердил действие. Сначала обновите справочник.';
+    feedback('supplier-feedback',problem[error.status]||([401,403,413,429].includes(error.status)?error.message:fallback),'error');
+  }finally{
+    state.supplierBusy=false;
+    panel.removeAttribute('aria-busy');
+    form.inert=false;
+    $('supplier-refresh').disabled=$('supplier-submit').disabled=false;
+    $('supplier-list').inert=false;
+  }
+}
+$('supplier-method').addEventListener('change',supplierMethod);
+$('supplier-refresh').addEventListener('click',()=>supplierRequest({op:'listSuppliers'}));
+$('supplier-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  const name=$('supplier-name').value.trim().replace(/\s+/g,' ');
+  if(!name){feedback('supplier-feedback','Введите название поставщика.','error');$('supplier-name').focus();return;}
+  if($('supplier-method').value==='chat')return void supplierRequest({op:'addSupplier',name,chat:$('supplier-chat').value.trim()});
+  if(!$('supplier-invite').hidden&&!window.confirm('Новая ссылка заменит показанную. Вы уже скопировали предыдущую ссылку?'))return;
+  void supplierRequest({op:'inviteSupplier',name});
+});
+$('supplier-copy').addEventListener('click',async()=>{
+  const url=$('supplier-invite-url');
+  if(!url.value||$('supplier-invite').hidden||CONFIG.preview||!isOwner())return;
+  try{
+    await navigator.clipboard.writeText(url.value);
+    feedback('supplier-feedback','Ссылка скопирована. Передайте её поставщику.','success');
+  }catch{
+    url.focus();url.select();
+    feedback('supplier-feedback','Ссылка выделена. Скопируйте её вручную.');
+  }
+});
+$('supplier-list').addEventListener('click',event=>{
+  const button=event.target.closest('button[data-supplier-op]');
+  if(!button||state.supplierBusy)return;
+  const id=button.closest('[data-supplier-id]').dataset.supplierId;
+  const row=state.suppliers.find(x=>x.id===id);
+  if(!row)return;
+  const op=button.dataset.supplierOp;
+  const question=op==='approveSupplier'?
+    'Вы сверили этот чат с поставщиком «'+row.name+'»?\n'+supplierAddress(row)+'\nРазрешить менеджеру отправлять сюда заявки?':
+    'Удалить «'+row.name+'» из справочника? Менеджер не сможет отправлять заявки по этой записи.';
+  if(window.confirm(question))void supplierRequest({op,id});
+});
 async function loadAccounts(){if(!isOwner()||state.accountsLoading)return;if(CONFIG.preview){$('access-management').innerHTML='<div class="notice warn">В тестовом просмотре создание учётных записей и завершение сеансов отключены. Права показаны на примере выбранной роли.</div>';return;}state.accountsLoading=true;try{const data=await request('/api/accounts',{});if(!Array.isArray(data.users))throw new Error('Список учётных записей недоступен.');state.users=data.users;state.accountsLoaded=true;renderAccounts();}catch(error){if($('account-form'))feedback('account-feedback',error.message,'error');else $('access-management').textContent=error.message;}finally{state.accountsLoading=false;}}
 function renderAccounts(){const rows=state.users||[];if($('account-form')){$('account-users').innerHTML=accountRows(rows);return;}$('access-management').innerHTML=`<div class="inline-heading"><h3>Учётные записи</h3></div><div class="table-wrap"><table><thead><tr><th>Сотрудник</th><th>Роль</th><th></th></tr></thead><tbody id="account-users">${rows.map(user=>`<tr><td>${esc(user.name)}${user.id===CURRENT_USER.id?'<small>Ваша учётная запись</small>':''}</td><td>${esc({owner:'Владелец',manager:'Менеджер',editor:'Менеджер',viewer:'Просмотр'}[user.role]||user.role)}</td><td>${user.id!==CURRENT_USER.id&&user.role!=='owner'?`<button class="button danger" type="button" data-revoke-id="${esc(user.id)}">Удалить доступ</button>`:''}</td></tr>`).join('')}</tbody></table></div><form id="account-form" style="margin-top:22px"><div class="form-grid"><div class="field"><label for="account-name">Логин сотрудника</label><input id="account-name" name="name" required minlength="3" maxlength="32" pattern="(?:[a-z0-9_]|-){3,32}" autocomplete="off" placeholder="Например, manager1"><span class="help">3–32 символа: латинские буквы a–z, цифры, дефис или подчёркивание.</span></div><div class="field"><label for="account-role">Роль</label><select id="account-role" name="role"><option value="manager">Менеджер · клиенты и заказы без сумм</option><option value="viewer">Только просмотр · видны суммы</option></select></div></div><div id="account-feedback" class="form-feedback" role="status" hidden></div><div id="account-password" class="notice success" hidden style="margin-top:15px"></div><div class="form-actions"><button class="button primary" type="submit">Создать учётную запись</button></div></form>`;$('account-form').addEventListener('submit',createAccount);}
 function accountRows(rows){return rows.map(user=>`<tr><td>${esc(user.name)}${user.id===CURRENT_USER.id?'<small>Ваша учётная запись</small>':''}</td><td>${esc({owner:'Владелец',manager:'Менеджер',editor:'Менеджер',viewer:'Просмотр'}[user.role]||user.role)}</td><td>${user.id!==CURRENT_USER.id&&user.role!=='owner'?`<button class="button danger" type="button" data-revoke-id="${esc(user.id)}">Удалить доступ</button>`:''}</td></tr>`).join('');}
@@ -3389,7 +3610,7 @@ $('agent-form').addEventListener('submit',sendSupply);
 $('payment-from-order').addEventListener('click',()=>openPayment(null,field($('order-form'),'id').value));$('supply-from-order').addEventListener('click',()=>startOrderSupply());$('new-client').addEventListener('click',()=>openClient());$('new-client-directory').addEventListener('click',()=>openClient());$('new-order').addEventListener('click',()=>openOrder());$('new-material').addEventListener('click',()=>openMaterial());$('client-from-order').addEventListener('click',()=>openClient(null,true));$('material-from-order').addEventListener('click',()=>openMaterial(null,field($('order-form'),'id').value));
 $('order-client').addEventListener('change',()=>{$('edit-order-client').disabled=!$('order-client').value;});$('edit-order-client').addEventListener('click',()=>{if($('order-client').value)openClient($('order-client').value,true);});$('order-direction').addEventListener('change',changeOrderDirection);$('order-status').addEventListener('change',changeOrderStatus);$('order-search').addEventListener('input',renderOrders);$('client-search').addEventListener('input',renderClients);$('client-direction').addEventListener('change',renderClients);$('order-status-filter').addEventListener('change',renderOrders);$('purchase-direction').addEventListener('change',renderPurchases);$('purchase-status').addEventListener('change',renderPurchases);$('refresh').addEventListener('click',()=>load({manual:true}));$('resolve-conflict').addEventListener('click',()=>load({manual:true}));$('report-month').addEventListener('change',()=>{if($('report-month').value)void load({manual:true});});
 $('reset-scenario').addEventListener('click',()=>{if(state.dirty.has('scenario-form')&&!window.confirm('Вернуть сохранённый сценарий? Несохранённые изменения сценария будут заменены.'))return;markClean($('scenario-form'));state.pending.delete('scenario-form');fillScenario(state.data?.scenario);feedback('scenario-feedback','Показан сохранённый сценарий.');});
-document.addEventListener('click',event=>{const element=event.target.closest('button,a');if(!element)return;if(element.dataset.direction){state.direction=element.dataset.direction;renderDirectionTabs();renderOrders();navigate('directions',true);}if(element.dataset.openSection)navigate(element.dataset.openSection);if(element.dataset.orderFilter){$('order-status-filter').value=element.dataset.orderFilter;$('order-search').value='';const matched=orders().find(o=>matchesOrderFilter(o,element.dataset.orderFilter));if(matched)state.direction=matched.direction;renderDirectionTabs();renderOrders();navigate('directions',true);}if(element.dataset.clientId)openClient(element.dataset.clientId);if(element.dataset.orderId)openOrder(element.dataset.orderId);if(element.dataset.paymentId)openPayment(element.dataset.paymentId);if(element.dataset.materialId)openMaterial(element.dataset.materialId);if(element.dataset.action==='new-order')openOrder();if(element.dataset.close&&(element.dataset.close!=='order-dialog'||inlineCancel()))$(element.dataset.close).close();if(element.dataset.revokeId)void revokeAccount(element.dataset.revokeId);if(element.dataset.section==='agents'||element.dataset.openSection==='agents')void loadSupply();if(element.dataset.section==='access'||element.dataset.openSection==='access')void loadAccounts();});
+document.addEventListener('click',event=>{const element=event.target.closest('button,a');if(!element)return;if(element.dataset.direction){state.direction=element.dataset.direction;renderDirectionTabs();renderOrders();navigate('directions',true);}if(element.dataset.openSection)navigate(element.dataset.openSection);if(element.dataset.orderFilter){$('order-status-filter').value=element.dataset.orderFilter;$('order-search').value='';const matched=orders().find(o=>matchesOrderFilter(o,element.dataset.orderFilter));if(matched)state.direction=matched.direction;renderDirectionTabs();renderOrders();navigate('directions',true);}if(element.dataset.clientId)openClient(element.dataset.clientId);if(element.dataset.orderId)openOrder(element.dataset.orderId);if(element.dataset.paymentId)openPayment(element.dataset.paymentId);if(element.dataset.materialId)openMaterial(element.dataset.materialId);if(element.dataset.action==='new-order')openOrder();if(element.dataset.close&&(element.dataset.close!=='order-dialog'||inlineCancel()))$(element.dataset.close).close();if(element.dataset.revokeId)void revokeAccount(element.dataset.revokeId);if(element.dataset.section==='agents'||element.dataset.openSection==='agents')void loadSupply();if(element.dataset.section==='access'||element.dataset.openSection==='access')loadAccess();});
 const logout=document.querySelector('.logout');logout.href='#';logout.addEventListener('click',async event=>{event.preventDefault();if(state.dirty.size&&!window.confirm('Есть несохранённые изменения. Выйти из системы?'))return;try{await request('/api/logout',{});location.assign('/workspace');}catch(error){notify(error.message,'error');}});
 if(CONFIG.preview){$('manager-link').href='/preview/manager';const preview=document.createElement('div');preview.className='notice warn';preview.innerHTML='<strong>Тестовые данные · просмотр новой CRM</strong><div style="font-size:12px;margin-top:5px">Демонстрационные записи из отдельной базы. <a href="/preview/owner">Владелец</a> · <a href="/preview/manager">Менеджер</a> · <a href="/preview/viewer">Просмотр</a></div>';$('main').insertBefore(preview,$('main').firstChild);logout.hidden=true;}
 window.addEventListener('beforeunload',event=>{if(state.dirty.size){event.preventDefault();event.returnValue='';}});

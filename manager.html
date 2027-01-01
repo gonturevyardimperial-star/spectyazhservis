@@ -208,6 +208,39 @@ form,.history{padding:21px 24px 24px}
 #mat-preview .btn{margin-top:8px}
 #mat-result:not([hidden]){scroll-margin:88px 0}
 #mat-retry{margin:8px 0}
+.mat-shortcuts,.tg-head,.tg-heading,#tg-compose,.tg-footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mat-shortcuts{flex-shrink:0}
+#tg-jump{color:var(--link);background:var(--tint);border-color:transparent}
+#tg-box{background:var(--sub);padding:16px;border:1px solid var(--line);border-radius:14px;margin-top:16px;scroll-margin-top:84px;overflow-wrap:anywhere}
+.tg-head,.tg-footer{justify-content:space-between}
+.tg-heading{font-size:17px}
+.tg-heading svg{background:#087eb9;border-radius:50%;width:29px;height:29px;padding:5px;color:white}
+#tg-refresh{color:var(--link);font-size:14px;min-height:38px}
+#tg-hint,#tg-history,#tg-compose,#tg-message:not([hidden]){margin-top:10px}
+#tg-compose>label{flex:1 1 270px;min-width:0;font-size:14px;font-weight:650}
+#tg-compose select{display:block;width:100%;margin-top:5px;max-width:100%;font-size:16px;background-color:var(--paper)}
+#tg-lines{width:100%;max-height:264px;overflow:auto}
+#tg-lines label{display:flex;align-items:center;gap:10px;min-height:45px;padding:8px 4px;cursor:pointer;border-bottom:1px solid var(--line)}
+#tg-lines label:last-child{border:0}
+#tg-lines input{width:20px;height:20px;min-height:0;flex-shrink:0;accent-color:#0876ae;cursor:pointer}
+#tg-lines span{flex:1}
+#tg-lines small{color:var(--quiet);font-size:14px;max-width:45%;text-align:right}
+#tg-review{width:100%;scroll-margin-top:88px}
+#tg-box pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--paper);margin:10px 0}
+#tg-send,#tg-prepare{background:#066d9f;color:white;border:0}
+#tg-send:hover,#tg-prepare:hover{background:#065881}
+#tg-history{max-height:258px;overflow:auto}
+#tg-history summary{cursor:pointer;padding:10px 0;font-weight:650;border-top:1px solid var(--line)}
+#tg-history time{display:block;font-weight:400;font-size:13px;color:var(--quiet)}
+#tg-history .sent{color:var(--ok)}
+#tg-history .uncertain,#tg-history .failed{color:var(--error)}
+#tg-history .sending{color:var(--warn)}
+@media(max-width:680px){
+ .mat-summary{flex-wrap:wrap}
+ .mat-shortcuts{flex-shrink:1}
+ #tg-box{padding:12px}
+ #tg-box .btn{width:100%;white-space:normal}
+}
 @media(max-width:790px){
  .top:has(#materials-top:not([hidden])){display:grid;grid-template-columns:1fr auto auto;gap:10px 6px}
  .top:has(#materials-top:not([hidden])) .actions{display:contents}
@@ -362,7 +395,10 @@ form,.history{padding:21px 24px 24px}
   <div id="material-detail" hidden>
    <div class="mat-summary">
     <div id="mat-title"><h3 id="mat-number"></h3><span class="quiet" id="mat-vehicle"></span></div>
-    <button class="btn" type="button" id="mat-selected">Сменить заказ</button>
+    <div class="mat-shortcuts">
+     <button class="btn" type="button" id="tg-jump" hidden>Telegram ↓</button>
+     <button class="btn" type="button" id="mat-selected">Сменить заказ</button>
+    </div>
    </div>
    <p id="mat-total" aria-live="polite"></p>
    <p class="note" id="mat-check" hidden>Проверьте старые позиции со статусом «Уточнить». В текст заявки они не входят.</p>
@@ -370,6 +406,32 @@ form,.history{padding:21px 24px 24px}
    <div id="mat-new"></div>
    <button type="button" id="mat-add" class="btn">+ Добавить позицию</button>
    <p id="mat-help" class="quiet"></p>
+   <section id="tg-box" aria-labelledby="tg-heading" hidden>
+    <div class="tg-head">
+     <h3 id="tg-heading" class="tg-heading">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 10.6 21 3q1.4-.6 1.1 1.1l-3.6 16q-.3 1.3-1.6.6l-6.2-4.9 7.3-8q.6-.8-.4-.3L7.8 14l-5.7-1.9q-1.7-.7-.1-1.5Z"/></svg>
+      Заявка в Telegram
+     </h3>
+     <button id="tg-refresh" type="button">Обновить</button>
+    </div>
+    <p id="tg-hint" class="quiet"></p>
+    <a id="tg-setup" href="/workspace#suppliers" target="_blank" rel="noopener" hidden>Настроить поставщиков</a>
+    <div id="tg-compose" hidden>
+     <label>Поставщик<select id="tg-supplier"></select></label>
+     <div id="tg-lines" role="group" aria-label="Материалы в заявке"></div>
+     <button type="button" id="tg-prepare" class="btn" disabled>Проверить заявку</button>
+     <div id="tg-review" hidden>
+      <strong id="tg-who"></strong>
+      <pre id="tg-text"></pre>
+      <div class="tg-footer">
+       <button class="btn" type="button" id="tg-edit">Изменить выбор</button>
+       <button class="btn" type="button" id="tg-send">Отправить в Telegram</button>
+      </div>
+     </div>
+    </div>
+    <div id="tg-message" class="note" role="status" hidden></div>
+    <div id="tg-history"></div>
+   </section>
    <div id="mat-preview" hidden>
     <label for="mat-letter">Текст для поставщика</label>
     <textarea id="mat-letter" readonly></textarea>
@@ -426,8 +488,9 @@ function pending(){
  $('create').disabled=$('materials-top').disabled=!data||loading||saving;
  $('logout').disabled=saving;
 }
-async function request(body){
- const res=await fetch(CONFIG.workspaceApi||'/api/workspace',{method:'POST',headers,body:JSON.stringify(body),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});
+async function request(body,telegram=false){
+ if(telegram&&CONFIG.preview)throw new Error('В демонстрации отправка недоступна.');
+ const res=await fetch(telegram?'/api/material-telegram':CONFIG.workspaceApi||'/api/workspace',{method:'POST',headers,body:JSON.stringify(body),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(telegram?60000:25000)});
  if(res.status===401){
    edits.clear();
    document.body.hidden=true;
@@ -439,6 +502,7 @@ async function request(body){
    throw Object.assign(new Error(msg[res.status]||'Сервис временно недоступен. Повторите попытку.'),{status:res.status});
  }
  const result=await res.json();
+ if(telegram)return result;
  if(body.op==='loadOrderMaterials'||body.op==='saveOrderMaterials'){
    if(result?.orderId!==(body.orderId||body.record?.orderId)||!Number.isSafeInteger(result.rev)||!Array.isArray(result.items))
      throw new Error('Не удалось получить материалы.');
@@ -805,7 +869,8 @@ function partSummary(){
  $('mat-total').textContent=Object.entries(counts).filter(([key,n])=>key!=='unverified'||n).map(([key,n])=>partLabels[key]+' '+n).join('   ·   ');
 }
 function partChanged(){
- parts.dirty=true;
+ try{parts.dirty=readParts().changes.length>0;}catch{parts.dirty=true;}
+ if(!$('tg-box').hidden)telegramSelection();
  $('mat-preview').hidden=true;
  partMessage();
  partSummary();
@@ -836,13 +901,16 @@ function showParts(result){
  $('mat-check').hidden=!result.items.some(m=>m.status==='unverified');
  $('mat-preview').hidden=$('mat-retry').hidden=true;
  $('mat-save').hidden=$('mat-add').hidden=$('material-text').hidden=!editable;
- $('mat-help').textContent=editable?'В текст заявки входят только позиции «К заказу». Отправьте его поставщику самостоятельно, затем отметьте «Заказано». Сохранение в CRM ничего не отправляет.':'Заказ закрыт. Доступен только просмотр.';
+ $('mat-help').textContent=editable?'Сначала сохраните в CRM позиции «К заказу». Сохранение ничего не отправляет. После подтверждения поставщика выберите «Заказано».':'Заказ закрыт. Доступен только просмотр.';
  partSummary();
+ if(!CONFIG.preview)loadTelegram();
+ else $('mat-help').textContent+=' В демонстрации отправка в Telegram отключена.';
 }
 async function openMaterials(order){
  if(!partsDialog.open)partsDialog.showModal();
  if(!order){chooseMaterialOrder();return;}
  const ctx=parts={order,dirty:false};
+ $('tg-box').hidden=$('tg-jump').hidden=true;
  edits.set(partsForm,ctx);
  $('material-picker').hidden=true;
  $('material-detail').hidden=false;
@@ -899,6 +967,7 @@ function readParts(){
 }
 function previewParts(){
  try{
+   if(parts.draft)resetTelegram();
    const selected=readParts().all.filter(m=>m.status==='estimate');
    if(!selected.length)throw new Error('Добавьте позиции со статусом «К заказу». Заказанные и полученные позиции в заявку не входят.');
    $('mat-letter').value=['Здравствуйте! Просьба подтвердить наличие и срок поставки материалов по заявке № '+orderNumber(parts.order)+'.',
@@ -975,7 +1044,7 @@ $('mat-new').addEventListener('click',e=>{
  const button=e.target.closest('[data-remove]');
  if(button){button.closest('.mat-input').remove();partChanged();}
 });
-partsForm.addEventListener('input',e=>{if(e.target.id!=='mat-search')partChanged();});
+partsForm.addEventListener('input',e=>{if(e.target.id!=='mat-search'&&!e.target.closest('#tg-box'))partChanged();});
 partsForm.addEventListener('submit',saveParts);
 $('material-text').addEventListener('click',previewParts);
 $('mat-copy').addEventListener('click',async()=>{
@@ -991,6 +1060,143 @@ $('mat-copy').addEventListener('click',async()=>{
 $('mat-retry').addEventListener('click',()=>{
  if(!parts.dirty||confirm('Заменить ваш ввод последним сохранённым списком?'))openMaterials(data.orders.find(o=>o.id===parts.order.id));
 });
+
+
+// A Telegram preview belongs to this order dialog, this supplier and this exact
+// set of saved lines. Editing any of them invalidates the confirmation button.
+const tgStates={sent:'Отправлено',sending:'Отправляется',failed:'Не отправлено',uncertain:'Проверьте доставку'};
+const tgIds=()=>[...$('tg-lines').querySelectorAll('input:checked')].map(e=>e.value);
+function tgNotice(text='',tone='error'){
+ message($('tg-message'),text,tone);
+ if(text)$('tg-message').scrollIntoView({block:'nearest'});
+}
+function resetTelegram(){
+ parts.draft=null;
+ $('tg-review').hidden=true;
+ $('tg-prepare').hidden=false;
+ $('tg-prepare').disabled=!$('tg-supplier').value||!tgIds().length||parts.dirty;
+ $('tg-text').textContent=$('tg-who').textContent='';
+ tgNotice();
+}
+function telegramSelection(){
+ resetTelegram();
+ const book=parts.book;
+ const supplier=$('tg-supplier').value;
+ const open=canChangeParts(),hasContacts=book?.enabled&&book.suppliers.length;
+ const items=parts.base.filter(m=>m.status==='estimate');
+ const eligible=open&&hasContacts&&!parts.dirty&&items.length;
+ $('tg-compose').hidden=!open||!book;
+ $('tg-supplier').disabled=!hasContacts;
+ $('tg-lines').replaceChildren();
+ if(!book)return;
+ const used=new Set(book.deliveries.filter(d=>d.supplierId===supplier&&d.state!=='failed').flatMap(d=>d.itemIds));
+ const available=items.filter(m=>!used.has(m.id));
+ if(eligible&&supplier){
+   $('tg-lines').innerHTML=join(available,(m,i)=>`<label>
+    <input type="checkbox" value="${esc(m.id)}" ${i<50?'checked':''}>
+    <span>${esc(m.name)}</span><small>${esc(m.quantity.toLocaleString('ru-RU'))} ${esc(m.unit)}</small>
+   </label>`);
+ }
+ $('tg-prepare').hidden=!eligible||!supplier||!available.length;
+ $('tg-prepare').disabled=!eligible||!supplier||!available.length;
+ $('tg-hint').textContent=!open?'История отправки по закрытому заказу.':
+   !book.enabled?'Telegram не подключён. Обратитесь к владельцу CRM.':
+   !hasContacts?'Поставщиков пока нет. Владелец может добавить их в «Настройки» → «Поставщики Telegram». Затем нажмите «Обновить».':
+   parts.dirty?'Сохраните изменения в CRM, чтобы проверить текст заявки. Выбранный поставщик сохранится.':
+   !items.length?'Добавьте и сохраните позиции «К заказу», чтобы отправить заявку.':
+   !supplier?'Выберите поставщика и отметьте нужные позиции. Перед отправкой вы увидите текст заявки.':
+   !available.length?'Все позиции уже запрашивали у этого поставщика. Проверьте историю ниже.':
+   'Отметьте до 50 позиций.'+(available.length<items.length?' Ранее запрошенные у этого поставщика позиции скрыты.':'');
+}
+function telegramHistory(){
+ $('tg-history').innerHTML=join(parts.book.deliveries,d=>{
+   const time=new Date(d.at*1000).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});
+   return `<details><summary><span class="${esc(d.state)}">${esc(tgStates[d.state])}</span> · ${esc(d.name)}
+    <time>${esc(time)} · Позиций ${d.itemIds.length}</time></summary>
+    ${['uncertain','sending'].includes(d.state)?'<p>Уточните получение у поставщика перед повторным заказом.</p>':''}
+    <pre>${esc(d.text)}</pre></details>`;
+ });
+ $('tg-history').scrollTop=0;
+}
+async function loadTelegram(){
+ const ctx=parts,seq=ctx.tgSeq=(ctx.tgSeq||0)+1;
+ const last=ctx.selectedSupplier;
+ $('tg-box').hidden=$('tg-jump').hidden=false;
+ $('tg-setup').hidden=!CONFIG.ownerView;
+ $('tg-compose').hidden=true;
+ $('tg-hint').textContent='Загружаем поставщиков…';
+ $('tg-history').replaceChildren();
+ $('tg-refresh').disabled=true;
+ ctx.book=null;
+ resetTelegram();
+ try{
+   const book=await request({op:'telegramOptions',orderId:ctx.order.id},true);
+   if(parts!==ctx||seq!==ctx.tgSeq)return;
+   ctx.book=book;
+   const label=!book.enabled?'Telegram недоступен':book.suppliers.length?'Выберите поставщика':'Нет подтверждённых поставщиков';
+   $('tg-supplier').innerHTML=options([['',label],...book.suppliers.map(s=>[s.id,s.name])]);
+   if(last&&book.suppliers.some(s=>s.id===last))$('tg-supplier').value=last;
+   telegramSelection();
+   telegramHistory();
+ }catch{
+   if(parts===ctx&&seq===ctx.tgSeq)$('tg-hint').textContent='Не удалось загрузить список поставщиков. Нажмите «Обновить».';
+ }finally{
+   if(parts===ctx&&seq===ctx.tgSeq)$('tg-refresh').disabled=false;
+ }
+}
+async function telegramAction(send){
+ if(saving||!parts?.book||parts.dirty||!canChangeParts()||CONFIG.preview)return;
+ const orderId=parts.order.id,supplierId=$('tg-supplier').value,itemIds=tgIds();
+ const draft=parts.draft;
+ if(!supplierId||!itemIds.length||send&&(!draft||draft.supplier.id!==supplierId||draft.selected!==JSON.stringify(itemIds)))return;
+ if(itemIds.length>50){tgNotice('Выберите не более 50 позиций.');return;}
+ saving=true;partsForm.inert=true;pending();partMessage();
+ tgNotice(send?'Проверяем чат и отправляем заявку…':'Готовим текст заявки…','');
+ try{
+   if(!send){
+     const preview=await request({op:'prepareTelegram',orderId,rev:parts.rev,supplierId,itemIds},true);
+     $('mat-preview').hidden=true;
+     parts.draft={...preview,selected:JSON.stringify(itemIds)};
+     $('tg-prepare').hidden=true;
+     $('tg-who').textContent='Получатель · '+preview.supplier.name;
+     $('tg-text').textContent=preview.text;
+     $('tg-review').hidden=false;
+     tgNotice();
+     $('tg-review').scrollIntoView({block:'start'});
+   }else{
+     const result=await request({op:'sendTelegram',orderId,id:draft.id},true);
+     parts.book.deliveries=[result,...parts.book.deliveries.filter(d=>d.id!==result.id)];
+     telegramSelection();
+     telegramHistory();
+     if(result.state==='sent')tgNotice('Telegram подтвердил отправку. Получатель — '+result.name+'. После согласования отметьте «Заказано».','success');
+     else if(result.state==='failed')tgNotice('Не удалось проверить чат. Заявка не отправлена. Попросите владельца проверить поставщика.');
+     else tgNotice('Подтверждения пока нет. Обновите историю и уточните получение у поставщика. CRM не будет отправлять заявку повторно.');
+   }
+ }catch(e){
+   resetTelegram();
+   if(e.status===409){
+     $('mat-retry').hidden=false;
+     tgNotice('Данные изменились, заявка уже отправлена или время проверки истекло. Обновите список материалов и проверьте историю.');
+   }else if(send){
+     await loadTelegram();
+     tgNotice('Результат не подтверждён. Сверьте историю отправки и уточните получение у поставщика перед новым запросом.');
+   }else tgNotice(({400:'Проверьте названия и единицы измерения. Уберите лишние контакты, ссылки и переносы строк.',
+      403:'Поставщик или позиции недоступны. Обновите список.',413:'Текст слишком длинный. Выберите меньше позиций.',
+      429:'Слишком много черновиков. Подождите несколько минут.'})[e.status]||'Не удалось подготовить заявку. Проверьте подключение и обновите список.');
+ }finally{
+   partsForm.inert=false;saving=false;pending();
+ }
+}
+$('tg-jump').addEventListener('click',()=>$('tg-box').scrollIntoView({block:'start'}));
+$('tg-refresh').addEventListener('click',loadTelegram);
+$('tg-supplier').addEventListener('change',()=>{
+ parts.selectedSupplier=$('tg-supplier').value;
+ telegramSelection();
+});
+$('tg-lines').addEventListener('change',resetTelegram);
+$('tg-edit').addEventListener('click',()=>{resetTelegram();$('tg-supplier').focus();});
+$('tg-prepare').addEventListener('click',()=>telegramAction(false));
+$('tg-send').addEventListener('click',()=>telegramAction(true));
 
 
 function openMaterialLink(){
