@@ -36,7 +36,9 @@ async function fixture(t){
   const cfg={telegram:true,self:'99999888',auth:randomBytes(32).toString('hex'),
     url:'https://hook.eu1.make.com/'+'a'.repeat(36)}
   const calls=[],fault={}
+  let mid=718
   const network=t.mock.method(globalThis,'fetch',async(url,init)=>{
+    if(url!==cfg.url&&fault.max)return fault.max(url,init)
     const body=JSON.parse(init.body)
     calls.push(body)
     assert.equal(url,cfg.url)
@@ -49,10 +51,10 @@ async function fixture(t){
     if(body.op==='check'&&fault.badCheck)chat.id='88224115'
     if(body.op==='telegram'&&fault.timeout)throw new Error('PRIVATE_gateway_timeout')
     if(body.op==='telegram'&&fault.badReceipt)chat.id='88224115'
-    const response=body.op==='telegram'?{chat,message_id:719}:{chat}
+    const response=body.op==='telegram'?{chat,message_id:++mid}:{chat}
     return Response.json({request:body.request,response})
   })
-  t.after(()=>assert.equal(network.mock.callCount(),calls.length))
+  t.after(()=>assert.equal(network.mock.callCount(),calls.length+(fault.maxCalls||0)))
   const secret=randomBytes(24).toString('hex')
   const env=process.env
   process.env={...env,TG_INBOUND_HASH:digest(secret),RESEARCH_CHAT_HASH:digest(cfg.self),TG_SUPPLIER_BOT_USERNAME:'fixture_orders_bot'}
@@ -93,7 +95,15 @@ async function fixture(t){
     assert.match(response.headers.get('cache-control')??'',/no-store/)
     const text=await response.text()
     for(const value of [cfg.auth,cfg.url,secret,...Object.values(cookies)])assert.ok(!text.includes(value))
-    if(path===api&&(role!=='owner'||body.op===options.op||status!==200))assert.doesNotMatch(text,privateFields)
+    if(path===api&&(role!=='owner'||body.op===options.op||status!==200)){
+      if(status===200&&['managerSuppliers','inviteContact','confirmContact','cancelContact'].includes(body.op)){
+        const view=JSON.parse(text)
+        if(body.op==='inviteContact')delete view.inviteLink
+        delete view.telegram.botUsername
+        delete view.max.botUsername
+        assert.doesNotMatch(JSON.stringify(view),privateFields)
+      }else assert.doesNotMatch(text,privateFields)
+    }
     return JSON.parse(text)
   }
   const messages=()=>calls.filter(row=>row.op==='telegram')
@@ -320,4 +330,246 @@ test('В заявку не добавляются служебные строк�
   await f.store.setJSON(WORKSPACE_KEY,{...ws,orders:ws.orders.map(o=>({...o,status:'completed'}))})
   await f.post('manager',draft,409)
   assert.equal(f.messages().length,0)
+})
+
+const otherId='fixture_order_other'
+const summary={op:'chatSummary'}
+const chat=(order=orderId)=>({op:'orderChat',orderId:order})
+const reply=(supplierId,patch={})=>({op:'sendReply',orderId,supplierId,text:'Какой срок поставки?',
+  nonce:randomBytes(18).toString('hex'),...patch})
+const incoming=(id,text,replyId,patch={})=>({update_id:id,message:{
+  chat:{type:'private',id:Number(chatId)},from:{id:Number(chatId),is_bot:false},
+  date:Math.floor(Date.now()/1000),message_id:id,text,
+  ...(replyId?{reply_to_message:{message_id:replyId,from:{is_bot:true}}}:{}),...patch}})
+async function sentRequest(f,draft){
+  const preview=await f.post('manager',draft)
+  assert.equal((await f.post('manager',{...send(preview.id),orderId:draft.orderId})).state,'sent')
+}
+async function withOrders(t){
+  const f=await fixture(t),draft=await f.prepare()
+  const ws=await f.store.get(WORKSPACE_KEY)
+  ws.orders[0].number='А003'
+  ws.orders[1].number='А022'
+  await f.store.setJSON(WORKSPACE_KEY,ws)
+  await sentRequest(f,draft)
+  return {...f,draft}
+}
+
+test('Прямая переписка, подпись, повтор вебхука и личные отметки о прочтении',async t=>{
+  const f=await withOrders(t)
+  const before=await f.store.get(WORKSPACE_KEY)
+  const update=incoming(803,'Заявка принята, на складе есть')
+  await Promise.all([f.webhook(update),f.webhook(update)])
+  await f.webhook(incoming(804,undefined,719,{caption:'Срок — два дня',photo:[{file_id:'PRIVATE_file'}]}))
+  const {messages,suppliers,unassigned}=await f.post('manager',chat())
+  assert.equal(unassigned.length,0)
+  assert.equal(suppliers[0].enabled,true)
+  assert.deepEqual(messages.map(x=>x.direction),['out','in','in'])
+  assert.deepEqual(messages.slice(1).map(x=>x.text),['Заявка принята, на складе есть','Срок — два дня'])
+  assert.deepEqual(await f.post('manager',summary),{orders:[{orderId,unread:2}],unassigned:0})
+  const read={op:'readReplies',orderId,ids:messages.slice(1).map(m=>m.id)}
+  await f.post('manager',{...read,orderId:otherId},403)
+  await f.post('manager',read)
+  assert.deepEqual((await f.post('manager',summary)).orders,[])
+  assert.deepEqual((await f.post('editor',summary)).orders,[{orderId,unread:2}])
+  const send=reply(f.draft.supplierId)
+  const results=await Promise.all([f.post('manager',send),f.post('manager',send)])
+  assert.ok(results.every(x=>['sent','sending'].includes(x.state)))
+  assert.equal((await f.post('manager',send)).state,'sent')
+  assert.equal(f.messages().length,2)
+  assert.equal(f.messages()[1].text,'Заказ № А003\n\nКакой срок поставки?')
+  assert.equal(f.messages()[1].chat,chatId)
+  await f.post('manager',{...send,text:'Подмена'},409)
+  await f.webhook(incoming(805,'Подтверждаю',720))
+  const last=(await f.post('manager',chat())).messages.at(-1)
+  assert.equal(last.text,'Подтверждаю')
+  assert.deepEqual(await f.store.get(WORKSPACE_KEY),before)
+})
+
+test('У одного поставщика два заказа. Точный ответ, номер заявки и ручная привязка без угадывания',async t=>{
+  const f=await withOrders(t)
+  await sentRequest(f,{...f.draft,orderId:otherId,itemIds:['fixture_other_item']})
+  await f.webhook(incoming(901,'Отгрузим в пятницу',719))
+  await f.webhook(incoming(902,'№ A022 есть на складе'))
+  await f.webhook(incoming(903,'Подойдёт?'))
+  await f.webhook(incoming(904,'Уточню',777))
+  await f.webhook(incoming(905,'По А003 и А022'))
+  const a=await f.post('manager',chat()),b=await f.post('manager',chat(otherId))
+  assert.equal(a.messages.at(-1).text,'Отгрузим в пятницу')
+  assert.equal(b.messages.at(-1).text,'№ A022 есть на складе')
+  assert.deepEqual(a.unassigned.map(m=>m.text),['Подойдёт?','Уточню','По А003 и А022'])
+  assert.equal((await f.post('manager',summary)).unassigned,3)
+  const bind={op:'assignReply',orderId:otherId,id:b.unassigned[0].id}
+  await f.post('manager',bind)
+  await f.post('editor',{...bind,orderId},409)
+  assert.equal((await f.post('manager',chat(otherId))).messages.at(-1).text,'Подойдёт?')
+  assert.equal((await f.post('manager',summary)).unassigned,2)
+  assert.equal(f.messages().length,2)
+})
+
+test('Посторонние, неподписанные, пересланные и групповые сообщения без адресного ответа не попадают в CRM',async t=>{
+  const f=await fixture(t)
+  const id=-10089891212
+  const created=await f.post('owner',{...add,chat:String(id)})
+  const supplierId=created.suppliers[0].id
+  await f.post('owner',{op:'approveSupplier',id:supplierId})
+  const rev=(await f.store.get(WORKSPACE_KEY)).rev
+  await sentRequest(f,{op:'prepareTelegram',supplierId,orderId,itemIds:[first],rev})
+  const group={chat:{type:'supergroup',id}}
+  await f.webhook(incoming(884,'Без подписи',719,group),'invalid',403)
+  await f.webhook(incoming(885,'Посторонний чат',719))
+  await f.webhook(incoming(886,'Общая переписка',null,group))
+  await f.webhook(incoming(887,'Другой бот',76,group))
+  await f.webhook(incoming(888,'Переслано',719,{...group,forward_origin:{type:'user'}}))
+  await f.webhook(incoming(889,'Бот',719,{...group,from:{id:34567890,is_bot:true}}))
+  await f.webhook(incoming(890,'В наличии',719,group))
+  const {messages,unassigned}=await f.post('manager',chat())
+  assert.equal(messages.length,2)
+  assert.equal(messages[1].text,'В наличии')
+  assert.equal(unassigned.length,0)
+  await f.post('owner',{op:'removeSupplier',id:supplierId})
+  await f.webhook(incoming(891,'Больше не активен',719,group))
+  const after=await f.post('manager',chat())
+  assert.equal(after.suppliers[0].enabled,false)
+  assert.equal(after.messages.length,2)
+  await f.post('manager',reply(supplierId),403)
+})
+
+test('Нет свободной адресации, доступа наблюдателя и отправки при отзыве доступа или ошибке связи',async t=>{
+  const f=await withOrders(t)
+  const send=reply(f.draft.supplierId)
+  for(const payload of [summary,chat(),send,{op:'connectMax',token:'fake-token'},{op:'assignReply',orderId,id:first}]){
+    await f.post('viewer',payload,403)
+    await f.post(null,payload,401)
+    await f.post('manager',payload,403,{origin:'https://other.invalid'})
+  }
+  await f.post('manager',{op:'connectMax',token:'fake-token'},403)
+  await f.post('manager',{...send,chat:'12341234'},400)
+  await f.post('manager',{...send,orderId:otherId},403)
+  for(const text of ['https://example.invalid',' @contact','Пароль: тест','+7 999 111 22 33','а'.repeat(2501)]){
+    await f.post('manager',{...send,text},400)
+  }
+  f.fault.timeout=true
+  assert.equal((await f.post('manager',send)).state,'uncertain')
+  assert.equal((await f.post('manager',send)).state,'uncertain')
+  f.fault.timeout=false
+  f.fault.onCheck=()=>f.post('owner',{op:'removeSupplier',id:f.draft.supplierId})
+  await f.post('editor',reply(f.draft.supplierId,{text:'Уточните наличие.'}),409)
+  assert.equal(f.messages().length,2)
+})
+
+
+test('Одинаковые имена и числовые ID в Telegram и MAX изолированы во всём пути от приглашения до ответа',async t=>{
+  const f=await withOrders(t),token=randomBytes(32).toString('hex')
+  const bot=12348978
+  let hook,mid=718
+  const outbound=[]
+  f.fault.maxCalls=0
+  f.fault.max=async (url,init)=>{
+    f.fault.maxCalls++
+    assert.equal(init.redirect,'error')
+    assert.equal(init.headers.Authorization,token)
+    const endpoint=new URL(url)
+    assert.equal(endpoint.origin,'https://platform-api2.max.ru')
+    if(endpoint.pathname==='/me')return Response.json({is_bot:true,user_id:bot,username:'test_chat_bot'})
+    if(endpoint.pathname==='/subscriptions'){
+      if(init.method==='GET')return Response.json({subscriptions:[]})
+      hook=JSON.parse(init.body)
+      return Response.json({success:true})
+    }
+    assert.equal(url,'https://platform-api2.max.ru/messages?user_id='+chatId)
+    const body=JSON.parse(init.body)
+    outbound.push(body)
+    return Response.json({message:{recipient:{user_id:Number(chatId),chat_type:'dialog'},body:{...body,mid:String(++mid)}}})
+  }
+  const link=await f.post('owner',{op:'connectMax',token})
+  assert.equal(link.max.enabled,true)
+  assert.equal(hook.url,origin+'/api/supplier-max')
+  for(const secret of [token,hook.secret])assert.ok(!JSON.stringify(link).includes(secret))
+  const invite=await f.post('owner',{op:'inviteSupplier',name:supplierName,channel:'max'})
+  assert.equal(invite.suppliers.length,2)
+  const url=new URL(invite.inviteLink)
+  assert.equal(url.origin,'https://max.ru')
+  const postMax=(body,key=hook.secret,status=200)=>f.post(null,{...body,timestamp:Date.now()},status,
+    {'x-max-bot-api-secret':key},'/api/supplier-max')
+  const user={user_id:Number(chatId),is_bot:false,first_name:'Учебный'}
+  const hello={update_type:'bot_started',payload:url.searchParams.get('start'),user}
+  await postMax(hello,'bad-token',403)
+  await postMax(hello)
+  const pending=(await f.post('owner',list)).suppliers.find(s=>s.channel==='max')
+  assert.equal(pending.status,'pending')
+  assert.equal((await f.post('manager',options)).suppliers.length,1)
+  await f.post('owner',{op:'approveSupplier',id:pending.id})
+  const choices=(await f.post('manager',options)).suppliers
+  assert.equal(choices.length,2)
+  const target=choices.find(s=>s.channel==='max')
+  assert.equal(target.id,pending.id)
+  await sentRequest(f,{...f.draft,supplierId:target.id})
+  assert.equal(outbound.length,1)
+  const event={update_type:'message_created',message:{sender:user,recipient:{chat_type:'dialog',user_id:bot},
+    body:{mid:'answer-test',text:'MAX готово'},link:{type:'reply',message:{mid:'719'}}}}
+  await postMax(event)
+  await postMax(event)
+  await f.webhook(incoming(820,'Telegram готово',719))
+  const result=await f.post('manager',chat())
+  assert.equal(result.messages.length,4)
+  assert.equal(result.messages.find(r=>r.text==='MAX готово').supplierId,target.id)
+  assert.equal(result.messages.find(r=>r.text==='Telegram готово').supplierId,f.draft.supplierId)
+  assert.equal(result.suppliers.length,2)
+  assert.equal((await f.post('editor',reply(target.id))).state,'sent')
+  assert.deepEqual(outbound[1],{text:'Заказ № А003\n\nКакой срок поставки?'})
+  assert.equal(f.messages().length,1)
+  await f.post('owner',{op:'removeSupplier',id:target.id})
+  await postMax({...event,message:{...event.message,body:{mid:'next-test',text:'Пропустить'}}})
+  assert.equal((await f.post('manager',chat())).messages.length,5)
+  await f.post('manager',reply(target.id),403)
+})
+
+test('Менеджер сам приглашает, сверяет и подключает поставщика без доступа к управлению чужими контактами',async t=>{
+  const f=await fixture(t)
+  const book={op:'managerSuppliers'}
+  const invite={op:'inviteContact',name:supplierName,channel:'telegram'}
+  const rows=async role=>(await f.post(role,book)).suppliers
+  await f.post(null,book,401)
+  await f.post('viewer',invite,403)
+  await f.post('manager',{...invite,initiator:'fixture_user_editor'},400)
+  await f.post('manager',{...invite,chat:chatId},400)
+  await f.post('manager',{...invite,channel:'max'},503)
+  const own=await f.post('manager',invite)
+  assert.equal(own.suppliers[0].status,'invited')
+  assert.equal(own.telegram.canInvite,true)
+  const id=own.suppliers[0].id
+  const confirm={op:'confirmContact',id},cancel={op:'cancelContact',id}
+  assert.deepEqual(await rows('editor'),[])
+  assert.equal((await f.post('owner',list)).suppliers.length,1)
+  await f.post('editor',cancel,403)
+  await f.post('manager',confirm,409)
+  await f.webhook(incoming(1502,'/start '+new URL(own.inviteLink).searchParams.get('start'),null,
+    {from:{id:Number(chatId),is_bot:false,first_name:'Тестовый контакт'}}))
+  const pending=(await rows('manager'))[0]
+  assert.equal(pending.status,'pending')
+  assert.equal(pending.display,'Тестовый контакт')
+  assert.deepEqual(await rows('editor'),[])
+  await f.post('editor',confirm,403)
+  await f.post('manager',{...confirm,chat:'88224115'},400)
+  assert.equal(f.calls.length,0)
+  const result=await f.post('manager',confirm)
+  assert.equal(result.suppliers[0].status,'active')
+  assert.deepEqual(await rows('editor'),result.suppliers)
+  await f.post('manager',cancel,403)
+  await f.post('manager',{op:'removeSupplier',id},403)
+  const form=await f.post('manager',options)
+  assert.equal(form.suppliers[0].id,id)
+  assert.equal(f.messages().length,0)
+  const rev=(await f.store.get(WORKSPACE_KEY)).rev
+  await sentRequest(f,{op:'prepareTelegram',supplierId:id,orderId,itemIds:[first],rev})
+  assert.equal(f.messages().length,1)
+  const next=await f.post('editor',{...invite,name:'Второй пример'})
+  const pendingId=next.suppliers.find(s=>s.status==='invited').id
+  await f.post('editor',{op:'cancelContact',id:pendingId})
+  assert.equal((await rows('editor')).length,1)
+  const ownerOnly=await f.post('owner',{op:'inviteSupplier',name:'Только владелец'})
+  const foreign=ownerOnly.suppliers.find(s=>s.status==='invited')
+  await f.post('manager',{op:'cancelContact',id:foreign.id},403)
+  assert.equal((await rows('manager')).length,1)
 })

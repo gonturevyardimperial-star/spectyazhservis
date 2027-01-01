@@ -7,8 +7,10 @@ import {workspaceRequest,readOrderForSupply,addTrustedSupplyReport} from './work
 import {attachCostSource} from './order-cost-source.mjs'
 import {scopedPreviewStore,seedPreview} from './workspace-preview.mjs'
 import {productionAsset,productionPath} from './production-asset.mjs'
-import {directoryRequest,claimSupplierInvite} from './supplier-directory.mjs'
+import {directoryRequest,claimSupplierInvite,claimMaxInvite} from './supplier-directory.mjs'
 import {materialTelegram} from './material-telegram.mjs'
+import {connectMax,maxConnection,maxUpdate} from './max-bot.mjs'
+import {incomingSupplier,supplierChat} from './supplier-chat.mjs'
 const centerDoc=readFileSync(new URL('./center.html',import.meta.url),'utf8')
 const centerLogin=readFileSync(new URL('./center-login.html',import.meta.url),'utf8')
 const workspaceDoc=readFileSync(new URL('./workspace.html',import.meta.url),'utf8')
@@ -1409,6 +1411,13 @@ export async function serve(req,context,store,config){
    const main=['/','/index.html','/sidebar','/sidebar/'].includes(path)
    const document=!!previewRole||manager||workspace||center||main||['/legacy','/voice','/voice/'].includes(path)
    if(path==='/api/telegram-voice')return await receiveVoice(req,store)
+   if(path==='/api/supplier-max'){
+     check(req.method==='POST',405)
+     const event=await maxUpdate(req,store)
+     if(event?.kind==='start')await claimMaxInvite(store,event,await maxConnection(store))
+     else if(event?.kind==='text')await incomingSupplier(store,mutate,'max',event)
+     return json({ok:true})
+   }
    const post=req.method==='POST'
    if(document)check(['GET','HEAD'].includes(req.method),405)
    else{
@@ -1602,25 +1611,38 @@ export async function serve(req,context,store,config){
      check(isManager(user)||user.role==='owner',403)
      const body=await readBody(req,65536)
      const cfg=await store.get('actionConfig')
-     const connection=supplierConnection(cfg)
+     const telegram=supplierConnection(cfg)
      const authorize=async()=>{
        const current=loggedIn(await store.get('auth'),session)
        check(current?.id===user.id&&current.role===user.role,401)
      }
      let result
-     if(['telegramOptions','prepareTelegram','sendTelegram'].includes(body.op)){
-       result=await materialTelegram(store,user.id,body,{...connection,mutate,cellSecret,authorize:async()=>{
+     if(body.op==='connectMax'){
+       check(user.role==='owner',403)
+       check(shape(body,['op','token']))
+       await connectMax(store,{origin,token:body.token,authorize})
+     }
+     const max=await maxConnection(store)
+     const chat=['orderChat','chatSummary','assignReply','readReplies','sendReply'].includes(body.op)
+     if(chat||['telegramOptions','prepareTelegram','sendTelegram'].includes(body.op)){
+       const handle=chat?supplierChat:materialTelegram
+       result=await handle(store,user.id,body,{telegram,max,mutate,cellSecret,authorize:async()=>{
          check(isDeepStrictEqual(cfg,await store.get('actionConfig')),409)
+         check(max.identity===(await maxConnection(store)).identity,409)
          await authorize()
        }})
      }else{
-       check(user.role==='owner',403)
-       result=await directoryRequest(store,body,{...connection,invoke:async data=>{
+       const operatorOps={managerSuppliers:'listSuppliers',inviteContact:'inviteSupplier',
+         confirmContact:'approveSupplier',cancelContact:'removeSupplier'}
+       const operator=typeof body.op==='string'&&Object.hasOwn(operatorOps,body.op)
+       check(operator||user.role==='owner',403)
+       const command=operator?{...body,op:operatorOps[body.op]}:body.op==='connectMax'?{op:'listSuppliers'}:body
+       result=await directoryRequest(store,command,{...telegram,max,invoke:async data=>{
          check(data.op==='check',403)
-         const chat=await connection.invoke(data)
+         const chat=await telegram.invoke(data)
          await authorize()
          return chat
-       }})
+       }},operator?user.id:null)
      }
      await authorize()
      return json(result)
@@ -2282,19 +2304,34 @@ async function receiveVoice(req,store){
  let b
  try{b=await readBody(req,65536)}catch{trace('bad_body');return json({ok:false},400)}
  const m=b.message
- if(!m||m.chat?.type!=='private'||m.from?.is_bot!==false||m.from.id!==m.chat.id||
-   !Number.isSafeInteger(m.chat.id))return skip('not_private')
+ const group=['group','supergroup'].includes(m?.chat?.type)
+ if(!m||m.from?.is_bot!==false||!Number.isSafeInteger(m.from.id)||m.from.id<=0||!Number.isSafeInteger(m.chat?.id)||
+   (group?m.chat.id>=0:m.chat.type!=='private'||m.from.id!==m.chat.id))return skip('not_private')
  if(m.forward_origin||m.forward_date||m.via_bot||m.sender_chat||m.is_automatic_forward)return skip('forwarded')
  if(!Number.isSafeInteger(b.update_id)||!Number.isSafeInteger(m.message_id)||!Number.isInteger(m.date))return skip('bad_update')
  if(m.date<ts()-86400||m.date>ts()+120)return skip('expired')
  // A private start link only requests pairing. It never grants access to the
  // owner's voice commands and never sends a message from this webhook.
- if(typeof m.text==='string'&&/^\/start(?:@\w+)? sts_supplier_/i.test(m.text)){
+ if(!group&&typeof m.text==='string'&&/^\/start(?:@\w+)? sts_supplier_/i.test(m.text)){
    const connection=supplierConnection(await store.get('actionConfig'))
    if(connection.canInvite)await claimSupplierInvite(store,m,connection)
    return json({ok:true})
  }
- if(!equal(digest(String(m.chat.id)),process.env.RESEARCH_CHAT_HASH))return skip('different_chat')
+ if(group||!equal(digest(String(m.chat.id)),process.env.RESEARCH_CHAT_HASH)){
+   const text=m.text||m.caption
+   if(typeof text!=='string'||m.message_id<=0)return skip('different_chat')
+   const parent=m.reply_to_message
+   if(group&&(!parent||parent.from?.is_bot!==true))return skip('different_chat')
+   if(parent&&(!Number.isSafeInteger(parent.message_id)||parent.message_id<=0||
+      (parent.chat&&parent.chat.id!==m.chat.id)))return skip('different_chat')
+   const connection=supplierConnection(await store.get('actionConfig'))
+   if(connection.enabled&&String(m.chat.id)!==connection.self){
+     await incomingSupplier(store,mutate,'telegram',{kind:'text',chatId:String(m.chat.id),chatType:m.chat.type,
+       messageId:String(m.message_id),replyId:parent?String(parent.message_id):undefined,
+       quote:parent?.from?.is_bot===true?parent.text:undefined,text,at:m.date})
+   }
+   return json({ok:true})
+ }
  const reply=async text=>{
    // Deliver to the pinned owner, and check Telegram's actual receipt.
    const inline=()=>json({method:'sendMessage',chat_id:m.chat.id,text})

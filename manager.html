@@ -217,7 +217,10 @@ form,.history{padding:21px 24px 24px}
 .tg-heading svg{background:#087eb9;border-radius:50%;width:29px;height:29px;padding:5px;color:white}
 #tg-refresh{color:var(--link);font-size:14px;min-height:38px}
 #tg-hint,#tg-history,#tg-compose,#tg-message:not([hidden]){margin-top:10px}
-#tg-compose>label{flex:1 1 270px;min-width:0;font-size:14px;font-weight:650}
+.supplier-line{width:100%;display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+.supplier-line label{flex:1 1 245px;min-width:0;font-size:14px;font-weight:650}
+.material-actions{display:flex;align-items:stretch;gap:9px}
+#supplier-top,#tg-add-supplier{color:var(--link)}
 #tg-compose select{display:block;width:100%;margin-top:5px;max-width:100%;font-size:16px;background-color:var(--paper)}
 #tg-lines{width:100%;max-height:264px;overflow:auto}
 #tg-lines label{display:flex;align-items:center;gap:10px;min-height:45px;padding:8px 4px;cursor:pointer;border-bottom:1px solid var(--line)}
@@ -235,11 +238,93 @@ form,.history{padding:21px 24px 24px}
 #tg-history .sent{color:var(--ok)}
 #tg-history .uncertain,#tg-history .failed{color:var(--error)}
 #tg-history .sending{color:var(--warn)}
+.channels,.chat-actions,.chat-to,.chat-tools,.chat-head,.chat-label,.chat-open,#inbox-toggle{display:flex;align-items:center;gap:10px}
+.channels{width:100%;gap:5px;padding:4px;background:var(--paper);border:1px solid var(--line);border-radius:11px}
+.channels button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border-radius:8px;font-size:14px;color:var(--quiet);padding:4px}
+.channels button[aria-pressed=true]{color:white;background:#066d9f}
+.channels button[data-channel=max][aria-pressed=true],.channels button[data-invite-channel=max][aria-pressed=true],#tg-box.max #tg-send,#tg-box.max #tg-prepare,#chat-send.max{background:#6141c6}
+#tg-box.max .tg-heading svg{background:#6141c6}
+#tg-box.max #tg-lines input{accent-color:#6141c6}
+.channels small{font-size:13px;font-weight:600}
+.channel-tag,.chat-count{display:inline-flex;align-items:center;justify-content:center;color:white;padding:2px 8px;line-height:1.55;border-radius:7px;flex:none;white-space:nowrap;font-size:12px;font-weight:700;background:#066d9f}
+.channel-tag.max{background:#6141c6}
+.chat-count{background:var(--sun);color:#142f45;border-radius:20px;gap:4px}
+.row .chat-count{margin-top:5px}
+.row .chat-count svg{width:14px;height:14px}
+#inbox{margin:0 0 16px;padding:0 18px;border:1px solid var(--edge);background:var(--paper);border-radius:14px}
+#inbox-toggle{width:100%;padding:13px 0;color:var(--link);text-align:left}
+#inbox-toggle .chev{margin-left:auto}
+#inbox-toggle[aria-expanded=true] .chev{transform:rotate(90deg)}
+#inbox-help{padding:10px 0 14px;border-top:1px solid var(--line)}
+.chat-open{justify-content:space-between;margin:16px 24px 0;width:calc(100% - 48px);background:var(--hover);border:1px solid var(--edge);border-radius:12px;text-align:left;padding:13px 14px}
+.chat-open:hover{border-color:var(--link)}
+.chat-open .preview{min-width:0;flex:1}
+.chat-open .chat-icon{flex:none;color:var(--link)}
+#order-chat-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-weight:450;margin-top:3px;overflow-wrap:anywhere}
+#mat-chat{color:var(--link)}
+#chat-dialog{width:min(725px,calc(100% - 24px));height:min(780px,calc(100dvh - 28px));overflow:hidden}
+#chat-dialog[open]{display:flex;flex-direction:column}
+#chat-dialog .modal-head{padding-block:10px;flex:none}
+#chat-label{min-width:0}
+#chat-vehicle{font-size:13px;color:#c1d3df;margin:3px 0 0}
+.chat-actions{gap:4px}
+.chat-tools,.chat-to{padding:12px 18px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.chat-tools select{flex:1 1 190px;font-size:15px}
+#chat-loose{color:var(--link);font-size:14px}
+#chat-loose[aria-pressed=true]{background:var(--wait);color:var(--warn)}
+#chat-feed{flex:1;min-height:90px;overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;background:var(--bg);padding:10px 18px}
+.chat-line{width:fit-content;max-width:86%;margin:7px 0;border-radius:14px 14px 14px 3px;border:1px solid var(--line);background:var(--paper);box-shadow:0 1px 2px #142f450c;padding:10px 13px;overflow-wrap:anywhere}
+.chat-line.out{margin-left:auto;border-radius:14px 14px 3px 14px;background:var(--tint)}
+.chat-line.unread{border-left:4px solid var(--sun)}
+.chat-line b{display:block;color:var(--link);font-size:13px;margin-bottom:3px}
+.chat-line p{white-space:pre-wrap;line-height:1.43}
+.chat-line small{display:block;text-align:right;font-size:12px;color:var(--quiet);margin-top:5px}
+.chat-line .failed,.chat-line .uncertain{color:var(--error)}
+.chat-line .btn{font-size:14px;padding:8px 11px;margin-top:8px;color:var(--link)}
+.chat-day{text-align:center;font-size:12px;color:var(--quiet);margin:7px 0}
+#chat-compose{padding:12px 18px max(14px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.chat-to{border:0;padding:0 0 8px;gap:7px;color:var(--quiet);font-size:13px;overflow-wrap:anywhere}
+#chat-text{min-height:60px;height:72px;max-height:24dvh}
+.chat-head{margin-top:9px;justify-content:space-between}
+#chat-send{background:#066d9f;color:white;border:0}
+#chat-result,#chat-info{margin:0;border-radius:0;font-size:14px;padding:10px 18px;max-height:18dvh;overflow-y:auto}
+#chat-info{color:var(--quiet);background:var(--sub)}
+#chat-start{margin:12px auto 15px}
+#chat-jump{align-self:center;padding:9px 14px;min-height:40px;color:var(--link)}
+@media(max-width:565px){
+ #chat-dialog{width:100%;height:100dvh;max-height:100dvh;border-radius:0}
+ #chat-dialog .modal-head{padding:8px 8px 8px 14px;gap:4px}
+ #chat-dialog .modal-head h2{font-size:17px}
+ #chat-dialog .icon-btn{width:39px}
+ .chat-tools,#chat-compose,#chat-feed{padding:9px 12px}
+ .chat-tools{gap:7px}
+ .chat-tools select{flex-basis:100%}
+ #chat-loose{width:100%;min-height:40px;padding:7px}
+ .chat-line{max-width:93%;padding:9px 11px}
+ .chat-open{margin:12px 14px 0;width:calc(100% - 28px);gap:8px;padding:10px}
+ .chat-open .chat-icon{display:none}
+ .chat-open .preview{font-size:14px}
+ #chat-send{font-size:14px;padding-inline:12px}
+ .mat-shortcuts{width:100%;gap:6px}
+ .mat-shortcuts .btn{padding-inline:9px;min-height:42px;font-size:14px;flex-grow:1}
+ #inbox{padding-inline:12px}
+ #inbox-toggle{font-size:14px}
+}
+@media(max-height:540px){
+ #chat-dialog{height:100dvh;max-height:100dvh;overflow-y:auto}
+ #chat-feed{min-height:130px}
+ #chat-text{height:56px;min-height:46px}
+ #chat-dialog .modal-head,.chat-tools,#chat-compose{padding-block:4px}
+}
 @media(max-width:680px){
  .mat-summary{flex-wrap:wrap}
  .mat-shortcuts{flex-shrink:1}
  #tg-box{padding:12px}
  #tg-box .btn{width:100%;white-space:normal}
+}
+@media(min-width:791px) and (max-width:980px){
+ .top:has(#supplier-top:not([hidden])) .heading svg.truck{display:none}
+ .top:has(#supplier-top:not([hidden])) .actions .btn{font-size:14px;padding-inline:11px}
 }
 @media(max-width:790px){
  .top:has(#materials-top:not([hidden])){display:grid;grid-template-columns:1fr auto auto;gap:10px 6px}
@@ -247,7 +332,9 @@ form,.history{padding:21px 24px 24px}
  .top:has(#materials-top:not([hidden])) .heading{grid-area:1/1}
  .top:has(#materials-top:not([hidden])) #refresh{grid-area:1/2}
  .top:has(#materials-top:not([hidden])) #create{grid-area:1/3}
- #materials-top{grid-area:2/1/3/4}
+ .material-actions{grid-area:2/1/3/4;gap:6px}
+ #materials-top{flex:1}
+ .material-actions .btn{font-size:14px;padding-inline:9px}
  .mat-input{grid-template-columns:1fr 1fr minmax(145px,1.3fr) 44px}
  .mat-input label:first-child{grid-column:1/4}
  .mat-input .btn{grid-column:4;grid-row:1}
@@ -270,6 +357,46 @@ form,.history{padding:21px 24px 24px}
  #material-choices .link-row{flex-wrap:wrap;gap:6px}
  #material-choices .link-row .status{max-width:110px}
 }
+@media(max-width:370px){
+ #materials-top svg{display:none}
+ .material-actions .btn{font-size:13px;padding-inline:6px}
+}
+/* Supplier invitations */
+#supplier-dialog{width:min(650px,calc(100% - 24px));overflow-wrap:anywhere}
+#supplier-dialog .modal-head{position:sticky;top:0;z-index:1}
+#supplier-body{padding:18px 22px 10px}
+#supplier-editor{display:grid;gap:12px}
+#supplier-editor label{font-size:14px;font-weight:650}
+#supplier-name{margin-top:5px}
+#supplier-editor p{font-size:14px;color:var(--quiet)}
+#supplier-editor #supplier-connect{margin:0;color:var(--warn)}
+#supplier-create{justify-self:start}
+#supplier-feedback{scroll-margin-block:86px}
+#supplier-dialog .summary{gap:10px;flex-wrap:wrap;margin:18px 0 8px}
+#supplier-refresh{padding:6px 10px;color:var(--link);font-size:14px;min-height:40px}
+.supplier-card{padding:14px;background:var(--sub);border:1px solid var(--line);border-radius:12px;margin:10px 0;scroll-margin-block:86px}
+.supplier-card p{font-size:14px;margin:9px 0}
+.supplier-label,.supplier-controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.supplier-label strong{flex:1;min-width:95px}
+.supplier-label .status{font-size:12px}
+.supplier-controls .btn{padding-inline:13px;font-size:14px}
+.supplier-controls input{font-size:14px;flex:1 1 175px}
+.supplier-controls [data-cancel-contact]{color:var(--error)}
+.supplier-controls [data-confirm-contact]{background:var(--good);color:var(--ok);border-color:var(--ok)}
+#supplier-active .supplier-label{padding:12px 0;border-top:1px solid var(--line)}
+#supplier-dialog footer{position:sticky;bottom:0;background:var(--paper);border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;padding:11px 22px max(11px,env(safe-area-inset-bottom))}
+#supplier-choice{min-width:0;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#supplier-choice:empty{display:none}
+#supplier-done{margin-left:auto;flex-shrink:0}
+@media(max-width:565px){
+ #supplier-dialog{width:100%;max-height:100dvh;border-radius:12px}
+ #supplier-body{padding:14px}
+ #supplier-dialog footer{padding-inline:14px;flex-wrap:wrap;gap:6px}
+ #supplier-create,#supplier-done{width:100%}
+ .supplier-card{padding:11px}
+ .supplier-controls .btn{flex-grow:1;padding-inline:8px}
+ .supplier-controls input{flex-basis:100%}
+}
 </style>
 </head>
 <body>
@@ -281,6 +408,8 @@ form,.history{padding:21px 24px 24px}
  <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
  <symbol id="cross" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+ <symbol id="chat-icon" viewBox="0 0 24 24"><path d="M21 13a3 3 0 0 1-3 3H9l-6 5V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3Z"/><path d="M7 8h10M7 12h6"/></symbol>
+ <symbol id="refresh-icon" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 7m2-14v7h-7"/></symbol>
  <g id="tyre"><circle r="10" fill="#243f57"/><circle r="5" fill="#dee8e9"/><circle r="1.7" fill="#7792a5"/></g>
 </defs>
 </svg>
@@ -317,11 +446,21 @@ form,.history{padding:21px 24px 24px}
   </div>
   <div class="actions">
    <button id="refresh" class="btn icon-only" title="Обновить" aria-label="Обновить"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 7m2-14v7h-7"/></svg></button>
-   <button class="btn" type="button" id="materials-top" disabled><svg class="icon" aria-hidden="true"><use href="#part-icon"/></svg>Заказать материалы</button>
+   <div class="material-actions" id="material-actions">
+    <button class="btn" type="button" id="materials-top" disabled><svg class="icon" aria-hidden="true"><use href="#part-icon"/></svg>Заказать материалы</button>
+    <button class="btn" type="button" id="supplier-top" aria-haspopup="dialog" disabled hidden>+ Поставщик</button>
+   </div>
    <button class="btn primary" id="create" disabled><svg class="icon" aria-hidden="true"><use href="#plus"/></svg><span id="create-label">Новый заказ</span></button>
   </div>
  </div>
  <p class="note" role="status" id="notice" hidden></p>
+ <section id="inbox" hidden aria-label="Новые ответы поставщиков">
+  <button type="button" id="inbox-toggle" aria-expanded="false" aria-controls="inbox-list">
+   <svg class="icon" aria-hidden="true"><use href="#chat-icon"/></svg><span id="inbox-title"></span>
+   <svg class="icon chev" aria-hidden="true"><use href="#arrow"/></svg>
+  </button>
+  <div id="inbox-list" hidden></div>
+ </section>
  <section class="panel" aria-labelledby="title" id="panel" hidden>
   <div class="tools">
    <label class="search"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
@@ -339,6 +478,12 @@ form,.history{padding:21px 24px 24px}
 </main>
 <dialog id="order-dialog" aria-labelledby="order-title">
  <div class="modal-head"><h2 id="order-title">Новый заказ</h2><button class="icon-btn" data-close aria-label="Закрыть заказ"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button></div>
+ <button class="chat-open" type="button" id="order-chat" hidden>
+  <svg class="icon chat-icon" aria-hidden="true"><use href="#chat-icon"/></svg>
+  <span class="preview"><strong>Переписка с поставщиками</strong><span id="order-chat-text" class="quiet"></span></span>
+  <span id="order-chat-count" class="chat-count" hidden></span>
+  <svg class="icon chev" aria-hidden="true"><use href="#arrow"/></svg>
+ </button>
  <form id="order-form" autocomplete="off">
   <button type="button" id="order-materials" class="btn"><svg class="icon" aria-hidden="true"><use href="#part-icon"/></svg><span>Заказать материалы</span></button>
   <div class="fields">
@@ -396,7 +541,8 @@ form,.history{padding:21px 24px 24px}
    <div class="mat-summary">
     <div id="mat-title"><h3 id="mat-number"></h3><span class="quiet" id="mat-vehicle"></span></div>
     <div class="mat-shortcuts">
-     <button class="btn" type="button" id="tg-jump" hidden>Telegram ↓</button>
+     <button class="btn" type="button" id="mat-chat" hidden><svg class="icon" aria-hidden="true"><use href="#chat-icon"/></svg>Переписка<span class="chat-count" id="mat-chat-count" hidden></span></button>
+     <button class="btn" type="button" id="tg-jump" hidden>Отправить заявку ↓</button>
      <button class="btn" type="button" id="mat-selected">Сменить заказ</button>
     </div>
    </div>
@@ -410,14 +556,21 @@ form,.history{padding:21px 24px 24px}
     <div class="tg-head">
      <h3 id="tg-heading" class="tg-heading">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 10.6 21 3q1.4-.6 1.1 1.1l-3.6 16q-.3 1.3-1.6.6l-6.2-4.9 7.3-8q.6-.8-.4-.3L7.8 14l-5.7-1.9q-1.7-.7-.1-1.5Z"/></svg>
-      Заявка в Telegram
+      Заявка поставщику
      </h3>
      <button id="tg-refresh" type="button">Обновить</button>
     </div>
     <p id="tg-hint" class="quiet"></p>
     <a id="tg-setup" href="/workspace#suppliers" target="_blank" rel="noopener" hidden>Настроить поставщиков</a>
     <div id="tg-compose" hidden>
-     <label>Поставщик<select id="tg-supplier"></select></label>
+     <div class="channels" role="group" aria-label="Мессенджер">
+      <button type="button" data-channel="telegram" aria-pressed="true">Telegram <small></small></button>
+      <button type="button" data-channel="max" aria-pressed="false">MAX <small></small></button>
+     </div>
+     <div class="supplier-line">
+      <label>Поставщик<select id="tg-supplier"></select></label>
+      <button class="btn" type="button" id="tg-add-supplier" aria-haspopup="dialog">+ Поставщик</button>
+     </div>
      <div id="tg-lines" role="group" aria-label="Материалы в заявке"></div>
      <button type="button" id="tg-prepare" class="btn" disabled>Проверить заявку</button>
      <div id="tg-review" hidden>
@@ -447,6 +600,65 @@ form,.history{padding:21px 24px 24px}
   </div>
  </form>
  <datalist id="mat-units"><option>шт</option><option>компл.</option><option>кг</option><option>м</option><option>м²</option><option>л</option><option>уп.</option><option>лист</option></datalist>
+</dialog>
+<dialog id="supplier-dialog" aria-labelledby="supplier-title">
+ <div class="modal-head">
+  <h2 id="supplier-title">Поставщики</h2>
+  <button class="icon-btn" type="button" id="supplier-close" aria-label="Закрыть поставщиков"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
+ </div>
+ <div id="supplier-body">
+  <div id="supplier-editor" hidden>
+   <label>Название поставщика<input id="supplier-name" maxlength="120" autocomplete="off" placeholder="Например, Уралметалл"></label>
+   <div class="channels" role="group" aria-label="Куда пригласить поставщика">
+    <button type="button" data-invite-channel="telegram" aria-pressed="true">Telegram</button>
+    <button type="button" data-invite-channel="max" aria-pressed="false">MAX</button>
+   </div>
+   <p class="note" id="supplier-connect" hidden></p>
+   <button type="button" class="btn primary" id="supplier-create" disabled>Создать ссылку</button>
+   <p>Передайте ссылку лично поставщику. Когда он нажмёт «Старт» в боте, обновите список и подтвердите контакт. Группу по ID может добавить владелец.</p>
+  </div>
+  <p class="note" id="supplier-feedback" role="status" hidden></p>
+  <section aria-labelledby="supplier-mine">
+   <div class="summary">
+    <h3 id="supplier-mine">Мои приглашения</h3>
+    <button type="button" class="btn" id="supplier-refresh"><svg class="icon" aria-hidden="true"><use href="#refresh-icon"/></svg>Обновить</button>
+   </div>
+   <div id="supplier-invites"></div>
+  </section>
+  <section id="supplier-directory" aria-labelledby="supplier-active-title" hidden>
+   <div class="summary"><h3 id="supplier-active-title">Подключены</h3></div>
+   <div id="supplier-active"></div>
+  </section>
+ </div>
+ <footer>
+  <span class="quiet" id="supplier-choice"></span>
+  <button class="btn" type="button" id="supplier-done">Закрыть</button>
+ </footer>
+</dialog>
+<dialog id="chat-dialog" aria-labelledby="chat-title">
+ <div class="modal-head">
+  <div id="chat-label"><h2 id="chat-title">Переписка</h2><p class="cut" id="chat-vehicle"></p></div>
+  <div class="chat-actions">
+   <button type="button" class="icon-btn" id="chat-refresh" aria-label="Обновить переписку" title="Обновить переписку"><svg class="icon" aria-hidden="true"><use href="#refresh-icon"/></svg></button>
+   <button type="button" class="icon-btn" id="chat-close" aria-label="Закрыть переписку"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
+  </div>
+ </div>
+ <div class="chat-tools" id="chat-tools" hidden>
+  <select id="chat-supplier" aria-label="Поставщик и мессенджер"></select>
+  <button type="button" id="chat-loose" class="btn" aria-pressed="false" hidden></button>
+ </div>
+ <p id="chat-info" class="note" hidden></p>
+ <div id="chat-feed" role="log" aria-label="Сообщения" tabindex="0"></div>
+ <button type="button" id="chat-jump" hidden>Новые сообщения ↓</button>
+ <p class="note" id="chat-result" role="status" hidden></p>
+ <button type="button" class="btn" id="chat-start" hidden>Открыть заявку на материалы</button>
+ <div id="chat-compose" hidden>
+  <label for="chat-text" class="chat-to"><span id="chat-channel" class="channel-tag"></span><strong id="chat-recipient"></strong></label>
+  <textarea id="chat-text" aria-label="Сообщение поставщику" maxlength="2500" placeholder="Напишите сообщение без ссылок и контактов"></textarea>
+  <div class="chat-head"><span class="quiet" id="chat-length">0 / 2500</span>
+   <button type="button" class="btn" id="chat-send" disabled>Отправить</button>
+  </div>
+ </div>
 </dialog>
 <script>
 'use strict';
@@ -485,7 +697,7 @@ function formError(form,text){
 }
 function pending(){
  $('refresh').disabled=loading||saving;
- $('create').disabled=$('materials-top').disabled=!data||loading||saving;
+ $('create').disabled=$('materials-top').disabled=$('supplier-top').disabled=!data||loading||saving;
  $('logout').disabled=saving;
 }
 async function request(body,telegram=false){
@@ -523,6 +735,7 @@ function install(next){
  $('sync').textContent='Обновлено в '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
  $('panel').hidden=false;
  render();
+ void refreshInbox();
 }
 function problem(error){
  return error.status?error.message:'Нет связи с CRM. Проверьте подключение и повторите попытку.';
@@ -535,7 +748,7 @@ async function load(manual=false){
    const next=await request({op:'load'});
    if(!edits.size&&(!data||next.rev>=data.rev))install(next);
    if($('notice').classList.contains('error'))message($('notice'));
-   if(location.hash==='#materials'&&!edits.size)openMaterialLink();
+   openActionLink();
  }catch(error){
    $('sync').textContent='Нет обновлений';
    message($('notice'),problem(error)+(data?' Показаны последние загруженные данные.':''));
@@ -549,7 +762,7 @@ function orderRow(row,overdue){
  const date=row.status==='completed'?row.completedDate:row.dueDate;
  const dateLabel=row.status==='completed'?'Завершён':overdue?'Просрочен':'Срок';
  return `<button type="button" class="row grid orders" data-order="${esc(row.id)}">
-   <span class="vehicle"><strong>${esc(row.vehicle)}</strong><small><span class="ref">№ ${esc(orderNumber(row))}</span>${esc(row.plate)}</small></span>
+   <span class="vehicle"><strong>${esc(row.vehicle)}</strong><small><span class="ref">№ ${esc(orderNumber(row))}</span>${esc(row.plate)}</small><span class="chat-count" data-replies="${esc(row.id)}" hidden></span></span>
    <span class="who"><span class="main">${esc(client?.name||'Без клиента')}</span><small>${esc(client?.phone)}</small></span>
    <span class="job"><span class="main">${esc(dirs.get(row.direction))}</span>${row.workDescription?`<small>${esc(row.workDescription)}</small>`:''}</span>
    <span class="phase">${badge(row.status)}${row.stage?`<small>${esc(row.stage)}</small>`:''}</span>
@@ -593,6 +806,7 @@ function render(){
  $('count').textContent=(isOrders?'Заказы':'Клиенты')+' · '+(list.length?`${start+1}–${Math.min(start+pageSize,list.length)} из ${list.length}`:'0');
  $('prev').hidden=$('next').hidden=list.length<=pageSize;
  $('prev').disabled=!start;$('next').disabled=start+pageSize>=list.length;
+ renderInbox();
 }
 function navigate(){
  section=location.hash==='#clients'?'clients':'orders';
@@ -602,7 +816,8 @@ function navigate(){
  }
  const orders=section==='orders';
  $('title').textContent=orders?'Заказы':'Клиенты';
- $('materials-top').hidden=!orders;
+ $('material-actions').hidden=$('materials-top').hidden=!orders;
+ $('supplier-top').hidden=!orders||CONFIG.preview;
  $('create-label').textContent=orders?'Новый заказ':'Новый клиент';
  $('search').placeholder=orders?'Заказ, машина, VIN или клиент':'Имя, телефон или почта';
  $('search').value=view[section].q;
@@ -661,6 +876,7 @@ function openOrder(id,customer){
  field(orderForm,'status').value=o?.status||'draft';
  setClientOptions(o?.clientId||customer);
  syncOrderFields();
+ startOrderPreview(o);
  show(orderForm);
 }
 function openClient(id){
@@ -904,12 +1120,14 @@ function showParts(result){
  $('mat-help').textContent=editable?'Сначала сохраните в CRM позиции «К заказу». Сохранение ничего не отправляет. После подтверждения поставщика выберите «Заказано».':'Заказ закрыт. Доступен только просмотр.';
  partSummary();
  if(!CONFIG.preview)loadTelegram();
- else $('mat-help').textContent+=' В демонстрации отправка в Telegram отключена.';
+ else $('mat-help').textContent+=' В демонстрации переписка отключена.';
 }
 async function openMaterials(order){
  if(!partsDialog.open)partsDialog.showModal();
  if(!order){chooseMaterialOrder();return;}
  const ctx=parts={order,dirty:false};
+ $('mat-chat').hidden=!!CONFIG.preview;
+ updateChatBadge($('mat-chat-count'),order.id);
  $('tg-box').hidden=$('tg-jump').hidden=true;
  edits.set(partsForm,ctx);
  $('material-picker').hidden=true;
@@ -1062,9 +1280,32 @@ $('mat-retry').addEventListener('click',()=>{
 });
 
 
-// A Telegram preview belongs to this order dialog, this supplier and this exact
+// A preview belongs to this order dialog, this supplier and this exact
 // set of saved lines. Editing any of them invalidates the confirmation button.
 const tgStates={sent:'Отправлено',sending:'Отправляется',failed:'Не отправлено',uncertain:'Проверьте доставку'};
+const channelId=row=>row?.channel==='max'?'max':'telegram';
+const channelName=id=>id==='max'?'MAX':'Telegram';
+function channelActive(book,id){
+ return id==='max'?book.maxEnabled:(book.telegramEnabled??book.enabled);
+}
+function selectChannel(id){
+ if(!parts?.book)return;
+ const {book}=parts;
+ parts.channel=id;
+ $('tg-box').classList.toggle('max',id==='max');
+ for(const button of $('tg-compose').querySelectorAll('[data-channel]')){
+   const key=button.dataset.channel;
+   button.setAttribute('aria-pressed',String(key===id));
+   const count=book.suppliers.filter(s=>channelId(s)===key).length;
+   button.querySelector('small').textContent=channelActive(book,key)?'· '+count:'· выкл.';
+ }
+ const available=book.suppliers.filter(s=>channelId(s)===id);
+ const label=!channelActive(book,id)?channelName(id)+' отключён':available.length?'Выберите поставщика':'Нет подтверждённых поставщиков';
+ $('tg-supplier').innerHTML=options([['',label],...available.map(s=>[s.id,s.name])]);
+ if(available.some(s=>s.id===parts.selectedSupplier))$('tg-supplier').value=parts.selectedSupplier;
+ $('tg-send').textContent='Отправить в '+channelName(id);
+ telegramSelection();
+}
 const tgIds=()=>[...$('tg-lines').querySelectorAll('input:checked')].map(e=>e.value);
 function tgNotice(text='',tone='error'){
  message($('tg-message'),text,tone);
@@ -1082,14 +1323,15 @@ function telegramSelection(){
  resetTelegram();
  const book=parts.book;
  const supplier=$('tg-supplier').value;
- const open=canChangeParts(),hasContacts=book?.enabled&&book.suppliers.length;
+ const open=canChangeParts(),channel=parts.channel,service=channelName(channel);
+ const hasContacts=book&&channelActive(book,channel)&&book.suppliers.some(s=>channelId(s)===channel);
  const items=parts.base.filter(m=>m.status==='estimate');
  const eligible=open&&hasContacts&&!parts.dirty&&items.length;
  $('tg-compose').hidden=!open||!book;
  $('tg-supplier').disabled=!hasContacts;
  $('tg-lines').replaceChildren();
  if(!book)return;
- const used=new Set(book.deliveries.filter(d=>d.supplierId===supplier&&d.state!=='failed').flatMap(d=>d.itemIds));
+ const used=new Set(book.deliveries.filter(d=>channelId(d)===channel&&d.supplierId===supplier&&d.state!=='failed').flatMap(d=>d.itemIds));
  const available=items.filter(m=>!used.has(m.id));
  if(eligible&&supplier){
    $('tg-lines').innerHTML=join(available,(m,i)=>`<label>
@@ -1100,8 +1342,8 @@ function telegramSelection(){
  $('tg-prepare').hidden=!eligible||!supplier||!available.length;
  $('tg-prepare').disabled=!eligible||!supplier||!available.length;
  $('tg-hint').textContent=!open?'История отправки по закрытому заказу.':
-   !book.enabled?'Telegram не подключён. Обратитесь к владельцу CRM.':
-   !hasContacts?'Поставщиков пока нет. Владелец может добавить их в «Настройки» → «Поставщики Telegram». Затем нажмите «Обновить».':
+   !channelActive(book,channel)?service+' отключён. Владелец может подключить его в настройках CRM.':
+   !hasContacts?'Нет подтверждённых поставщиков для '+service+'. Нажмите «+ Поставщик», чтобы пригласить контакт.':
    parts.dirty?'Сохраните изменения в CRM, чтобы проверить текст заявки. Выбранный поставщик сохранится.':
    !items.length?'Добавьте и сохраните позиции «К заказу», чтобы отправить заявку.':
    !supplier?'Выберите поставщика и отметьте нужные позиции. Перед отправкой вы увидите текст заявки.':
@@ -1111,7 +1353,7 @@ function telegramSelection(){
 function telegramHistory(){
  $('tg-history').innerHTML=join(parts.book.deliveries,d=>{
    const time=new Date(d.at*1000).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});
-   return `<details><summary><span class="${esc(d.state)}">${esc(tgStates[d.state])}</span> · ${esc(d.name)}
+   return `<details><summary><span class="channel-tag ${channelId(d)}">${channelName(channelId(d))}</span> <span class="${esc(d.state)}">${esc(tgStates[d.state])}</span> · ${esc(d.name)}
     <time>${esc(time)} · Позиций ${d.itemIds.length}</time></summary>
     ${['uncertain','sending'].includes(d.state)?'<p>Уточните получение у поставщика перед повторным заказом.</p>':''}
     <pre>${esc(d.text)}</pre></details>`;
@@ -1133,10 +1375,10 @@ async function loadTelegram(){
    const book=await request({op:'telegramOptions',orderId:ctx.order.id},true);
    if(parts!==ctx||seq!==ctx.tgSeq)return;
    ctx.book=book;
-   const label=!book.enabled?'Telegram недоступен':book.suppliers.length?'Выберите поставщика':'Нет подтверждённых поставщиков';
-   $('tg-supplier').innerHTML=options([['',label],...book.suppliers.map(s=>[s.id,s.name])]);
-   if(last&&book.suppliers.some(s=>s.id===last))$('tg-supplier').value=last;
-   telegramSelection();
+   const current=book.suppliers.find(s=>s.id===last);
+   const preferred=book.suppliers.find(s=>channelId(s)==='telegram')||book.suppliers[0];
+   const initial=current||preferred;
+   selectChannel(ctx.channel||(initial?channelId(initial):book.maxEnabled&&!book.telegramEnabled?'max':'telegram'));
    telegramHistory();
  }catch{
    if(parts===ctx&&seq===ctx.tgSeq)$('tg-hint').textContent='Не удалось загрузить список поставщиков. Нажмите «Обновить».';
@@ -1148,17 +1390,18 @@ async function telegramAction(send){
  if(saving||!parts?.book||parts.dirty||!canChangeParts()||CONFIG.preview)return;
  const orderId=parts.order.id,supplierId=$('tg-supplier').value,itemIds=tgIds();
  const draft=parts.draft;
- if(!supplierId||!itemIds.length||send&&(!draft||draft.supplier.id!==supplierId||draft.selected!==JSON.stringify(itemIds)))return;
+ if(!supplierId||!itemIds.length||send&&(!draft||draft.supplier.id!==supplierId||channelId(draft.supplier)!==parts.channel||draft.selected!==JSON.stringify(itemIds)))return;
  if(itemIds.length>50){tgNotice('Выберите не более 50 позиций.');return;}
  saving=true;partsForm.inert=true;pending();partMessage();
  tgNotice(send?'Проверяем чат и отправляем заявку…':'Готовим текст заявки…','');
  try{
    if(!send){
      const preview=await request({op:'prepareTelegram',orderId,rev:parts.rev,supplierId,itemIds},true);
+     if(preview.supplier.id!==supplierId||channelId(preview.supplier)!==parts.channel)throw new Error();
      $('mat-preview').hidden=true;
      parts.draft={...preview,selected:JSON.stringify(itemIds)};
      $('tg-prepare').hidden=true;
-     $('tg-who').textContent='Получатель · '+preview.supplier.name;
+     $('tg-who').textContent=channelName(parts.channel)+' · '+preview.supplier.name;
      $('tg-text').textContent=preview.text;
      $('tg-review').hidden=false;
      tgNotice();
@@ -1168,7 +1411,7 @@ async function telegramAction(send){
      parts.book.deliveries=[result,...parts.book.deliveries.filter(d=>d.id!==result.id)];
      telegramSelection();
      telegramHistory();
-     if(result.state==='sent')tgNotice('Telegram подтвердил отправку. Получатель — '+result.name+'. После согласования отметьте «Заказано».','success');
+     if(result.state==='sent')tgNotice(channelName(channelId(result))+' · Заявка отправлена. Получатель — '+result.name+'. Ответы появятся в переписке заказа. В групповом чате поставщику нужно ответить именно на сообщение с заявкой.','success');
      else if(result.state==='failed')tgNotice('Не удалось проверить чат. Заявка не отправлена. Попросите владельца проверить поставщика.');
      else tgNotice('Подтверждения пока нет. Обновите историю и уточните получение у поставщика. CRM не будет отправлять заявку повторно.');
    }
@@ -1189,6 +1432,9 @@ async function telegramAction(send){
 }
 $('tg-jump').addEventListener('click',()=>$('tg-box').scrollIntoView({block:'start'}));
 $('tg-refresh').addEventListener('click',loadTelegram);
+for(const button of $('tg-compose').querySelectorAll('[data-channel]')){
+ button.addEventListener('click',()=>{if(!saving)selectChannel(button.dataset.channel);});
+}
 $('tg-supplier').addEventListener('change',()=>{
  parts.selectedSupplier=$('tg-supplier').value;
  telegramSelection();
@@ -1198,17 +1444,519 @@ $('tg-edit').addEventListener('click',()=>{resetTelegram();$('tg-supplier').focu
 $('tg-prepare').addEventListener('click',()=>telegramAction(false));
 $('tg-send').addEventListener('click',()=>telegramAction(true));
 
+// Invitation links are only returned once. Keep them inside this dialog.
+const supplierDialog=$('supplier-dialog');
+let contacts=null;
+function supplierNotice(text='',tone='error'){
+ message($('supplier-feedback'),text,tone);
+ if(text)$('supplier-feedback').scrollIntoView({block:'nearest'});
+}
+function setInviteChannel(channel){
+ const service=contacts.book[channel];
+ contacts.channel=channel;
+ for(const button of $('supplier-editor').querySelectorAll('[data-invite-channel]'))
+   button.setAttribute('aria-pressed',String(button.dataset.inviteChannel===channel));
+ const hint=!service.enabled?channelName(channel)+' отключён. Попросите владельца подключить его в CRM.':
+   !service.canInvite?'Приглашения в '+channelName(channel)+' недоступны. Попросите владельца проверить настройки бота.':'';
+ message($('supplier-connect'),hint,'');
+ $('supplier-create').disabled=!!hint||!$('supplier-name').value.trim();
+}
+function supplierLabel(s,extra=''){
+ return `<div class="supplier-label"><span class="channel-tag ${channelId(s)}">${channelName(s.channel)}</span><strong>${esc(s.name)}</strong>${extra}</div>`;
+}
+function invitationRow(row){
+ const pending=row.status==='pending',link=contacts.links.get(row.id);
+ const phase=pending?'<span class="status ready">Проверить контакт</span>':'<span class="status waiting_parts">Ждём «Старт»</span>';
+ const expiry=row.expiresAt?new Date(row.expiresAt*1000).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'}):'';
+ const detail=pending?`<p>${row.display?'В мессенджере <strong>'+esc(row.display)+'</strong>.':'Имя в мессенджере не указано.'} Сверьте контакт лично с поставщиком перед подтверждением.</p>`:
+   `<p>${expiry?'Ссылка действует до '+esc(expiry)+'. ':''}${link?'Скопируйте её до закрытия окна.':'Если ссылка утеряна, отзовите приглашение и создайте новое.'}</p>`;
+ const action=pending?'<button type="button" class="btn" data-confirm-contact>Подтвердить</button>':
+   link?`<input type="text" readonly aria-label="Одноразовая ссылка" value="${esc(link.url)}">
+      <button type="button" class="btn" data-copy-contact>${link.copied?'Скопировано':'Копировать'}</button>`:'';
+ return `<div class="supplier-card" data-contact="${esc(row.id)}">
+   ${supplierLabel(row,phase)}${detail}
+   <div class="supplier-controls">${action}<button type="button" class="btn" data-cancel-contact>Отозвать</button></div></div>`;
+}
+function renderDirectory(){
+ const {book,parent,links}=contacts;
+ const active=book.suppliers.filter(r=>r.status==='active').sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+ const mine=book.suppliers.filter(r=>r.status==='invited'||r.status==='pending').reverse();
+ for(const id of links.keys())if(!mine.some(r=>r.id===id&&r.status==='invited'))links.delete(id);
+ const choice=parent&&active.find(r=>r.id===contacts.selected);
+ $('supplier-choice').textContent=choice?'Для заявки · '+replyLabel(choice):'';
+ $('supplier-done').textContent=choice?'Выбрать в заявке':'Закрыть';
+ $('supplier-editor').hidden=$('supplier-directory').hidden=false;
+ setInviteChannel(contacts.channel||(!book.telegram.canInvite&&book.max.canInvite?'max':'telegram'));
+ $('supplier-invites').innerHTML=join(mine,invitationRow)||'<p class="quiet">Нет незавершённых приглашений.</p>';
+ $('supplier-active-title').textContent='Подключены · '+active.length;
+ $('supplier-active').innerHTML=join(active,row=>supplierLabel(row))||'<p class="quiet">Пока нет подтверждённых поставщиков.</p>';
+}
+function saveInvitation({name,channel},url){
+ const book=contacts.book;
+ const found=book.suppliers.find(r=>r.status==='invited'&&r.channel===channel&&r.name===name);
+ const bot=book[channel].botUsername;
+ const prefix=(channel==='max'?'https://max.ru/':'https://t.me/')+bot+'?start=';
+ if(!found||typeof bot!=='string'||!/^[a-zA-Z0-9_]{3,64}$/.test(bot)||typeof url!=='string'||!url.startsWith(prefix)||
+   !/^sts_supplier_[A-Za-z0-9_-]{43}$/.test(url.slice(prefix.length)))return false;
+ contacts.links.set(found.id,{url,copied:false});
+ return true;
+}
+async function updateDirectory(body){
+ const ctx=contacts;
+ if(!ctx||ctx.busy||CONFIG.preview)return;
+ const list=body.op==='managerSuppliers',create=body.op==='inviteContact',approve=body.op==='confirmContact';
+ ctx.busy=true;
+ $('supplier-body').inert=true;
+ $('supplier-close').disabled=$('supplier-done').disabled=!list;
+ supplierNotice(list?'Обновляем список…':'Проверяем данные…','');
+ try{
+   const {inviteLink,...next}=await request(body,true);
+   if(contacts!==ctx)return;
+   if(!next.telegram||!next.max||!Array.isArray(next.suppliers))throw new Error();
+   ctx.book=next;
+   let note='',tone='success';
+   if(create){
+     if(saveInvitation(body,inviteLink)){
+       $('supplier-name').value='';
+       note='Одноразовая ссылка готова. Передайте её лично поставщику.';
+     }else{
+       tone='error';note='Не удалось проверить ссылку. Отзовите приглашение и создайте новое.';
+     }
+   }else if(approve){
+     const active=next.suppliers.find(r=>r.id===body.id&&r.status==='active');
+     if(!active)throw new Error();
+     ctx.selected=active.id;
+     note='Поставщик «'+active.name+'» подключён в '+channelName(active.channel)+'.';
+   }else if(!list)note='Приглашение отозвано.';
+   renderDirectory();
+   supplierNotice(note,tone);
+   if(create&&tone==='success')$('supplier-invites').querySelector('[data-copy-contact]')?.closest('.supplier-card').scrollIntoView({block:'nearest'});
+ }catch(e){
+   if(contacts!==ctx)return;
+   supplierNotice(({400:'Проверьте название поставщика и выбранный мессенджер.',
+     403:'Нет доступа к этому приглашению. Обновите список.',
+     404:'Приглашение истекло или отозвано. Обновите список.',
+     409:create?'Такой поставщик или приглашение уже есть в этом мессенджере. Проверьте список.':'Статус приглашения изменился. Обновите список.',
+     429:'Слишком много приглашений. Повторите позднее.',
+     503:'Мессенджер недоступен. Попросите владельца проверить подключение.'})[e.status]||
+     (list?'Не удалось загрузить список. Проверьте соединение и нажмите «Обновить».':'Не удалось проверить результат. Обновите список перед повтором.'));
+ }finally{
+   if(contacts===ctx){
+     ctx.busy=false;
+     $('supplier-body').inert=false;
+     $('supplier-close').disabled=$('supplier-done').disabled=false;
+   }
+ }
+}
+function openSuppliers(parent=null){
+ if(CONFIG.preview||contacts||saving||!data)return;
+ contacts={parent,channel:parent?.channel,links:new Map()};
+ $('supplier-name').value='';
+ $('supplier-editor').hidden=$('supplier-directory').hidden=true;
+ $('supplier-choice').textContent='';
+ $('supplier-done').textContent='Закрыть';
+ supplierDialog.showModal();
+ supplierDialog.scrollTop=0;
+ void updateDirectory({op:'managerSuppliers'});
+}
+function closeSuppliers(){
+ if(!contacts||$('supplier-close').disabled)return;
+ const {parent,book,selected,links}=contacts;
+ if([...links.values()].some(link=>!link.copied)&&!confirm('После закрытия ссылка больше не появится в CRM. Закрыть окно?'))return;
+ const choice=book?.suppliers.find(r=>r.id===selected&&r.status==='active');
+ contacts=null;
+ supplierDialog.close();
+ $('supplier-invites').replaceChildren();
+ $('supplier-active').replaceChildren();
+ $('supplier-name').value='';
+ if(choice&&parent&&parent===parts&&partsDialog.open){
+   parent.channel=choice.channel;
+   parent.selectedSupplier=choice.id;
+   $('mat-preview').hidden=true;
+   void loadTelegram();
+ }
+}
+$('supplier-top').addEventListener('click',()=>openSuppliers());
+$('tg-add-supplier').addEventListener('click',()=>openSuppliers(parts));
+$('supplier-close').addEventListener('click',closeSuppliers);
+$('supplier-done').addEventListener('click',closeSuppliers);
+supplierDialog.addEventListener('cancel',e=>{e.preventDefault();closeSuppliers();});
+$('supplier-name').addEventListener('input',()=>setInviteChannel(contacts.channel));
+for(const button of $('supplier-editor').querySelectorAll('[data-invite-channel]'))
+ button.addEventListener('click',()=>setInviteChannel(button.dataset.inviteChannel));
+$('supplier-create').addEventListener('click',()=>{
+ const name=$('supplier-name').value.trim().replace(/\s+/g,' '),channel=contacts.channel;
+ if(name&&contacts.book[channel].canInvite)void updateDirectory({op:'inviteContact',name,channel});
+});
+$('supplier-refresh').addEventListener('click',()=>updateDirectory({op:'managerSuppliers'}));
+$('supplier-invites').addEventListener('click',async e=>{
+ const ctx=contacts,button=e.target.closest('button');
+ if(!button||!ctx||ctx.busy||CONFIG.preview)return;
+ const card=button.closest('[data-contact]');
+ const row=ctx.book.suppliers.find(r=>r.id===card.dataset.contact);
+ if(!row||row.status==='active')return;
+ if(button.hasAttribute('data-copy-contact')){
+   const link=ctx.links.get(row.id);
+   if(!link)return;
+   try{
+     await navigator.clipboard.writeText(link.url);
+     if(contacts!==ctx||!card.isConnected)return;
+     link.copied=true;
+     button.textContent='Скопировано';
+     supplierNotice('Ссылка скопирована. Когда поставщик нажмёт «Старт», нажмите «Обновить».','success');
+   }catch{
+     if(contacts!==ctx||!card.isConnected)return;
+     supplierNotice('Скопируйте выделенную ссылку вручную.','');
+     card.querySelector('input').select();
+   }
+   return;
+ }
+ const approve=button.hasAttribute('data-confirm-contact');
+ const question=approve?'Контакт в '+channelName(row.channel)+' — '+(row.display||'имя не указано')+'.\n\nВы лично сверили его с поставщиком «'+row.name+'» и подтверждаете получателя заявок?':
+   'Отозвать приглашение «'+row.name+'» в '+channelName(row.channel)+'?';
+ if(confirm(question))void updateDirectory({op:approve?'confirmContact':'cancelContact',id:row.id});
+});
 
-function openMaterialLink(){
+// An order can have several conversations. Never share drafts across recipients.
+const chatDialog=$('chat-dialog'),feed=$('chat-feed'),drafts=new Map();
+let chat=null,summary={orders:[],unassigned:0},summarySeq=0;
+const unreadFor=id=>summary.orders.find(row=>row.orderId===id)?.unread||0;
+const hasReplyDrafts=()=>[...drafts.values()].some(d=>d.text.trim());
+function updateChatBadge(node,id){
+ const n=unreadFor(id);
+ node.hidden=!n;
+ node.textContent=n?'+'+n:'';
+ node.setAttribute('aria-label','Новых ответов — '+n);
+}
+function renderInbox(){
+ const total=summary.orders.reduce((n,row)=>n+row.unread,0);
+ $('inbox').hidden=CONFIG.preview||section!=='orders'||!total&&!summary.unassigned;
+ for(const node of $('rows').querySelectorAll('[data-replies]'))updateChatBadge(node,node.dataset.replies);
+ if($('inbox').hidden)return;
+ $('inbox-title').textContent=['Ответы поставщиков',total?'Новых '+total:'',summary.unassigned?'Без привязки '+summary.unassigned:''].filter(Boolean).join(' · ');
+ if($('inbox-list').hidden)return;
+ const byId=new Map(data.orders.map(o=>[o.id,o]));
+ const links=join(summary.orders.filter(r=>r.unread),r=>{
+   const order=byId.get(r.orderId);
+   if(!order)return '';
+   return `<button type="button" class="link-row" data-inbox="${esc(order.id)}">
+     <span class="cut">№ ${esc(orderNumber(order))} · ${esc(order.vehicle)}</span><span class="chat-count">${esc(r.unread)}</span>${arrow}</button>`;
+ });
+ $('inbox-list').innerHTML=links+(summary.unassigned?
+   '<p class="quiet" id="inbox-help">Для ответов без привязки откройте нужный заказ и выберите «Переписка с поставщиками» → «Без привязки».</p>':'');
+}
+async function refreshInbox(){
+ if(CONFIG.preview||document.hidden||!data)return;
+ const seq=++summarySeq;
+ try{
+   const next=await request({op:'chatSummary'},true);
+   if(seq!==summarySeq||!Array.isArray(next.orders))return;
+   if(JSON.stringify(next)!==JSON.stringify(summary)){summary=next;renderInbox();}
+   if(parts?.order)updateChatBadge($('mat-chat-count'),parts.order.id);
+   if(edits.get(orderForm)?.base)updateChatBadge($('order-chat-count'),edits.get(orderForm).id);
+ }catch{ /* Keep the last known badges on a transient connection error. */ }
+}
+$('inbox-toggle').addEventListener('click',()=>{
+ $('inbox-list').hidden=!$('inbox-list').hidden;
+ $('inbox-toggle').setAttribute('aria-expanded',String(!$('inbox-list').hidden));
+ renderInbox();
+});
+$('inbox-list').addEventListener('click',e=>{
+ const id=e.target.closest('[data-inbox]')?.dataset.inbox;
+ const order=data.orders.find(o=>o.id===id);
+ if(order&&!saving){openOrder(id);openChat(order);}
+});
+function replyLabel(m){return channelName(channelId(m))+' · '+m.name;}
+function updateOrderPreview(orderId,result){
+ if(edits.get(orderForm)?.id!==orderId)return;
+ const last=result.messages.findLast(m=>m.direction==='in')||result.messages.at(-1);
+ const hint=!result.active?'Заказ закрыт · Просмотр истории':result.unassigned.length?'Есть ответы без привязки. Откройте переписку для проверки.':'Telegram и MAX · Начните с заявки на материалы';
+ $('order-chat-text').textContent=last?replyLabel(last)+' · '+(last.direction==='in'?'':'Вы → ')+last.text:hint;
+}
+async function loadOrderPreview(){
+ const ctx=edits.get(orderForm);
+ if(!ctx?.base||CONFIG.preview||ctx.previewLoading||document.hidden)return;
+ ctx.previewLoading=true;
+ try{
+   const result=await request({op:'orderChat',orderId:ctx.id},true);
+   if(ctx===edits.get(orderForm)&&!chat)updateOrderPreview(ctx.id,result);
+ }catch{
+   if(ctx===edits.get(orderForm)&&!chat)$('order-chat-text').textContent='Откройте переписку, чтобы обновить ответы.';
+ }finally{ctx.previewLoading=false;}
+}
+function startOrderPreview(order){
+ $('order-chat').hidden=!order||CONFIG.preview;
+ $('order-chat-text').textContent='';
+ if(order&&!CONFIG.preview){
+   updateChatBadge($('order-chat-count'),order.id);
+   $('order-chat-text').textContent='Загружаем переписку…';
+   void loadOrderPreview();
+ }
+}
+function currentSupplier(){
+ return chat?.result?.suppliers.find(s=>s.id===chat.selected);
+}
+function draftKey(){return JSON.stringify([chat.order.id,chat.selected]);}
+function updateCompose(){
+ const value=$('chat-text').value;
+ const supplier=currentSupplier();
+ $('chat-length').textContent=value.length+' / 2500';
+ $('chat-send').disabled=!value.trim()||!supplier?.enabled||!chat.result?.active||chat.loose||chat.busy||CONFIG.preview;
+}
+function chatFeedback(text='',tone='error'){
+ message($('chat-result'),text,tone);
+}
+function setChatBusy(busy){
+ chat.busy=busy;
+ saving=busy;
+ pending();
+ for(const id of ['chat-close','chat-refresh','chat-loose','chat-supplier','chat-start','chat-text'])$(id).disabled=busy;
+ feed.inert=busy;
+ updateCompose();
+}
+function renderConversation(reset=false){
+ const ctx=chat,{order,result}=ctx;
+ const old=ctx.selected;
+ if(!result.suppliers.some(s=>s.id===old)){
+   const first=result.messages.find(m=>m.unread)||result.messages.at(-1);
+   ctx.selected=result.suppliers.find(s=>s.id===first?.supplierId)?.id||result.suppliers[0]?.id||'';
+ }
+ const supplier=currentSupplier(),looseCount=result.unassigned.length;
+ if(!looseCount)ctx.loose=false;
+ else if(!supplier)ctx.loose=true;
+ const available=!!supplier&&supplier.enabled&&result.active&&!ctx.loose;
+ const unread=new Map();
+ for(const m of result.messages)if(m.unread)unread.set(m.supplierId,(unread.get(m.supplierId)||0)+1);
+ const select=$('chat-supplier');
+ const list=options(result.suppliers.map(s=>[s.id,replyLabel(s)+(unread.has(s.id)?' · +'+unread.get(s.id):'')]));
+ if(ctx.list!==list){select.innerHTML=list;ctx.list=list;}
+ select.value=ctx.selected;
+ $('chat-tools').hidden=!supplier;
+ select.hidden=!supplier;
+ $('chat-loose').hidden=!looseCount;
+ $('chat-loose').textContent=ctx.loose&&supplier?'← К диалогу':'Без привязки · '+looseCount;
+ $('chat-loose').setAttribute('aria-pressed',String(ctx.loose));
+ const panel=ctx.loose?'unassigned':ctx.selected;
+ const switched=reset||panel!==ctx.panel;
+ ctx.panel=panel;
+ if(switched){chatFeedback();$('chat-jump').hidden=true;}
+ $('chat-compose').hidden=!available;
+ $('chat-start').hidden=!!supplier||!result.active;
+ if(available){
+   const key=channelId(supplier),service=channelName(key);
+   $('chat-channel').className='channel-tag '+key;
+   $('chat-channel').textContent=service;
+   $('chat-recipient').textContent=supplier.name+' · № '+orderNumber(order);
+   $('chat-send').textContent='Отправить в '+service;
+   $('chat-send').classList.toggle('max',key==='max');
+   if(switched)$('chat-text').value=drafts.get(draftKey())?.text||'';
+   updateCompose();
+ }
+ const info=ctx.loose?'Без привязки · '+looseCount+'. Нет номера или у поставщика несколько заказов. Ответы могут относиться к любому заказу. '+(result.active?'Проверьте номер перед привязкой.':'Заказ закрыт. Доступен только просмотр.'):
+   !result.active?'Заказ закрыт. Доступен только просмотр.':
+   supplier&&!supplier.enabled?'Контакт недоступен. Переписка сохранена для просмотра.':'';
+ message($('chat-info'),info,'');
+ const messages=ctx.loose?result.unassigned:result.messages.filter(m=>m.supplierId===ctx.selected);
+ const content=JSON.stringify([panel,messages,result.active]);
+ if(content===ctx.content&&!switched)return;
+ ctx.content=content;
+ const stick=feed.scrollHeight-feed.scrollTop-feed.clientHeight<45,scroll=feed.scrollTop;
+ let prevDay='';
+ const firstUnread=messages.find(m=>m.unread);
+ const last=messages.at(-1)?.id;
+ feed.innerHTML=join(messages,m=>{
+   const date=new Date(m.at*1000),day=date.toLocaleDateString('ru-RU',{dateStyle:'long'});
+   const time=date.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+   const dayLabel=day===prevDay?'':`<div class="chat-day">${esc(day)}</div>`;
+   prevDay=day;
+   const incoming=m.direction==='in';
+   const label=incoming?replyLabel(m):'Вы · '+channelName(channelId(m));
+   const canAssign=ctx.loose&&result.active;
+   return dayLabel+`<div class="chat-line ${incoming?'in':'out'} ${m.unread?'unread':''}" data-message="${esc(m.id)}">
+    <b>${esc(label)}</b><p>${esc(m.text)}</p>
+    <small class="${esc(m.state)}">${incoming?'':esc(tgStates[m.state]||'')+' · '}${esc(time)}</small>
+    ${canAssign?`<button type="button" data-assign="${esc(m.id)}" class="btn">Привязать к № ${esc(orderNumber(order))}</button>`:''}</div>`;
+ })||`<div class="empty"><h2>Пока нет сообщений</h2><p class="quiet">${!supplier&&result.active?'Начните с заявки поставщику в Telegram или MAX. Ответы появятся в этом заказе.':'Здесь будет история переписки.'}</p></div>`;
+ if(switched&&firstUnread&&!ctx.loose)feed.querySelector('.unread')?.scrollIntoView({block:'start'});
+ else if(switched||stick)feed.scrollTop=ctx.loose&&switched?0:feed.scrollHeight;
+ else{feed.scrollTop=scroll;if(last!==ctx.last)$('chat-jump').hidden=false;}
+ ctx.last=last;
+ scheduleRead();
+}
+let readTimer;
+function scheduleRead(){
+ clearTimeout(readTimer);
+ readTimer=setTimeout(markVisibleReplies,650);
+}
+async function markVisibleReplies(){
+ const ctx=chat;
+ if(!ctx?.result||ctx.loose||ctx.reading||ctx.busy||document.hidden||!chatDialog.open||!document.hasFocus())return;
+ const view=feed.getBoundingClientRect();
+ const ids=[...feed.querySelectorAll('.in.unread')].filter(el=>{
+   const rect=el.getBoundingClientRect();
+   return Math.min(rect.bottom,view.bottom,window.innerHeight)-Math.max(rect.top,view.top,0)>24;
+ }).map(el=>el.dataset.message).slice(0,200);
+ if(!ids.length)return;
+ ctx.reading=true;
+ try{
+   await request({op:'readReplies',orderId:ctx.order.id,ids},true);
+   if(chat===ctx){
+     for(const m of ctx.result.messages)if(ids.includes(m.id))m.unread=false;
+     renderConversation();
+   }
+   void refreshInbox();
+ }catch{ /* Keep unread markers when the acknowledgement was not saved. */ }
+ finally{ctx.reading=false;}
+}
+async function refreshConversation(){
+ const ctx=chat;
+ if(!ctx||ctx.busy||ctx.loading||document.hidden)return;
+ ctx.loading=true;
+ const seq=++ctx.seq;
+ try{
+   const next=await request({op:'orderChat',orderId:ctx.order.id},true);
+   if(chat!==ctx||seq!==ctx.seq||document.hidden)return;
+   ctx.result=next;
+   if(ctx.offline){chatFeedback();ctx.offline=false;}
+   updateOrderPreview(ctx.order.id,next);
+   renderConversation();
+   scheduleRead();
+ }catch(e){
+   if(chat!==ctx||seq!==ctx.seq)return;
+   ctx.offline=true;
+   if(!ctx.result)feed.replaceChildren();
+   chatFeedback('Не удалось обновить переписку. Проверьте соединение и нажмите «Обновить».');
+ }finally{if(chat===ctx&&seq===ctx.seq)ctx.loading=false;}
+}
+function openChat(order){
+ if(!order||CONFIG.preview||saving||chat)return;
+ chat={order,seq:0};
+ $('chat-title').textContent='Переписка · № '+orderNumber(order);
+ $('chat-vehicle').textContent=order.vehicle;
+ for(const id of ['chat-tools','chat-info','chat-compose','chat-start','chat-jump'])$(id).hidden=true;
+ $('chat-text').value='';
+ chatFeedback();
+ feed.textContent='Загружаем переписку…';
+ chatDialog.showModal();
+ void refreshConversation();
+}
+function closeChat(){
+ if(!chat||chat.busy)return;
+ chat=null;
+ clearTimeout(readTimer);
+ chatDialog.close();
+ void refreshInbox();
+}
+async function bindReply(id){
+ const ctx=chat;
+ if(!ctx?.loose||ctx.busy||!ctx.result.active||CONFIG.preview)return;
+ const m=ctx.result.unassigned.find(row=>row.id===id);
+ if(!m)return;
+ if(!confirm('Привязать ответ от «'+replyLabel(m)+'» к заказу № '+orderNumber(ctx.order)+' · '+ctx.order.vehicle+'?\n\n'+m.text.slice(0,220)))return;
+ ctx.seq++;ctx.loading=false;
+ setChatBusy(true);
+ try{
+   await request({op:'assignReply',orderId:ctx.order.id,id},true);
+   ctx.loose=false;ctx.selected=m.supplierId;
+   void refreshInbox();
+ }catch(e){
+   chatFeedback(e.status===409?'Ответ уже привязан. Обновите переписку.':'Не удалось привязать ответ. Проверьте переписку перед повтором.');
+ }finally{setChatBusy(false);void refreshConversation();}
+}
+async function sendReply(){
+ const ctx=chat,supplier=currentSupplier();
+ if(!ctx||ctx.busy||ctx.loose||!ctx.result?.active||!supplier?.enabled||CONFIG.preview)return;
+ const key=draftKey(),value=$('chat-text').value,text=value.trim();
+ if(!text||text.length>2500)return;
+ const draft=drafts.get(key);
+ const nonce=draft?.text===value&&draft.nonce||uuid();
+ drafts.set(key,{text:value,nonce});
+ ctx.seq++;ctx.loading=false;
+ setChatBusy(true);
+ chatFeedback('Отправляем в '+channelName(channelId(supplier))+'…','');
+ let feedback='',tone='error';
+ try{
+   const result=await request({op:'sendReply',orderId:ctx.order.id,supplierId:supplier.id,text,nonce},true);
+   if(result.state==='sent'){
+     drafts.delete(key);
+     $('chat-text').value='';
+     feedback='Сообщение отправлено.';tone='success';
+   }else if(result.state==='failed'){
+     drafts.set(key,{text:value});
+     feedback='Сообщение не отправлено. Проверьте доступность получателя.';
+   }else{
+     feedback='Доставка не подтверждена. Проверьте историю и уточните получение у поставщика. Повтора не будет.';
+   }
+ }catch(e){
+   feedback=({400:'Проверьте текст. Уберите ссылки, контакты и конфиденциальные данные.',
+     403:'Контакт недоступен. Проверьте получателя.',
+     409:'Данные изменились или сообщение уже отправляли. Проверьте историю.',
+     413:'Сократите сообщение до 2500 символов.',
+     429:'Слишком много сообщений. Подождите и проверьте историю.'})[e.status]||
+     'Не удалось подтвердить отправку. Сверьте историю. При повторном нажатии проверим ту же отправку.';
+ }finally{
+   setChatBusy(false);
+   chatFeedback(feedback,tone);
+   void refreshConversation();
+ }
+}
+$('order-chat').addEventListener('click',()=>openChat(edits.get(orderForm)?.base));
+$('mat-chat').addEventListener('click',()=>openChat(parts?.order));
+$('chat-close').addEventListener('click',closeChat);
+chatDialog.addEventListener('cancel',e=>{e.preventDefault();closeChat();});
+$('chat-refresh').addEventListener('click',refreshConversation);
+$('chat-supplier').addEventListener('change',e=>{
+ chat.selected=e.target.value;chat.loose=false;renderConversation(true);
+});
+$('chat-loose').addEventListener('click',()=>{
+ if(!chat.selected)return;
+ chat.loose=!chat.loose;renderConversation(true);
+});
+$('chat-start').addEventListener('click',()=>{
+ const order=chat.order;
+ closeChat();
+ if(!partsDialog.open)openMaterials(order);
+ else if(!$('tg-box').hidden)$('tg-box').scrollIntoView({block:'start'});
+});
+$('chat-text').addEventListener('input',e=>{
+ const key=draftKey();
+ if(e.target.value)drafts.set(key,{text:e.target.value});
+ else drafts.delete(key);
+ updateCompose();chatFeedback();
+});
+$('chat-send').addEventListener('click',sendReply);
+feed.addEventListener('click',e=>{
+ const target=e.target.closest('[data-assign]');
+ if(target)void bindReply(target.dataset.assign);
+});
+feed.addEventListener('scroll',()=>{
+ if(feed.scrollHeight-feed.scrollTop-feed.clientHeight<45)$('chat-jump').hidden=true;
+ scheduleRead();
+});
+$('chat-jump').addEventListener('click',()=>{feed.scrollTop=feed.scrollHeight;});
+function watchChat(){
+ if(document.hidden||CONFIG.preview||!data)return;
+ if(chat)void refreshConversation();
+ else if($('order-dialog').open&&!partsDialog.open)void loadOrderPreview();
+ void refreshInbox();
+}
+document.addEventListener('visibilitychange',watchChat);
+window.addEventListener('focus',scheduleRead);
+setInterval(watchChat,12000);
+
+function openActionLink(){
+ if(!data||edits.size||contacts||!['#materials','#suppliers'].includes(location.hash))return;
+ const suppliers=location.hash==='#suppliers';
  history.replaceState(history.state,'','#orders');
- openMaterials();
+ if(suppliers)openSuppliers();
+ else openMaterials();
 }
 window.addEventListener('hashchange',()=>{
  navigate();
- if(location.hash==='#materials'&&data&&!edits.size)openMaterialLink();
+ openActionLink();
 });
 window.addEventListener('beforeunload',event=>{
- if([...edits.values()].some(e=>e.dirty)){event.preventDefault();event.returnValue=true;}
+ if([...edits.values()].some(e=>e.dirty)||hasReplyDrafts()||chat?.busy){event.preventDefault();event.returnValue=true;}
 });
 window.addEventListener('pageshow',e=>{if(e.persisted){document.body.hidden=true;edits.clear();location.reload();}});
 $('account').textContent=CURRENT_USER.name;

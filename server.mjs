@@ -89,7 +89,7 @@ const server=http.createServer(async(req,res)=>{
    }
    if(req.method!=='POST'&&size)return end(res,400)
    const headers=new Headers()
-   for(const name of ['x-telegram-bot-api-secret-token','cookie','x-panel','x-sts-user','x-since','authorization','origin','sec-fetch-site','content-type']){
+   for(const name of ['x-telegram-bot-api-secret-token','x-max-bot-api-secret','cookie','x-panel','x-sts-user','x-since','authorization','origin','sec-fetch-site','content-type']){
      if(req.headers[name])headers.set(name,req.headers[name])
    }
    const ip=req.headers['cf-connecting-ip']||req.headers['x-forwarded-for']?.split(',').at(-1).trim()

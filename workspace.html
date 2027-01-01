@@ -888,9 +888,15 @@ button.vehicle-item:focus-visible{outline:3px solid var(--blue);outline-offset:-
 #suppliers h2{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
 #suppliers .panel-body{display:grid;gap:14px}
 #suppliers .notice,#suppliers .form-feedback{margin:0}
-#supplier-form,.supplier-link-row{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
-#supplier-form .field{flex:1 1 158px}
-#supplier-form .supplier-company,.supplier-link-row .field{flex:2 1 242px}
+#supplier-form,.supplier-link-row,#max-connect-form,#supplier-correspondence{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+#supplier-form .field{flex:1 1 145px}
+#supplier-form .supplier-company,.supplier-link-row .field,#max-connect-form .field{flex:2 1 228px}
+#max-connect-form{padding:14px;background:var(--bluebg);border-radius:11px}
+#max-connect-form p{flex-basis:100%;margin:0;color:var(--blue);font-size:13px}
+#supplier-correspondence{align-items:center;padding-top:12px;border-top:1px solid var(--line)}
+#supplier-tip{flex:1 1 380px;margin:0}
+.supplier-service{display:inline-block;font-size:12px;font-weight:700;vertical-align:middle;border-radius:6px;padding:3px 8px;margin-right:8px;color:var(--blue);background:var(--bluebg)}
+.supplier-service.max{color:#fff;background:#6042bb}
 #supplier-form button{flex:0 1 auto}
 #supplier-mode-hint,#supplier-check-note,#supplier-invite p,#supplier-list small{font-size:13px;color:var(--muted);margin:0}
 #supplier-mode-hint{flex:1 0 100%}
@@ -909,7 +915,7 @@ button.vehicle-item:focus-visible{outline:3px solid var(--blue);outline-offset:-
   #suppliers .panel-heading{padding:16px 14px 12px;gap:9px}
   #suppliers .panel-body{padding:0 14px 16px}
   #supplier-form .field,#supplier-form button,.supplier-link-row button,.supplier-actions{flex:1 1 100%}
-  #supplier-form button,.supplier-link-row button{width:100%}
+  #supplier-form button,.supplier-link-row button,#max-connect-form button,#supplier-correspondence .button{width:100%}
   .supplier-actions .button{flex:1 0 auto;white-space:nowrap}
   .supplier-item{align-items:start}
   #supplier-list{max-height:58dvh}
@@ -1359,16 +1365,27 @@ button.vehicle-item:focus-visible{outline:3px solid var(--blue);outline-offset:-
 <section id="section-access" data-view="access" class="section-stack" hidden aria-label="Настройки и доступ">
 <div class="panel" id="suppliers" hidden role="region" aria-labelledby="supplier-heading">
   <div class="panel-heading">
-    <div><h2 id="supplier-heading">Поставщики Telegram</h2>
+    <div><h2 id="supplier-heading">Поставщики Telegram и MAX</h2>
       <p id="supplier-bot">Загружаем справочник…</p>
     </div>
     <button class="button" type="button" id="supplier-refresh">Обновить</button>
   </div>
   <div class="panel-body">
     <div class="notice warn" id="supplier-unavailable" hidden></div>
+    <form id="max-connect-form" autocomplete="off" method="post" hidden>
+      <div class="field"><label for="max-token">Токен бота MAX</label>
+        <input id="max-token" type="password" required autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="max-token-hint" placeholder="Вставьте токен">
+      </div>
+      <button id="max-connect" class="button" type="submit">Подключить MAX</button>
+      <p id="max-token-hint">Возьмите токен бота на платформе MAX для партнёров. Если бот уже настроен на сервере, повторно вводить токен не нужно.</p>
+    </form>
+    <div id="max-feedback" class="form-feedback" role="status" hidden></div>
     <form id="supplier-form" autocomplete="off" hidden>
       <div class="field supplier-company"><label for="supplier-name">Поставщик</label>
         <input id="supplier-name" required maxlength="120" placeholder="Название компании или имя">
+      </div>
+      <div class="field"><label for="supplier-channel">Мессенджер</label>
+        <select id="supplier-channel"><option value="telegram">Telegram</option><option value="max">MAX</option></select>
       </div>
       <div class="field" id="supplier-method-wrap"><label for="supplier-method">Подключение</label>
         <select id="supplier-method"><option value="link">По ссылке</option><option value="chat">По ID чата</option></select>
@@ -1386,12 +1403,15 @@ button.vehicle-item:focus-visible{outline:3px solid var(--blue);outline-offset:-
         </div>
         <button type="button" class="button" id="supplier-copy">Скопировать ссылку</button>
       </div>
-      <p>Скопируйте ссылку до перезагрузки страницы и передайте только этому поставщику. Она действует 24 часа. Попросите его нажать «Запустить» (Start) в Telegram. Затем нажмите «Обновить» и проверьте чат.</p>
+      <p>Скопируйте ссылку до перезагрузки страницы и передайте только этому поставщику. Она действует 24 часа. Попросите его открыть ссылку и запустить бота в <span id="supplier-invite-channel"></span>. Затем нажмите «Обновить» и проверьте чат.</p>
     </div>
     <div id="supplier-feedback" class="form-feedback" role="status" hidden></div>
     <p id="supplier-check-note" hidden>Сверьте название и ID чата с поставщиком по известному вам контакту. После вашего подтверждения менеджер сможет отправлять заявки в этот чат.</p>
     <div id="supplier-list" role="list" aria-label="Справочник поставщиков"></div>
-    <p class="small muted" id="supplier-tip" hidden>Для переписки создайте отдельную группу с менеджером и поставщиком, добавьте бота и подключите группу по ID. Ответы остаются в Telegram и в CRM не передаются.</p>
+    <div id="supplier-correspondence">
+      <p class="small muted" id="supplier-tip">Попросите поставщика выбрать «Ответить» на конкретной заявке. Так ответ автоматически попадёт в карточку нужного заказа. Менеджер может продолжить переписку прямо в CRM.</p>
+      <a class="button" href="/manager" target="_blank" rel="noopener">Переписка по заказам</a>
+    </div>
   </div>
 </div>
 <div class="panel"><div class="panel-heading"><div><h2>Одна система, разные права</h2><p>Сервер проверяет роль для каждого запроса</p></div></div><div class="panel-body"><div class="split-note"><div class="role-card"><div class="eyebrow">ВЛАДЕЛЕЦ</div><h3>Управление и финансовый результат</h3><ul><li>Все рабочие разделы и заказы</li><li>Смета, фактическая себестоимость и отклонения</li><li>План, цель и прогноз чистой прибыли</li><li>Управление учётными записями</li></ul></div><div class="role-card"><div class="eyebrow">МЕНЕДЖЕР</div><h3>Отдельный кабинет менеджера</h3><ul><li>Клиенты и контакты</li><li>Заказы всех шести направлений</li><li>Машины, работы, статусы и сроки</li><li>Заявки и получение материалов без цен</li></ul><a class="button" id="manager-link" href="/manager" target="_blank" rel="noopener">Открыть кабинет менеджера ↗</a></div></div><div class="notice" style="margin:18px 0 0">Менеджеру нужен отдельный логин с ролью «Менеджер». Адрес входа — /manager. Цены, себестоимость, платежи и отчёты закрыты. Контакты, описание работ, этапы, названия и единицы материалов общие. Указывайте расходы только в финансовых полях.</div><div id="access-management" class="section-footer">Настройки учётных записей загружаются отдельно от рабочих данных.</div></div></div><div class="panel"><div class="panel-heading"><div><h2>База CRM и резервная копия</h2><p>Хранение заказов и перенос прежних записей</p></div></div><div class="panel-body"><div class="notice">Заказы и расходы хранятся в CRM. После сохранения изменений себестоимость пересчитывается в заказе и общем отчёте. Обмен с Google Таблицами отключён.</div><div class="order-tools"><button id="backup-download" type="button" class="button" data-owner>Скачать резервную копию</button></div><div id="backup-feedback" class="form-feedback" role="status" hidden></div><form id="legacy-import-form" class="form-section"><h3>Перенос прежних заказов</h3><p class="field-hint">Выберите подготовленный JSON-файл. Перед переносом увидите количество клиентов, заказов и материалов. Импорт доступен только в пустую рабочую базу.</p><div class="field" style="margin-top:16px"><label for="legacy-import-file">Файл переноса</label><input id="legacy-import-file" type="file" accept=".json,application/json"><span class="help">Формат sts-legacy-import-v1, размер до 500 КБ. Проверка файла сама по себе не меняет базу.</span></div><div id="legacy-import-preview" class="notice" hidden style="margin-top:16px"></div><div id="legacy-import-feedback" class="form-feedback" role="status" hidden></div><div class="form-actions"><button id="legacy-import-submit" type="submit" class="button primary" disabled>Импортировать в общую базу</button></div></form><form id="legacy-addendum-form" class="form-section" hidden><h3>Примечания и записи прежней CRM</h3><p class="field-hint">Добавьте найденные при сверке примечания, обращения клиентов и закупочные позиции. Цены заказов, оплаты и сохранённый план не заменяются.</p><div class="field" style="margin-top:16px"><label for="legacy-addendum-file">Файл с дополнениями</label><input id="legacy-addendum-file" type="file" accept=".json,application/json"><span class="help">Подготовленный JSON-файл, до 500 КБ. Сначала проверьте состав; выбор файла не меняет общую базу.</span></div><div id="legacy-addendum-preview" class="notice" hidden style="margin-top:16px"></div><div id="legacy-addendum-feedback" class="form-feedback" role="status" hidden></div><div class="form-actions"><button id="legacy-addendum-submit" type="submit" class="button primary" disabled>Записать дополнение</button></div></form></div></div></section>
@@ -2200,7 +2220,7 @@ window.addEventListener('hashchange',()=>{
   }
 });
 const titles={production:['Производство','Выберите направление и ракурс.'],overview:['Обзор предприятия','Статусы заказов и план на месяц.'],directions:['Работа по направлениям','Клиенты, машины и заказы — без повторного ввода данных.'],clients:['Клиенты и обращения','Одна карточка клиента связывает контакты, примечания и все его заказы.'],purchases:['Закупки и материалы','Позиции, сроки и готовность материалов по каждому заказу.'],costing:['Себестоимость заказов','Суммы обновляются после сохранения заказа, материалов или сверки в CRM.'],plan:['План прибыли','Объёмы работ, затраты и цель на выбранный месяц.'],agents:['Рабочие агенты','Поручения на подбор материалов с привязкой к заказу.'],access:['Настройки и доступ','Сотрудники, общая база и резервная копия.']};
-function navigate(section,showOrders=false){if(!titles[section])return;if(['costing','plan','access'].includes(section)&&CURRENT_USER.role!=='owner')return;state.section=section;document.body.dataset.current=section;document.querySelectorAll('[data-view]').forEach(x=>x.hidden=x.dataset.view!==section);document.querySelectorAll('.nav-button').forEach(x=>{if(x.dataset.section===section)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});$('page-title').textContent=titles[section][0];$('page-description').textContent=titles[section][1];
+function navigate(section,showOrders=false){if(!titles[section])return;if(section!=='access'&&$('max-token'))$('max-token').value='';if(['costing','plan','access'].includes(section)&&CURRENT_USER.role!=='owner')return;state.section=section;document.body.dataset.current=section;document.querySelectorAll('[data-view]').forEach(x=>x.hidden=x.dataset.view!==section);document.querySelectorAll('.nav-button').forEach(x=>{if(x.dataset.section===section)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});$('page-title').textContent=titles[section][0];$('page-description').textContent=titles[section][1];
   showFloor(section==='production');
   if(['costing','access'].includes(section)){
     if(location.hash!=='#'+section&&!(section==='access'&&location.hash==='#suppliers'))history.replaceState(history.state,'','#'+section);
@@ -2265,7 +2285,7 @@ function empty(title,text,action=''){return `<div class="empty"><span class="emp
 const metricIcons={'Активные заказы':'directions','Ждут материалы':'purchases','Завершено за месяц':'ready','Выручка по завершённым':'money','Клиентов в общей базе':'clients','Смета / уточнение':'costing','Заказано':'directions','Получено':'purchases','Без цены':'alert','Всего заказов':'directions','Подтверждено':'ready','Нужна проверка':'alert','Перерасход':'money'};
 function metric(label,value,note='',tone='',filter=''){const tag=filter?'button':'div';return `<${tag} class="metric${filter?' metric-action':''}"${filter?' type="button" data-order-filter="'+esc(filter)+'"':''}>${workshopIcon(metricIcons[label]||"overview")}<div class="metric-label">${esc(label)}</div><div class="metric-value ${esc(tone)}">${esc(value)}</div><div class="metric-note">${esc(note)}</div></${tag}>`;}
 function formBusy(form,busy){form.querySelectorAll('button[type=submit]').forEach(x=>{x.disabled=busy||!canEdit();if(busy){x.dataset.oldLabel=x.textContent;x.textContent='Сохранение…';}else if(x.dataset.oldLabel){x.textContent=x.dataset.oldLabel;delete x.dataset.oldLabel;}});form.setAttribute('aria-busy',String(busy));}
-async function request(path,body){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),25000);try{const response=await fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Panel':'sts','X-STS-User':CURRENT_USER.id},body:JSON.stringify(body),signal:controller.signal});let data;try{data=await response.json();}catch{data={};}if(!response.ok){const error=new Error(({400:'Проверьте обязательные поля, даты и суммы. Сервер не принял запись.',401:'Сессия истекла. Войдите в систему снова.',403:'Для этого действия недостаточно прав.',404:'Запись больше недоступна. Обновите общую базу.',409:'База изменилась на другом устройстве. Ваш ввод сохранён.',413:'Достигнут допустимый размер данных.',429:'Слишком много запросов. Подождите немного и повторите.',503:'Сервис временно недоступен. Данные не подтверждены.'})[response.status]||'Сервер не подтвердил действие. Повторите попытку.');error.status=response.status;throw error;}return data;}catch(error){if(!error.status)error.message='Не удалось получить подтверждение от сервера. Ввод сохранён. Повторите запрос — дублирование записи защищено.';throw error;}finally{clearTimeout(timer);}}
+async function request(path,body){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),body?.op==='connectMax'?90000:25000);try{const response=await fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Panel':'sts','X-STS-User':CURRENT_USER.id},body:JSON.stringify(body),signal:controller.signal});let data;try{data=await response.json();}catch{data={};}if(!response.ok){const error=new Error(({400:'Проверьте обязательные поля, даты и суммы. Сервер не принял запись.',401:'Сессия истекла. Войдите в систему снова.',403:'Для этого действия недостаточно прав.',404:'Запись больше недоступна. Обновите общую базу.',409:'База изменилась на другом устройстве. Ваш ввод сохранён.',413:'Достигнут допустимый размер данных.',429:'Слишком много запросов. Подождите немного и повторите.',503:'Сервис временно недоступен. Данные не подтверждены.'})[response.status]||'Сервер не подтвердил действие. Повторите попытку.');error.status=response.status;throw error;}return data;}catch(error){if(!error.status)error.message='Не удалось получить подтверждение от сервера. Ввод сохранён. Повторите запрос — дублирование записи защищено.';throw error;}finally{clearTimeout(timer);}}
 function verifyData(data){if(!data||!Number.isInteger(data.rev)||!Array.isArray(data.clients)||!Array.isArray(data.orders)||!Array.isArray(data.materials))throw new Error('Сервер вернул неполные данные. Обновите страницу позднее.');}
 function floorMessage(){
   if(state.floorOffline)return state.data?'Данные устарели':'Нет данных';
@@ -3233,15 +3253,20 @@ function loadAccess(){
   void supplierRequest({op:'listSuppliers'},true);
   if(location.hash==='#suppliers'&&!state.suppliers)requestAnimationFrame(()=>panel.scrollIntoView({block:'start'}));
 }
+function supplierChannel(row){
+  return row.channel==='max'?'MAX':'Telegram';
+}
 function supplierMethod(){
-  const direct=$('supplier-method').value==='chat';
+  const max=$('supplier-channel').value==='max';
+  const direct=!max&&$('supplier-method').value==='chat';
+  $('supplier-method-wrap').hidden=max||!state.telegramInvite;
   $('supplier-chat-wrap').hidden=!direct;
   $('supplier-chat').disabled=!direct;
   $('supplier-chat').required=direct;
   $('supplier-submit').textContent=direct?'Проверить чат':'Создать ссылку';
   $('supplier-mode-hint').textContent=direct?
     'Для личного чата поставщик должен сначала запустить бота. Для группы добавьте в неё бота и введите ID группы со знаком минус.':
-    'Для личного чата передайте поставщику одноразовую ссылку. Когда он запустит бота, обновите список и подтвердите получателя.';
+    'Передайте поставщику одноразовую ссылку для личного чата в '+(max?'MAX':'Telegram')+'. Когда он запустит бота, обновите список и подтвердите получателя.';
 }
 function supplierAddress(row){
   const kind=row.chatType==='private'?'Личный чат':'Группа';
@@ -3250,12 +3275,12 @@ function supplierAddress(row){
 function supplierRow(row,enabled){
   const active=row.status==='active',pending=row.status==='pending';
   const details=row.status==='invited'?'Ссылка действует до '+timeText(row.expiresAt)+' МСК':supplierAddress(row);
-  const badge=active?'Подключён':pending?'Ждёт подтверждения':'Ждём запуска бота';
+  const badge=active?(enabled?'Подключён':'Канал отключён'):pending?'Ждёт подтверждения':'Ждём запуска бота';
   const approve=pending&&enabled?'<button type="button" class="button primary" data-supplier-op="approveSupplier">Подтвердить</button>':'';
   return `<div class="supplier-item" role="listitem" data-supplier-id="${esc(row.id)}">
-    <div class="supplier-identity"><b>${esc(row.name)}</b><small>${esc(details)}</small></div>
+    <div class="supplier-identity"><b><span class="supplier-service${row.channel==='max'?' max':''}">${supplierChannel(row)}</span>${esc(row.name)}</b><small>${esc(details)}</small></div>
     <div class="supplier-actions">
-      <span class="status ${active?'received':pending?'ordered':'estimate'}">${badge}</span>
+      <span class="status ${active&&enabled?'received':pending?'ordered':'estimate'}">${badge}</span>
       ${approve}
       <button type="button" class="button danger" data-supplier-op="removeSupplier">${active?'Отключить':'Удалить'}</button>
     </div></div>`;
@@ -3266,14 +3291,28 @@ function renderSuppliers(data){
     !suppliers.every(row=>row&&typeof row.id==='string'&&typeof row.name==='string'&&
       (row.status==='invited'||(['active','pending'].includes(row.status)&&row.chatId&&row.display))))
     throw new Error('Invalid supplier directory');
-  const bot=botUsername?'@'+botUsername:'Бот Telegram';
-  const count=suppliers.filter(row=>row.status==='active').length;
-  $('supplier-bot').textContent=enabled?bot+' · Подключено '+count+' из '+suppliers.length:'Отправка заявок отключена';
-  $('supplier-unavailable').hidden=enabled&&canInvite;
-  $('supplier-unavailable').textContent=enabled?'Приглашения по ссылке недоступны. Подключите чат по ID.':'Проверьте настройки Telegram-бота на сервере. Добавление и подтверждение чатов пока недоступны.';
-  $('supplier-form').hidden=!enabled;
-  $('supplier-tip').hidden=!enabled;
-  $('supplier-method-wrap').hidden=!canInvite;
+  const maxEnabled=data.max?.enabled===true;
+  const maxInvite=maxEnabled&&data.max.canInvite===true;
+  const telegram=enabled?(botUsername?'@'+botUsername:'подключён'):'отключён';
+  const max=maxEnabled?(data.max.botUsername?'@'+data.max.botUsername:'подключён'):'не подключён';
+  const count=suppliers.filter(row=>row.status==='active'&&(row.channel==='max'?maxEnabled:enabled)).length;
+  $('supplier-bot').textContent='Telegram '+telegram+' · MAX '+max+' · Поставщиков подключено '+count+' из '+suppliers.length;
+  $('max-connect-form').hidden=maxEnabled;
+  if(maxEnabled)$('max-token').value='';
+  else if($('max-feedback').classList.contains('success'))feedback('max-feedback','');
+  const warnings=[];
+  if(!enabled)warnings.push('Telegram недоступен. Проверьте настройки бота на сервере.');
+  else if(!canInvite)warnings.push('В Telegram пока можно подключить чат только по ID.');
+  if(maxEnabled&&!maxInvite)warnings.push('Приглашения в MAX временно недоступны. Проверьте настройки бота.');
+  $('supplier-unavailable').hidden=!warnings.length;
+  $('supplier-unavailable').textContent=warnings.join(' ');
+  $('supplier-form').hidden=!enabled&&!maxInvite;
+  const channel=$('supplier-channel');
+  channel.querySelector('[value="telegram"]').disabled=!enabled;
+  channel.querySelector('[value="max"]').disabled=!maxInvite;
+  if(!enabled&&maxInvite)channel.value='max';
+  else if(!maxInvite)channel.value='telegram';
+  state.telegramInvite=enabled&&canInvite;
   if(!canInvite)$('supplier-method').value='chat';
   supplierMethod();
   const url=$('supplier-invite-url');
@@ -3281,76 +3320,109 @@ function renderSuppliers(data){
     url.value='';delete url.dataset.id;$('supplier-invite').hidden=true;
   }
   $('supplier-check-note').hidden=!suppliers.some(row=>row.status==='pending');
-  $('supplier-list').innerHTML=suppliers.map(row=>supplierRow(row,enabled)).join('')||
+  $('supplier-list').innerHTML=suppliers.map(row=>supplierRow(row,row.channel==='max'?maxEnabled:enabled)).join('')||
     '<small role="listitem">Поставщиков пока нет. После подтверждения чат появится у менеджера в заявке на материалы.</small>';
   state.suppliers=suppliers;
 }
-function showSupplierInvitation(data,name){
-  const row=data.suppliers.find(x=>x.name===name&&x.status==='invited');
-  const link=data.inviteLink;
-  if(!row||typeof link!=='string'||!/^https:\/\/t\.me\/[A-Za-z][A-Za-z0-9_]{4,31}\?start=sts_supplier_[A-Za-z0-9_-]{43}$/.test(link)||
-      !link.startsWith('https://t.me/'+data.botUsername+'?'))throw new Error('Invalid invitation');
+function showSupplierInvitation(data,body){
+  const max=body.channel==='max';
+  const row=data.suppliers.find(x=>x.name===body.name&&x.status==='invited'&&supplierChannel(x)===supplierChannel(body));
+  const link=data.inviteLink,bot=max?data.max?.botUsername:data.botUsername;
+  const host=max?'max.ru':'t.me';
+  const prefix='https://'+host+'/'+bot+'?start=';
+  const validBot=max?/^[A-Za-z0-9_]{1,64}$/:/^[A-Za-z][A-Za-z0-9_]{4,31}$/;
+  if(!row||typeof link!=='string'||typeof bot!=='string'||!validBot.test(bot)||!link.startsWith(prefix)||
+      !/^sts_supplier_[A-Za-z0-9_-]{43}$/.test(link.slice(prefix.length)))throw new Error('Invalid invitation');
   const url=$('supplier-invite-url');
   url.value=link;
   url.dataset.id=row.id;
   $('supplier-link-label').textContent='Одноразовая ссылка для «'+row.name+'»';
+  $('supplier-invite-channel').textContent=supplierChannel(row);
   $('supplier-invite').hidden=false;
   url.focus();url.select();
 }
 async function supplierRequest(body,quiet=false){
   if(CONFIG.preview||CURRENT_USER.role!=='owner'||!isOwner()||state.supplierBusy)return;
   const list=body.op==='listSuppliers',create=['inviteSupplier','addSupplier'].includes(body.op);
+  const connect=body.op==='connectMax';
+  const notice=connect?'max-feedback':'supplier-feedback';
   state.supplierBusy=true;
   const panel=$('suppliers'),form=$('supplier-form');
   panel.setAttribute('aria-busy','true');
   form.inert=!list;
-  $('supplier-refresh').disabled=$('supplier-submit').disabled=true;
+  $('supplier-refresh').disabled=$('supplier-submit').disabled=$('max-connect').disabled=true;
+  $('max-connect-form').inert=!list;
   $('supplier-list').inert=true;
-  if(!quiet)feedback('supplier-feedback',list?'Обновляем справочник…':'Проверяем данные…');
+  if(!quiet)feedback(notice,list?'Обновляем справочник…':connect?'Подключаем бота MAX…':'Проверяем данные…');
   try{
-    const data=await request('/api/material-telegram',body);
+    const response=request('/api/material-telegram',body);
+    if(connect)delete body.token;
+    const data=await response;
     renderSuppliers(data);
-    if(body.op==='inviteSupplier')showSupplierInvitation(data,body.name);
+    if(connect){
+      if(!data.max?.enabled)throw new Error('Connection not confirmed');
+      if(data.max.canInvite){
+        $('supplier-channel').value='max';
+        supplierMethod();
+      }
+    }
+    if(body.op==='inviteSupplier')showSupplierInvitation(data,body);
     if(create){
       $('supplier-name').value='';
       $('supplier-chat').value='';
     }
-    const message={listSuppliers:'Справочник обновлён.',inviteSupplier:'Ссылка создана. Передайте её поставщику.',
+    const message={connectMax:'MAX подключён.',listSuppliers:'Справочник обновлён.',inviteSupplier:'Ссылка создана. Передайте её поставщику.',
       addSupplier:'Чат найден. Сверьте его с поставщиком и подтвердите в списке.',
       approveSupplier:'Поставщик доступен менеджеру для отправки заявок.',removeSupplier:'Поставщик удалён из справочника.'};
-    if(!quiet)feedback('supplier-feedback',message[body.op],'success');
+    if(!quiet)feedback(notice,message[body.op],'success');
     else if(data.suppliers.some(row=>row.status==='pending')&&$('supplier-invite').hidden)feedback('supplier-feedback','');
     else if($('supplier-feedback').classList.contains('error'))feedback('supplier-feedback','');
     if(create){
-      const row=data.suppliers.find(x=>x.name===body.name);
+      const row=data.suppliers.find(x=>x.name===body.name&&supplierChannel(x)===supplierChannel(body));
       const item=[...$('supplier-list').children].find(x=>x.dataset.supplierId===row?.id);
       if(item)$('supplier-list').scrollTop=item.offsetTop;
     }
   }catch(error){
     if(list&&!state.suppliers)$('supplier-bot').textContent='Справочник пока недоступен';
-    const problem={400:'Проверьте имя и числовой ID личного чата или группы. Каналы и собственный ID не подходят.',
+    const problem=connect?{
+      400:'Токен MAX не принят. Проверьте его на платформе MAX для партнёров.',
+      409:'Бот MAX или его подписка уже используются. Проверьте настройки бота и обновите справочник.',
+      503:'Подключение MAX сейчас недоступно. Повторите попытку позже.'
+    }:{400:body.op==='inviteSupplier'?'Проверьте название поставщика.':'Проверьте имя и числовой ID личного чата или группы. Каналы и собственный ID не подходят.',
       404:list?'Справочник недоступен. Повторите попытку позже.':'Запись не найдена. Обновите справочник.',
       409:'Имя или чат уже используются либо статус изменился. Обновите справочник перед повтором.',
-      503:'Не удалось проверить Telegram. Проверьте подключение бота и его доступ к чату.'};
+      503:'Не удалось проверить подключение. Проверьте настройки бота и его доступ к чату.'};
     const fallback=list?'Не удалось загрузить справочник. Нажмите «Обновить».':'Сервер не подтвердил действие. Сначала обновите справочник.';
-    feedback('supplier-feedback',problem[error.status]||([401,403,413,429].includes(error.status)?error.message:fallback),'error');
+    feedback(notice,problem[error.status]||([401,403,413,429].includes(error.status)?error.message:fallback),'error');
   }finally{
     state.supplierBusy=false;
     panel.removeAttribute('aria-busy');
     form.inert=false;
-    $('supplier-refresh').disabled=$('supplier-submit').disabled=false;
+    $('supplier-refresh').disabled=$('supplier-submit').disabled=$('max-connect').disabled=false;
+    $('max-connect-form').inert=false;
     $('supplier-list').inert=false;
   }
 }
+$('max-connect-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  const field=$('max-token');
+  const token=field.value.trim();
+  field.value='';
+  if(!token){feedback('max-feedback','Вставьте токен бота MAX.','error');return;}
+  void supplierRequest({op:'connectMax',token});
+});
+window.addEventListener('pagehide',()=>{$('max-token').value='';});
+$('supplier-channel').addEventListener('change',supplierMethod);
 $('supplier-method').addEventListener('change',supplierMethod);
 $('supplier-refresh').addEventListener('click',()=>supplierRequest({op:'listSuppliers'}));
 $('supplier-form').addEventListener('submit',event=>{
   event.preventDefault();
   const name=$('supplier-name').value.trim().replace(/\s+/g,' ');
   if(!name){feedback('supplier-feedback','Введите название поставщика.','error');$('supplier-name').focus();return;}
-  if($('supplier-method').value==='chat')return void supplierRequest({op:'addSupplier',name,chat:$('supplier-chat').value.trim()});
+  const max=$('supplier-channel').value==='max';
+  if(!max&&$('supplier-method').value==='chat')return void supplierRequest({op:'addSupplier',name,chat:$('supplier-chat').value.trim()});
   if(!$('supplier-invite').hidden&&!window.confirm('Новая ссылка заменит показанную. Вы уже скопировали предыдущую ссылку?'))return;
-  void supplierRequest({op:'inviteSupplier',name});
+  void supplierRequest({op:'inviteSupplier',name,...(max?{channel:'max'}:{})});
 });
 $('supplier-copy').addEventListener('click',async()=>{
   const url=$('supplier-invite-url');
@@ -3371,8 +3443,8 @@ $('supplier-list').addEventListener('click',event=>{
   if(!row)return;
   const op=button.dataset.supplierOp;
   const question=op==='approveSupplier'?
-    'Вы сверили этот чат с поставщиком «'+row.name+'»?\n'+supplierAddress(row)+'\nРазрешить менеджеру отправлять сюда заявки?':
-    'Удалить «'+row.name+'» из справочника? Менеджер не сможет отправлять заявки по этой записи.';
+    'Вы сверили этот чат с поставщиком «'+row.name+'»?\n'+supplierChannel(row)+' · '+supplierAddress(row)+'\nРазрешить менеджеру отправлять сюда заявки?':
+    'Удалить «'+row.name+'» ('+supplierChannel(row)+') из справочника? Менеджер не сможет отправлять заявки по этой записи.';
   if(window.confirm(question))void supplierRequest({op,id});
 });
 async function loadAccounts(){if(!isOwner()||state.accountsLoading)return;if(CONFIG.preview){$('access-management').innerHTML='<div class="notice warn">В тестовом просмотре создание учётных записей и завершение сеансов отключены. Права показаны на примере выбранной роли.</div>';return;}state.accountsLoading=true;try{const data=await request('/api/accounts',{});if(!Array.isArray(data.users))throw new Error('Список учётных записей недоступен.');state.users=data.users;state.accountsLoaded=true;renderAccounts();}catch(error){if($('account-form'))feedback('account-feedback',error.message,'error');else $('access-management').textContent=error.message;}finally{state.accountsLoading=false;}}
