@@ -196,7 +196,8 @@ form,.history{padding:21px 24px 24px}
 .mat-saved select{font-size:15px;min-height:42px}
 .mat-saved>span:nth-child(2){font-variant-numeric:tabular-nums}
 .mat-saved:has(option:checked[value=cancelled]) strong{text-decoration:line-through;color:var(--error)}
-.mat-input{background:var(--sub);grid-template-columns:minmax(0,1fr) 105px 86px 164px 42px;gap:9px;align-items:end}
+.mat-input{background:var(--sub);grid-template-columns:minmax(0,1fr);gap:10px}
+.mat-fields{display:grid;align-items:end;grid-template-columns:minmax(0,1fr) 105px 86px 164px 44px;gap:9px}
 .mat-input label{min-width:0;display:block;font-size:13px;font-weight:650;color:var(--quiet)}
 .mat-input input,.mat-input select{margin-top:4px;padding-inline:9px;color:var(--ink)}
 .mat-input [data-remove]{min-height:45px;padding:5px;color:var(--error)}
@@ -212,7 +213,28 @@ form,.history{padding:21px 24px 24px}
 .mat-source .quiet{overflow-wrap:anywhere}
 .mat-saved .mat-source{border-top:1px solid var(--line);padding-top:8px}
 .mat-saved:has(option:checked[value=cancelled]) .mat-source{display:none}
-.mat-price{grid-column:1/-1;font-size:14px;padding:8px 11px;background:var(--tint);color:var(--link);font-weight:600;overflow-wrap:anywhere;border-radius:8px}
+.mat-products{min-width:0;flex:1 0 100%;background:var(--paper);border:1px solid var(--edge);border-radius:10px;overflow:hidden}
+.mat-products summary{display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;min-height:44px;padding:9px 12px;color:var(--link);font-weight:650;font-size:14px}
+.mat-products summary::-webkit-details-marker{display:none}
+.mat-products summary:focus-visible,.mat-product:focus-visible{outline-offset:-3px}
+.mat-products summary:after{content:'';flex:none;width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 4px 4px}
+.mat-products[open] summary:after{transform:rotate(225deg);margin-top:7px}
+.mat-products[open]{border-color:var(--link)}
+.mat-products summary:hover,.mat-product:hover,.mat-product:focus-visible{background:var(--hover)}
+.mat-products .mat-lookup{padding:0 10px 9px}
+.mat-products .mat-lookup input{margin:0}
+.mat-options{max-height:min(245px,33dvh);overflow-y:auto;overscroll-behavior:contain}
+.mat-options p{padding:10px 12px}
+.mat-product{display:flex;justify-content:space-between;gap:4px 16px;flex-wrap:wrap;width:100%;align-items:center;text-align:left;overflow-wrap:anywhere;min-height:48px;padding:10px 12px;border-top:1px solid var(--line)}
+.mat-product>span{min-width:0;flex:1 1 200px}
+.mat-product small{font-weight:450;display:block}
+.mat-product b{font-size:14px;color:var(--ok);font-variant-numeric:tabular-nums}
+.mat-product b.quiet{color:var(--quiet);font-weight:500}
+.mat-product[data-more-products]{justify-content:center;color:var(--link)}
+.mat-price,#mat-quoted{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;grid-column:1/-1;font-size:14px;padding:9px 12px;background:var(--tint);color:var(--link);font-weight:600;overflow-wrap:anywhere;border-radius:8px;font-variant-numeric:tabular-nums}
+.mat-price b,#mat-quoted b{font-size:16px}
+#mat-quoted{background:var(--good);color:var(--ok);padding:12px}
+.mat-price.incomplete{background:var(--wait);color:var(--warn)}
 #mat-catalog{color:var(--link)}
 #mat-letter-filter{display:block;font-size:14px;font-weight:650;margin-bottom:12px}
 #mat-letter-vendor{margin-top:5px}
@@ -355,21 +377,21 @@ form,.history{padding:21px 24px 24px}
  .material-actions{grid-area:2/1/3/4;gap:6px}
  #materials-top{flex:1}
  .material-actions .btn{font-size:14px;padding-inline:9px}
- .mat-input{grid-template-columns:1fr 1fr minmax(145px,1.3fr) 44px}
- .mat-input>label:first-child{grid-column:1/4}
+ .mat-fields{grid-template-columns:1fr 1fr minmax(145px,1.3fr) 44px}
+ .mat-fields>label:first-child{grid-column:1/4}
  .mat-input [data-remove]{grid-column:4;grid-row:1}
- .mat-input>label:nth-child(4){grid-column:3/5}
+ .mat-fields>label:nth-child(4){grid-column:3/5}
  .mat-saved{grid-template-columns:1fr 174px}
  .mat-saved>strong{grid-column:1/3}
 }
 @media(max-width:565px){
  #materials-dialog{width:100%}
  .mat-summary{flex-wrap:wrap;gap:6px}
- .mat-input{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 42px}
- .mat-input>label:nth-child(4){grid-column:1/4}
- .mat-input>label:first-child{grid-column:1/3}
+ .mat-fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}
+ .mat-fields>label:nth-child(4){grid-column:1/4}
+ .mat-fields>label:first-child{grid-column:1/3}
  .mat-input [data-remove]{grid-column:3}
- .mat-input>label:nth-child(3){grid-column:2/4}
+ .mat-fields>label:nth-child(3){grid-column:2/4}
  .mat-source label{flex-basis:100%}
  .mat-source .btn,.mat-actions .btn{flex-grow:1;font-size:14px;padding-inline:8px}
  #material-text,#mat-copy{width:100%}
@@ -651,6 +673,7 @@ form,.history{padding:21px 24px 24px}
    <p class="note" id="mat-check" hidden>Проверьте старые позиции со статусом «Уточнить». В текст заявки они не входят.</p>
    <div id="mat-lines"></div>
    <div id="mat-new"></div>
+   <div id="mat-quoted" aria-live="polite" hidden></div>
    <div class="mat-actions">
     <button type="button" id="mat-add" class="btn" hidden>+ Добавить материал</button>
     <button type="button" id="mat-catalog" class="btn" aria-haspopup="dialog" hidden>Выбрать из прайса</button>
@@ -1310,52 +1333,161 @@ function matSource(item){
    <label>Поставщик · необязательно<select data-vendor aria-label="Поставщик · ${esc(item?.name||'новая позиция')}">${vendorChoices(item?.vendorId||'')}</select></label>
    <button type="button" class="btn" data-vendor-add aria-haspopup="dialog">+ Поставщик</button>
    ${item?'':'<button type="button" class="btn" data-catalog-save aria-haspopup="dialog">В справочник</button>'}
+   <details class="mat-products" ${item?.vendorId?'':'hidden'}>
+     <summary>${item?'Добавить ещё одну позицию у поставщика':'Выбрать материал поставщика'}</summary>
+     <div class="mat-lookup"><input type="search" data-find-product placeholder="Название или артикул" aria-label="Поиск материалов поставщика"></div>
+     <div class="mat-options"></div>
+   </details>
   </div>`;
 }
 function refreshMatSources(){
  for(const field of partsForm.querySelectorAll('select[data-vendor]'))field.innerHTML=vendorChoices(field.value);
  for(const label of partsForm.querySelectorAll('[data-vendor-static]'))label.textContent=vendorName(label.dataset.vendorStatic);
  const byId=new Map(purchaseBook.catalog.map(item=>[item.id,item]));
- for(const row of $('mat-new').children)updateMatPrice(row,byId);
+ for(const row of partsForm.querySelectorAll('.mat-input,.mat-saved')){
+   const list=row.querySelector('.mat-products');
+   if(list?.open)renderProducts(list);
+   updateMatPrice(row,byId);
+ }
+ partSummary();
 }
 function matName(item){
  const {name,sku}=item;
  const full=sku&&!name.toLowerCase().includes(sku.toLowerCase())?name+' · арт. '+sku:name;
  return full.length<=240?full:name;
 }
-const priceText=value=>(value/100).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' руб.';
+function vendorProducts(catalog,vendorId,query=''){
+ if(!vendorId)return [];
+ const term=normalize(query);
+ return catalog.filter(item=>item.vendorId===vendorId&&
+   (!term||normalize(item.name).includes(term)||normalize(item.sku).includes(term)));
+}
+// Multiply in thousandths and round each line once, in kopecks.
+function quoteCents(price,amount){
+ if(!Number.isSafeInteger(price)||price<0||price>1e12||!['string','number'].includes(typeof amount))return null;
+ const value=String(amount??'').trim().replace(',','.');
+ if(!/^\d+(?:\.\d{1,3})?$/.test(value))return null;
+ const [whole,fraction='']=value.split('.');
+ const units=Number(whole)*1000+Number(fraction.padEnd(3,'0'));
+ if(units<=0||units>1e9)return null;
+ return (BigInt(units)*BigInt(price)+500n)/1000n;
+}
+function priceText(value){
+ const cents=BigInt(value);
+ return (cents/100n).toLocaleString('ru-RU')+','+String(cents%100n).padStart(2,'0')+' руб.';
+}
+function renderProducts(list,more=false){
+ const vendorId=list.closest('.mat-source').querySelector('[data-vendor]').value;
+ const search=list.querySelector('[data-find-product]'),box=list.querySelector('.mat-options');
+ const matches=vendorProducts(purchaseBook.catalog,vendorId,search.value);
+ const offset=more?box.querySelectorAll('[data-product]').length:0;
+ if(!more){box.replaceChildren();box.scrollTop=0;}
+ box.querySelector('[data-more-products]')?.remove();
+ const page=matches.slice(offset,offset+50);
+ box.insertAdjacentHTML('beforeend',join(page,item=>`<button type="button" class="mat-product" data-product="${esc(item.id)}">
+   <span>${esc(item.name)}${item.sku?`<small class="quiet">Арт. ${esc(item.sku)}</small>`:''}</span>
+   ${item.listPrice==null?`<b class="quiet">Цена не указана · ${esc(item.unit)}</b>`:`<b>${priceText(item.listPrice)} за ${esc(item.unit)}</b>`}
+  </button>`));
+ if(!matches.length)box.innerHTML=`<p class="quiet">${search.value.trim()?'Совпадений нет. Измените поиск.':'У поставщика пока нет материалов. Можно ввести позицию вручную.'}</p>`;
+ if(offset+page.length<matches.length)box.insertAdjacentHTML('beforeend',`<button class="mat-product" type="button" data-more-products>Показать ещё · ${offset+page.length} из ${matches.length}</button>`);
+ if(more)box.children[offset]?.focus();
+}
+function setProductList(row,expand=false){
+ const list=row.querySelector('.mat-products');
+ if(!list)return;
+ list.querySelector('[data-find-product]').value='';
+ list.hidden=!row.querySelector('[data-vendor]').value;
+ // A toggle is asynchronous and may be coalesced on a quick supplier switch.
+ list.querySelector('.mat-options').replaceChildren();
+ list.open=expand&&!list.hidden;
+ if(list.open)renderProducts(list);
+}
+partsForm.addEventListener('toggle',event=>{
+ const list=event.target;
+ if(!list.matches('.mat-products'))return;
+ if(!list.open){list.querySelector('.mat-options').replaceChildren();return;}
+ for(const other of partsForm.querySelectorAll('.mat-products[open]'))if(other!==list)other.open=false;
+ if(!list.querySelector('.mat-options').childElementCount)renderProducts(list);
+ list.scrollIntoView({block:'nearest'});
+},true);
+partsForm.addEventListener('keydown',e=>{
+ const list=e.target.closest('.mat-products');
+ if(!list?.open)return;
+ const search=e.target.matches('[data-find-product]');
+ if(e.key==='Escape'){
+   e.preventDefault();list.open=false;list.querySelector('summary').focus();
+ }else if(search&&(e.key==='Enter'||e.key==='ArrowDown')){
+   e.preventDefault();list.querySelector('[data-product]')?.focus();
+ }
+});
+partsForm.addEventListener('click',e=>{
+ const button=e.target.closest('[data-product],[data-more-products]');
+ if(!button||saving||!parts?.base||!canChangeParts())return;
+ const list=button.closest('.mat-products');
+ if(button.hasAttribute('data-more-products'))return renderProducts(list,true);
+ const source=list.closest('.mat-input,.mat-saved'),id=source.querySelector('[data-vendor]').value;
+ const item=purchaseBook.catalog.find(r=>r.id===button.dataset.product&&r.vendorId===id);
+ if(!item){renderProducts(list);return;}
+ // Existing request lines keep their original identity and quantity.
+ const row=source.matches('.mat-saved')?addPart(false):source;
+ if(row){list.open=false;applyCatalogItem(row,item);}
+});
 // A quote is a display hint for an unchanged template, never part of saveOrderMaterials.
 const rowQuotes=new WeakMap();
-function updateMatPrice(row,byId){
- const old=rowQuotes.get(row);
- if(!old)return;
- const item=byId?byId.get(old.id):old;
- const note=row.querySelector('.mat-price');
- if(!item||matName(item)!==row.querySelector('[data-name]').value.trim()||
-   item.unit!==row.querySelector('[data-unit]').value.trim()||(item.vendorId||'')!==row.querySelector('[data-vendor]').value){
-   note.hidden=true;
-   row.querySelector('[data-catalog-save]').hidden=false;
-   rowQuotes.delete(row);
-   return;
+const lineAmounts=new WeakMap();
+function changePartVendor(row){
+ const previous=rowQuotes.get(row);
+ const vendorId=row.querySelector('[data-vendor]').value;
+ // Clear only auto-filled fields. A manual entry must survive a supplier change.
+ if(previous?.vendorId&&vendorId&&previous.vendorId!==vendorId&&row.matches('.mat-input')){
+   row.querySelector('[data-name]').value='';
+   row.querySelector('[data-unit]').value='шт';
  }
- rowQuotes.set(row,item);
- const quote=['По прайсу'];
- if(item.sku)quote.push('Арт. '+item.sku);
- if(Number.isSafeInteger(item.listPrice)){
-   const amount=row.querySelector('[data-qty]').value.trim().replace(',','.');
-   const qty=Number(amount),scaled=Math.round(qty*1000)*item.listPrice;
-   quote.push(priceText(item.listPrice)+' за '+item.unit);
-   if(/^\d+(?:\.\d{1,3})?$/.test(amount)&&qty>0&&qty!==1&&qty<=1000000&&Number.isSafeInteger(scaled))
-     quote.push('На '+qty.toLocaleString('ru-RU')+' '+item.unit+' — '+priceText(Math.round(scaled/1000)));
- }else quote.push('Цена не указана');
+ updateMatPrice(row);
+ setProductList(row,true);
+}
+function updateMatPrice(row,byId){
+ const note=row.querySelector('.mat-price'),old=rowQuotes.get(row);
+ lineAmounts.delete(row);
+ note.hidden=true;note.replaceChildren();
+ let item,amount;
+ if(row.matches('.mat-saved')){
+   const status=row.querySelector('[data-part-status]')?.value||row.dataset.status;
+   const vendorId=row.querySelector('[data-vendor]')?.value;
+   if(!vendorId||!['estimate','ordered'].includes(status))return;
+   const line=parts.base[Number(row.dataset.index)];
+   // Never infer a historical purchase price. Show a current quote only for one exact match.
+   const matches=vendorProducts(purchaseBook.catalog,vendorId).filter(x=>
+     x.unit===line.unit&&(x.name===line.name||matName(x)===line.name));
+   if(matches.length!==1)return;
+   item=matches[0];amount=line.quantity;
+ }else{
+   item=old&&(byId?byId.get(old.id):old);
+   if(!item||matName(item)!==row.querySelector('[data-name]').value.trim()||
+     item.unit!==row.querySelector('[data-unit]').value.trim()||(item.vendorId||'')!==row.querySelector('[data-vendor]').value){
+     row.querySelector('[data-catalog-save]').hidden=false;
+     rowQuotes.delete(row);
+     return;
+   }
+   rowQuotes.set(row,item);
+   row.querySelector('[data-catalog-save]').hidden=true;
+   if(row.querySelector('[data-part-status]').value==='received')return;
+   amount=row.querySelector('[data-qty]').value;
+ }
+ const sum=quoteCents(item.listPrice,amount);
+ lineAmounts.set(row,sum);
+ const price=item.listPrice==null?'Цена не указана':priceText(item.listPrice)+' за '+item.unit;
+ const total=item.listPrice==null?'':sum===null?'Проверьте количество':'Сумма '+priceText(sum);
+ const description=['По прайсу',item.sku?'Арт. '+item.sku:'',price].filter(Boolean).join(' · ');
  note.hidden=false;
- note.textContent=quote.join(' · ');
- row.querySelector('[data-catalog-save]').hidden=true;
+ note.classList.toggle('incomplete',sum===null);
+ note.innerHTML=`<span>${esc(description)}</span><b>${esc(total)}</b>`;
 }
 function applyCatalogItem(row,item){
  row.querySelector('[data-name]').value=matName(item);
  row.querySelector('[data-unit]').value=item.unit;
  row.querySelector('[data-vendor]').value=item.vendorId||'';
+ setProductList(row);
  rowQuotes.set(row,item);
  updateMatPrice(row);
  const qty=row.querySelector('[data-qty]');
@@ -1392,7 +1524,7 @@ partsForm.addEventListener('click',e=>{
    if(template)applyCatalogItem(row,selection);
    else{
      vendor.value=selection.id;
-     if(row.matches('.mat-input'))updateMatPrice(row);
+     changePartVendor(row);
      partChanged();
      vendor.focus();
    }
@@ -1400,13 +1532,26 @@ partsForm.addEventListener('click',e=>{
 });
 function partSummary(){
  const counts={estimate:0,ordered:0,received:0,unverified:0};
+ let total=0n,priced=0,unpriced=0;
+ function include(row){
+   const cents=lineAmounts.get(row);
+   if(cents==null)unpriced++;
+   else{priced++;total+=cents;}
+ }
  for(const row of $('mat-lines').children){
    const state=row.querySelector('[data-part-status]')?.value||row.dataset.status;
    if(state!=='cancelled')counts[state]++;
+   if(state==='estimate'||state==='ordered')include(row);
  }
  for(const row of $('mat-new').children){
-   if(row.querySelector('[data-name]').value.trim())counts[row.querySelector('[data-part-status]').value]++;
+   if(!row.querySelector('[data-name]').value.trim())continue;
+   const state=row.querySelector('[data-part-status]').value;
+   counts[state]++;
+   if(state!=='received')include(row);
  }
+ const summary=$('mat-quoted');
+ summary.hidden=!priced||priced+unpriced<2;
+ summary.innerHTML=summary.hidden?'':`<span>Итого по прайсам · к заказу и заказано${unpriced?`<br><small>Без расчёта · ${unpriced}</small>`:''}</span><b>${priceText(total)}</b>`;
  $('mat-total').textContent=Object.entries(counts).filter(([key,n])=>key!=='unverified'||n).map(([key,n])=>partLabels[key]+' '+n).join('   ·   ');
 }
 function partChanged(){
@@ -1420,27 +1565,30 @@ function addPart(focus=true){
  const root=$('mat-new');
  if(root.children.length>=50){partMessage('За одно сохранение можно внести до 50 изменений.');return;}
  root.insertAdjacentHTML('beforeend',`<div class="mat-input" data-id="${uuid()}">
+   ${matSource()}
+   <div class="mat-fields">
    <label>Материал или деталь<input data-name maxlength="240" placeholder="Название, размер, артикул"></label>
    <label>Количество<input data-qty inputmode="decimal" value="1"></label>
    <label>Ед. изм.<input data-unit list="mat-units" maxlength="24" value="шт"></label>
    <label>Статус${partSelect('estimate',true,'новая позиция')}</label>
    <button type="button" class="btn" aria-label="Убрать строку" data-remove><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
-   ${matSource()}
-   <div class="mat-price" hidden></div>
+   </div>
+   <div class="mat-price" aria-live="polite" hidden></div>
  </div>`);
- if(focus)root.lastElementChild.querySelector('input').focus();
+ if(focus)root.lastElementChild.querySelector('[data-vendor]').focus();
  return root.lastElementChild;
 }
 function showParts(result){
  const editable=canChangeParts();
  Object.assign(parts,{base:result.items,rev:result.rev,pending:null,dirty:false});
- $('mat-lines').innerHTML=join(result.items,m=>{
+ $('mat-lines').innerHTML=join(result.items,(m,i)=>{
    const mutable=editable&&m.status!=='received';
-   return `<div class="mat-saved" data-status="${m.status}">
+   return `<div class="mat-saved" data-status="${m.status}" data-index="${i}">
     <strong>${esc(m.name)}</strong><span>${esc(m.quantity.toLocaleString('ru-RU'))} ${esc(m.unit)}</span>
     ${mutable?partSelect(m.status,false,m.name):`<span class="status ${m.status==='received'?'completed':''}">${partLabels[m.status]}</span>`}
-    ${matSource(m)}</div>`;
+    ${matSource(m)}<div class="mat-price" hidden></div></div>`;
  });
+ for(const row of $('mat-lines').children)updateMatPrice(row);
  $('mat-new').replaceChildren();
  if(editable&&!result.items.length)addPart(false);
  $('mat-check').hidden=!result.items.some(m=>m.status==='unverified');
@@ -1469,6 +1617,7 @@ async function openMaterials(order){
  $('mat-vehicle').textContent=[order.plate,people.get(order.clientId)?.name,dirs.get(order.direction)].filter(Boolean).join(' · ');
  $('mat-preview').hidden=$('mat-save').hidden=$('mat-add').hidden=$('material-text').hidden=$('mat-retry').hidden=true;
  $('mat-new').replaceChildren();$('mat-lines').replaceChildren();
+ $('mat-quoted').hidden=true;
  $('mat-check').hidden=true;
  $('mat-total').textContent='Загружаем материалы…';$('mat-help').textContent='';
  partMessage();
@@ -1612,7 +1761,18 @@ $('mat-new').addEventListener('click',e=>{
 partsForm.addEventListener('input',e=>{
  const row=e.target.closest('.mat-saved,.mat-input');
  if(!row)return;
+ if(e.target.matches('[data-find-product]'))return renderProducts(e.target.closest('.mat-products'));
+ if(e.target.matches('[data-vendor]'))return;
+ if(e.target.matches('[data-name],[data-qty],[data-unit],[data-part-status]')){
+   const list=row.querySelector('.mat-products');
+   if(list)list.open=false;
+ }
  updateMatPrice(row);
+ partChanged();
+});
+partsForm.addEventListener('change',e=>{
+ if(!e.target.matches('[data-vendor]'))return;
+ changePartVendor(e.target.closest('.mat-saved,.mat-input'));
  partChanged();
 });
 partsForm.addEventListener('submit',saveParts);

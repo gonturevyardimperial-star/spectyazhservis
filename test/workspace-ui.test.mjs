@@ -30,6 +30,56 @@ const scenario = () => ({
 
 const serial = value => JSON.parse(JSON.stringify(value))
 
+test('Материал заказа показывает только прайс выбранного поставщика и считает сумму отдельно от расходов', () => {
+  const catalog = [
+    { id: 'item1', vendorId: 'v1', name: 'Швеллер', sku: '001', unit: 'м', listPrice: 2384 },
+    { id: 'item2', vendorId: 'v2', name: 'Профиль', sku: '002', unit: 'шт', listPrice: 0 },
+    { id: 'item3', vendorId: 'v2', name: 'Уголок', sku: '', unit: 'кг', listPrice: null }
+  ]
+  const controls = {}
+  const $ = id => controls[id] ??= { value: '' }
+  $('material-price').value = '12,34'
+  $('material-vendor').value = 'v1'
+  $('material-quantity').value = '1,25'
+  const view = browserFunctions(['parseQuantity'], {
+    $, state: { purchaseBook: { catalog } }, ownerBook: () => true, canEdit: () => true,
+    esc: String, fmt: String, money: value => (value / 100).toFixed(2), markDirty() {}
+  })
+  for (const [start, end] of [
+    ['function bookSearch(', 'function renderBookList('],
+    ['function materialUnitQuote(', 'function materialBookFields('],
+    ['function changeMaterialVendor(', 'function setPurchaseBook('],
+    ['function clearTemplateSelection(', "$('book-form').addEventListener"]
+  ]) runInContext(source.slice(source.indexOf(start), source.indexOf(end)), view)
+
+  view.changeMaterialVendor()
+  assert.match($('material-picks').innerHTML, /Швеллер.*23\.84 \/ м/)
+  assert.doesNotMatch($('material-picks').innerHTML, /Профиль|Уголок/)
+  view.applyCatalogItem('item1')
+  assert.equal($('material-name').value, 'Швеллер · арт. 001')
+  assert.equal(view.materialQuoteMatches(catalog[0]), true)
+  assert.equal(view.materialQuoteMatches({ ...catalog[0], sku: '003' }), false)
+  assert.equal($('material-unit').value, 'м')
+  assert.match($('material-quote-total').textContent, /29,80 ₽/)
+  $('material-quantity').value = '1.5'
+  view.updateMaterialQuote()
+  assert.match($('material-quote-total').textContent, /35,76 ₽/)
+  assert.equal(view.materialQuoteTotal(1, '0,5'), '0,01 ₽')
+  assert.equal(view.materialQuoteTotal(1000000000000, '1000000'), '10000000000000000 ₽')
+  for (const quantity of ['', '0', '-1', '0,0001']) assert.doesNotMatch(view.materialQuoteTotal(2384, quantity), /₽/)
+
+  $('material-vendor').value = 'v2'
+  view.changeMaterialVendor()
+  assert.equal($('material-template-hint').hidden, true)
+  assert.doesNotMatch($('material-picks').innerHTML, /Швеллер/)
+  view.applyCatalogItem('item2')
+  assert.match($('material-quote-total').textContent, /0 ₽/)
+  view.applyCatalogItem('item3')
+  assert.match($('material-quote').textContent, /Цена не указана/)
+  assert.doesNotMatch($('material-quote-total').textContent, /₽/)
+  assert.equal($('material-price').value, '12,34')
+})
+
 test('У каждого направления и раздела есть своя встроенная иллюстрация', () => {
   const { departmentArt, workshopIcon } = browserFunctions(['departmentArt', 'workshopIcon'])
   const symbols = [...html.matchAll(/<symbol\b[^>]*\bid="([^"]+)"/g)].map(match => match[1])
