@@ -7,6 +7,7 @@ import {workspaceRequest,readOrderForSupply,addTrustedSupplyReport} from './work
 import {attachCostSource} from './order-cost-source.mjs'
 import {scopedPreviewStore,seedPreview} from './workspace-preview.mjs'
 import {productionAsset,productionPath} from './production-asset.mjs'
+import {priceReader,pricePath} from './price-reader.mjs'
 import {directoryRequest,claimSupplierInvite,claimMaxInvite} from './supplier-directory.mjs'
 import {materialTelegram} from './material-telegram.mjs'
 import {connectMax,maxConnection,maxUpdate} from './max-bot.mjs'
@@ -19,7 +20,7 @@ const isManager=user=>['manager','editor'].includes(user?.role)
 function managerPage(user,preview=false){
  const config={workspaceApi:preview?'/api/preview-manager':'/api/manager',preview,ownerView:!preview&&user.role==='owner'}
  return html(managerDoc.replace('__WORKSPACE_CONFIG__',()=>asLiteral(config))
-   .replace('__WORKSPACE_USER__',()=>asLiteral({...publicUser(user),role:'manager'})))
+   .replace('__WORKSPACE_USER__',()=>asLiteral({...publicUser(user),role:'manager'})),true)
 }
 
 export async function countListings(client, secret, request = fetch) {
@@ -1112,21 +1113,23 @@ const baseHeaders={
  'content-security-policy':"default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
 }
 const json=(value,code=200,extra={})=>new Response(JSON.stringify(value),{status:code,headers:{...baseHeaders,'content-type':'application/json; charset=utf-8',...extra}})
-function html(content){
+function html(content,worker=false){
  const nonce=token(18)
- const policy=baseHeaders['content-security-policy'].replace("script-src 'none'", "script-src 'nonce-"+nonce+"'")
+ const policy=baseHeaders['content-security-policy'].replace("script-src 'none'", "script-src 'nonce-"+nonce+"'")+(worker?"; worker-src 'self'":'')
  return new Response(content.replace('<script>', '<script nonce="'+nonce+'">'),{headers:{...baseHeaders,'content-type':'text/html; charset=utf-8','content-security-policy':policy}})
 }
 const asLiteral=data=>JSON.stringify(data).replaceAll('<','\\u003c').replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029')
 const apiErrors={400:'invalid',401:'unauthorized',403:'forbidden',404:'not_found',405:'method',409:'conflict',413:'too_large',429:'limited',503:'unavailable'}
 const expired=()=>json({ok:true},200,{'set-cookie':cookieValue(),'clear-site-data':'"cache", "storage"'})
-async function readBody(req,limit){
+async function readBody(req,limit,priceImport=false){
  check((req.headers.get('content-type')||'').split(';')[0].trim()==='application/json')
- check(Number(req.headers.get('content-length')||0)<=limit,413)
+ const max=priceImport?6*1024*1024:limit
+ check(Number(req.headers.get('content-length')||0)<=max,413)
  const buf=await req.arrayBuffer()
- check(buf.byteLength<=limit,413)
+ check(buf.byteLength<=max,413)
  let value
  try{value=JSON.parse(new TextDecoder().decode(buf))}catch{fail()}
+ check(buf.byteLength<=limit||priceImport&&value?.op==='importPriceList',413)
  check(obj(value));return value
 }
 async function mutate(store,key,modify){
@@ -1398,11 +1401,11 @@ export async function serve(req,context,store,config){
  try{
    const {origin,pathname:path}=new URL(req.url)
    check(origin===config.origin,404)
-   if(path===productionPath){
+   if(path===productionPath||path===pricePath){
      check(['GET','HEAD'].includes(req.method),405)
      check(!req.headers.has('origin')||req.headers.get('origin')===origin,403)
      check(!req.headers.has('sec-fetch-site')||['same-origin','none'].includes(req.headers.get('sec-fetch-site')),403)
-     return productionAsset({headers:baseHeaders})
+     return path===pricePath?priceReader():productionAsset({headers:baseHeaders})
    }
    const center=['/center','/center/','/legacy-center'].includes(path)
    const manager=['/manager','/manager/'].includes(path)
@@ -1652,7 +1655,7 @@ export async function serve(req,context,store,config){
    if(isManager(user))check(['/api/workspace','/api/manager','/api/password'].includes(path),403)
    if(path==='/api/manager'){
      check(isManager(user)||user.role==='owner',403)
-     const result=await workspaceRequest(store,{id:user.id,role:'manager'},await readBody(req,65536))
+     const result=await workspaceRequest(store,{id:user.id,role:'manager'},await readBody(req,65536,true))
      const current=loggedIn(await store.get('auth'),session)
      check(current?.id===user.id&&current.role===user.role,401)
      return json(result)
@@ -1662,7 +1665,7 @@ export async function serve(req,context,store,config){
      check(user.role==='owner',403)
      const scoped=scopedPreviewStore(store,user.id)
      await seedPreview(scoped)
-     const body=await readBody(req,65536)
+     const body=await readBody(req,65536,previewAPI==='manager')
      check(!['importLegacy','importLegacyAddendum'].includes(body.op),403)
      const result=await workspaceRequest(scoped,{...user,role:previewAPI},body)
      check(loggedIn(await store.get('auth'),session)?.id===user.id,401)

@@ -79,7 +79,8 @@ const server=http.createServer(async(req,res)=>{
    if((req.headers.host||'').split(':')[0]!==hostname)return end(res,404)
    if(!['POST','GET','HEAD'].includes(req.method))return end(res,405)
    const chunks=[]
-   const maxBytes=['/api/sync','/api/setup'].includes(pathname)?1900000:pathname==='/api/workspace'?512000:65536
+   const maxBytes=['/api/manager','/api/preview-manager'].includes(pathname)?6*1024*1024:
+     ['/api/sync','/api/setup'].includes(pathname)?1900000:pathname==='/api/workspace'?512000:65536
    let size=0
    if(Number(req.headers['content-length']||0)>maxBytes)return end(res,413)
    for await (const chunk of req){

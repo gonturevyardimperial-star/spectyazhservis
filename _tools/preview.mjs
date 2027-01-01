@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs'
 import {workspaceRequest} from '../workspace.mjs'
 import {seedPreview} from '../workspace-preview.mjs'
 import {productionAsset,productionPath} from '../production-asset.mjs'
+import {priceReader,pricePath} from '../price-reader.mjs'
 
 const values=new Map()
 let version=0
@@ -23,13 +24,13 @@ const server=http.createServer(async(req,res)=>{
  try{
   const origin='http://'+req.headers.host
   const url=new URL(req.url,origin)
-  if(url.pathname===productionPath){
+  if(url.pathname===productionPath||url.pathname===pricePath){
    if(!['GET','HEAD'].includes(req.method)){res.writeHead(405);res.end();return}
    if(url.origin!==origin||req.headers.origin&&req.headers.origin!==origin||
       req.headers['sec-fetch-site']&&!['same-origin','none'].includes(req.headers['sec-fetch-site'])){
     res.writeHead(403);res.end();return
    }
-   const asset=productionAsset({preview:true})
+   const asset=url.pathname===pricePath?priceReader():productionAsset({preview:true})
    const body=Buffer.from(await asset.arrayBuffer())
    res.writeHead(200,{...Object.fromEntries(asset.headers),'content-length':body.length})
    res.end(req.method==='HEAD'?undefined:body);return
@@ -62,7 +63,8 @@ const server=http.createServer(async(req,res)=>{
    const actor=Object.values(actors).find(x=>x.id===req.headers['x-sts-user'])
    if(!actor){res.writeHead(401);res.end('{}');return}
    let size=0,body=''
-   for await(const part of req){size+=part.length;if(size>65536)throw Object.assign(Error(),{status:413});body+=part}
+   req.setEncoding('utf8')
+   for await(const part of req){size+=Buffer.byteLength(part);if(size>6*1024*1024)throw Object.assign(Error(),{status:413});body+=part}
    const request=JSON.parse(body)
    if(request.op==='importLegacy')throw Object.assign(Error(),{status:403})
    const data=await workspaceRequest(store,actor,request)

@@ -179,7 +179,6 @@ form,.history{padding:21px 24px 24px}
 #materials-dialog .modal-head{position:sticky;top:0;z-index:2}
 #materials-form{padding-top:18px}
 #materials-dialog .modal-actions{margin-top:16px}
-#materials-dialog .modal-actions #material-text{margin-right:auto}
 #material-picker>label{display:block;font-weight:650;margin-bottom:12px}
 #material-picker input{margin-top:6px}
 #material-choices{max-height:min(480px,54dvh);overflow:auto}
@@ -200,9 +199,25 @@ form,.history{padding:21px 24px 24px}
 .mat-input{background:var(--sub);grid-template-columns:minmax(0,1fr) 105px 86px 164px 42px;gap:9px;align-items:end}
 .mat-input label{min-width:0;display:block;font-size:13px;font-weight:650;color:var(--quiet)}
 .mat-input input,.mat-input select{margin-top:4px;padding-inline:9px;color:var(--ink)}
-.mat-input .btn{min-height:45px;padding:5px;color:var(--error)}
-#mat-add{margin:12px 0;color:var(--link)}
-#mat-help{margin:14px 0 6px}
+.mat-input [data-remove]{min-height:45px;padding:5px;color:var(--error)}
+.mat-input [data-name]{scroll-margin-block:94px}
+.mat-actions,.mat-source{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.mat-actions{margin:12px 0 16px}
+.mat-actions #mat-save{margin-left:auto}
+.mat-source{grid-column:1/-1;align-items:end}
+.mat-source label{flex:1 1 165px;min-width:0;font-size:13px;font-weight:650;color:var(--quiet)}
+.mat-source select{margin-top:4px;padding-inline:9px;font-size:16px;min-height:45px;color:var(--ink)}
+.mat-source .btn{min-height:45px;font-size:14px;padding:8px 11px;color:var(--link)}
+.mat-source .btn[data-catalog-save]{background:transparent}
+.mat-source .quiet{overflow-wrap:anywhere}
+.mat-saved .mat-source{border-top:1px solid var(--line);padding-top:8px}
+.mat-saved:has(option:checked[value=cancelled]) .mat-source{display:none}
+.mat-price{grid-column:1/-1;font-size:14px;padding:8px 11px;background:var(--tint);color:var(--link);font-weight:600;overflow-wrap:anywhere;border-radius:8px}
+#mat-catalog{color:var(--link)}
+#mat-letter-filter{display:block;font-size:14px;font-weight:650;margin-bottom:12px}
+#mat-letter-vendor{margin-top:5px}
+#mat-add,#material-text{color:var(--link)}
+#mat-help{margin:12px 0}
 #mat-preview{margin:15px 0 0}
 #mat-preview textarea{min-height:136px}
 #mat-preview .btn{margin-top:8px}
@@ -210,7 +225,10 @@ form,.history{padding:21px 24px 24px}
 #mat-retry{margin:8px 0}
 .mat-shortcuts,.tg-head,.tg-heading,#tg-compose,.tg-footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .mat-shortcuts{flex-shrink:0}
-#tg-jump{color:var(--link);background:var(--tint);border-color:transparent}
+#tg-jump{width:100%;margin-top:14px;display:flex;align-items:center;gap:10px;text-align:left;padding:13px 0;border-top:1px solid var(--line);color:var(--link);scroll-margin-top:84px;font-size:14px}
+#tg-jump .chev{margin-left:auto}
+#tg-jump[aria-expanded=true] .chev{transform:rotate(90deg)}
+#tg-jump[aria-expanded=true]+#tg-box{margin-top:0}
 #tg-box{background:var(--sub);padding:16px;border:1px solid var(--line);border-radius:14px;margin-top:16px;scroll-margin-top:84px;overflow-wrap:anywhere}
 .tg-head,.tg-footer{justify-content:space-between}
 .tg-heading{font-size:17px}
@@ -227,6 +245,8 @@ form,.history{padding:21px 24px 24px}
 #tg-lines label:last-child{border:0}
 #tg-lines input{width:20px;height:20px;min-height:0;flex-shrink:0;accent-color:#0876ae;cursor:pointer}
 #tg-lines span{flex:1}
+#tg-lines .item-vendor{display:block;color:var(--quiet);font-size:13px;font-weight:450}
+#tg-lines .other-vendor{color:var(--warn)}
 #tg-lines small{color:var(--quiet);font-size:14px;max-width:45%;text-align:right}
 #tg-review{width:100%;scroll-margin-top:88px}
 #tg-box pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--paper);margin:10px 0}
@@ -336,9 +356,9 @@ form,.history{padding:21px 24px 24px}
  #materials-top{flex:1}
  .material-actions .btn{font-size:14px;padding-inline:9px}
  .mat-input{grid-template-columns:1fr 1fr minmax(145px,1.3fr) 44px}
- .mat-input label:first-child{grid-column:1/4}
- .mat-input .btn{grid-column:4;grid-row:1}
- .mat-input label:nth-child(4){grid-column:3/5}
+ .mat-input>label:first-child{grid-column:1/4}
+ .mat-input [data-remove]{grid-column:4;grid-row:1}
+ .mat-input>label:nth-child(4){grid-column:3/5}
  .mat-saved{grid-template-columns:1fr 174px}
  .mat-saved>strong{grid-column:1/3}
 }
@@ -346,14 +366,17 @@ form,.history{padding:21px 24px 24px}
  #materials-dialog{width:100%}
  .mat-summary{flex-wrap:wrap;gap:6px}
  .mat-input{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 42px}
- .mat-input label:nth-child(4){grid-column:1/4}
- .mat-input label:first-child{grid-column:1/3}
- .mat-input .btn{grid-column:3}
- .mat-input label:nth-child(3){grid-column:2/4}
+ .mat-input>label:nth-child(4){grid-column:1/4}
+ .mat-input>label:first-child{grid-column:1/3}
+ .mat-input [data-remove]{grid-column:3}
+ .mat-input>label:nth-child(3){grid-column:2/4}
+ .mat-source label{flex-basis:100%}
+ .mat-source .btn,.mat-actions .btn{flex-grow:1;font-size:14px;padding-inline:8px}
+ #material-text,#mat-copy{width:100%}
+ .mat-actions #mat-save{padding-inline:12px}
  .mat-saved{grid-template-columns:minmax(0,1fr) minmax(125px,59%);gap:10px}
  .mat-saved select{padding-inline:6px}
  #materials-dialog .modal-actions .btn{width:100%}
- #materials-dialog .modal-actions #mat-save{order:-1}
  #material-choices .link-row{flex-wrap:wrap;gap:6px}
  #material-choices .link-row .status{max-width:110px}
 }
@@ -361,6 +384,81 @@ form,.history{padding:21px 24px 24px}
  #materials-top svg{display:none}
  .material-actions .btn{font-size:13px;padding-inline:6px}
 }
+/* Manual supplier cards and material templates */
+#catalog-top{color:var(--link)}
+@media(max-width:1180px){
+ .top:has(#catalog-top) .heading svg.truck{display:none}
+ .material-actions .btn{font-size:14px;padding-inline:11px;white-space:nowrap}
+}
+@media(min-width:791px) and (max-width:945px){
+ .top:has(#supplier-top:not([hidden])){display:grid;grid-template-columns:1fr auto auto;gap:12px}
+ .top:has(#supplier-top:not([hidden])) .actions{display:contents}
+ .top:has(#supplier-top:not([hidden])) #create{grid-area:1/3}
+ .top:has(#supplier-top:not([hidden])) #refresh{grid-area:1/2}
+ .material-actions{grid-area:2/1/3/4}
+}
+@media(max-width:530px){
+ .material-actions{display:grid;grid-template-columns:1fr 1fr}
+ .material-actions #materials-top{grid-column:1/-1}
+}
+.book-dialog{width:min(725px,calc(100% - 24px));overflow-wrap:anywhere;scroll-padding-block:78px 12px}
+.book-dialog .modal-head{position:sticky;top:0;z-index:2}
+.book-dialog form{padding-bottom:18px}
+.book-dialog section{padding:18px 24px;border-top:1px solid var(--line)}
+.book-dialog .book-flex{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.book-dialog .book-sub{font-size:14px;color:var(--quiet);margin-bottom:14px}
+.book-dialog .btn{font-size:14px}
+.book-tools{background:var(--sub)}
+.book-tools input{margin:12px 0}
+.book-actions{margin-top:15px}
+.book-entry{padding:12px 0;display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);flex-wrap:wrap}
+.book-entry>div:first-child{min-width:0;flex:1 1 232px}
+.book-entry strong,.book-entry small{display:block}
+.book-entry small{color:var(--quiet);font-size:14px;margin-top:3px}
+.book-entry button{min-height:40px}
+.book-entry .book-use{background:var(--good);color:var(--ok);border-color:var(--ok)}
+.book-entry .book-secondary{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.book-entry .book-secondary button{padding:7px 12px}
+.book-lower .quiet{font-size:14px}
+.book-lower .book-flex{margin-top:8px}
+.book-dialog .note{margin-bottom:0}
+.book-dialog .book-flex>button{color:var(--link)}
+.book-dialog .book-flex>.primary{color:#102b40}
+.book-dialog label{display:block;font-weight:650;font-size:14px}
+.book-dialog label input,.book-dialog label select{margin-top:5px}
+.book-view{max-height:min(350px,48vh);overflow:auto}
+.book-view:empty{display:none}
+.book-dialog .book-switch{font-size:14px;color:var(--link);min-height:40px}
+.book-dialog .book-price{color:var(--ok);font-variant-numeric:tabular-nums;font-weight:650}
+#price-dialog{width:min(850px,calc(100% - 20px))}
+#price-file{border-style:dashed;background:var(--sub);padding:15px}
+#price-file::file-selector-button{border:1px solid var(--edge);background:var(--paper);color:var(--ink);border-radius:8px;padding:8px 11px;margin-right:10px;cursor:pointer}
+#price-mapping{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+#price-mapping label{min-width:0}
+#price-rows{max-height:300px;overflow:auto;border-radius:10px;border:1px solid var(--line);margin-top:12px}
+#price-rows table{font-size:14px;border-collapse:collapse;text-align:left;width:100%}
+#price-rows th,#price-rows td{padding:10px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+#price-rows th{position:sticky;top:0;background:var(--sub);white-space:nowrap}
+#price-rows th:last-child{text-align:right}
+#price-rows td:last-child{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+#price-rows td:first-child{width:50px;color:var(--quiet)}
+#price-rows td:nth-child(3){min-width:150px}
+#price-skip-label{display:flex;gap:10px;align-items:center;margin-top:10px}
+#price-skip{width:20px;min-height:20px;flex:none}
+.price-error{background:var(--bad);color:var(--error)}
+@media(max-width:565px){
+ .book-dialog,#price-dialog{width:100%;border-radius:12px}
+ .book-dialog section{padding:14px}
+ .book-dialog .book-actions .btn{width:100%}
+ #price-mapping{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .book-entry .book-secondary{width:100%}
+ .book-entry .book-secondary .btn{flex-grow:1}
+ .book-dialog .client-select{flex-wrap:wrap}
+ .book-dialog .client-select select{flex:1 1 156px}
+ .book-dialog .client-select button{flex-grow:1}
+}
+
+
 /* Supplier invitations */
 #supplier-dialog{width:min(650px,calc(100% - 24px));overflow-wrap:anywhere}
 #supplier-dialog .modal-head{position:sticky;top:0;z-index:1}
@@ -449,6 +547,7 @@ form,.history{padding:21px 24px 24px}
    <div class="material-actions" id="material-actions">
     <button class="btn" type="button" id="materials-top" disabled><svg class="icon" aria-hidden="true"><use href="#part-icon"/></svg>Заказать материалы</button>
     <button class="btn" type="button" id="supplier-top" aria-haspopup="dialog" disabled hidden>+ Поставщик</button>
+    <button class="btn" type="button" id="catalog-top" aria-haspopup="dialog" disabled>+ Материал</button>
    </div>
    <button class="btn primary" id="create" disabled><svg class="icon" aria-hidden="true"><use href="#plus"/></svg><span id="create-label">Новый заказ</span></button>
   </div>
@@ -542,16 +641,34 @@ form,.history{padding:21px 24px 24px}
     <div id="mat-title"><h3 id="mat-number"></h3><span class="quiet" id="mat-vehicle"></span></div>
     <div class="mat-shortcuts">
      <button class="btn" type="button" id="mat-chat" hidden><svg class="icon" aria-hidden="true"><use href="#chat-icon"/></svg>Переписка<span class="chat-count" id="mat-chat-count" hidden></span></button>
-     <button class="btn" type="button" id="tg-jump" hidden>Отправить заявку ↓</button>
      <button class="btn" type="button" id="mat-selected">Сменить заказ</button>
     </div>
    </div>
    <p id="mat-total" aria-live="polite"></p>
+   <p class="note" id="mat-book-note" hidden>Справочник недоступен. Можно вводить материалы вручную. Ранее выбранные поставщики сохранены.</p>
    <p class="note" id="mat-check" hidden>Проверьте старые позиции со статусом «Уточнить». В текст заявки они не входят.</p>
    <div id="mat-lines"></div>
    <div id="mat-new"></div>
-   <button type="button" id="mat-add" class="btn">+ Добавить позицию</button>
+   <div class="mat-actions">
+    <button type="button" id="mat-add" class="btn" hidden>+ Добавить материал</button>
+    <button type="button" id="mat-catalog" class="btn" aria-haspopup="dialog" hidden>Выбрать из прайса</button>
+    <button id="mat-save" type="submit" class="btn primary" hidden>Сохранить в CRM</button>
+   </div>
+   <div id="mat-result" class="note" role="status" hidden></div>
+   <button class="btn" type="button" id="mat-retry" hidden>Обновить список</button>
    <p id="mat-help" class="quiet"></p>
+   <button id="material-text" type="button" class="btn" hidden>Текст заявки</button>
+   <div id="mat-preview" hidden>
+    <label id="mat-letter-filter" hidden>Позиции для поставщика<select id="mat-letter-vendor"></select></label>
+    <label for="mat-letter">Текст для поставщика</label>
+    <textarea id="mat-letter" readonly></textarea>
+    <button class="btn" id="mat-copy" type="button">Скопировать текст</button>
+   </div>
+   <button type="button" id="tg-jump" aria-expanded="false" aria-controls="tg-box" hidden>
+    <svg class="icon" aria-hidden="true"><use href="#chat-icon"/></svg>
+    <span>Отправить через Telegram или MAX</span>
+    <svg class="icon chev" aria-hidden="true"><use href="#arrow"/></svg>
+   </button>
    <section id="tg-box" aria-labelledby="tg-heading" hidden>
     <div class="tg-head">
      <h3 id="tg-heading" class="tg-heading">
@@ -585,25 +702,120 @@ form,.history{padding:21px 24px 24px}
     <div id="tg-message" class="note" role="status" hidden></div>
     <div id="tg-history"></div>
    </section>
-   <div id="mat-preview" hidden>
-    <label for="mat-letter">Текст для поставщика</label>
-    <textarea id="mat-letter" readonly></textarea>
-    <button class="btn" id="mat-copy" type="button">Скопировать текст</button>
-   </div>
   </div>
-  <div id="mat-result" class="note" role="status" hidden></div>
-  <button class="btn" type="button" id="mat-retry" hidden>Обновить список</button>
   <div class="modal-actions">
-   <button id="material-text" type="button" class="btn" hidden>Текст заявки</button>
    <button id="mat-back" type="button" class="btn">Закрыть</button>
-   <button id="mat-save" type="submit" class="btn primary" hidden>Сохранить в CRM</button>
   </div>
  </form>
  <datalist id="mat-units"><option>шт</option><option>компл.</option><option>кг</option><option>м</option><option>м²</option><option>л</option><option>уп.</option><option>лист</option></datalist>
 </dialog>
+<dialog id="vendor-dialog" class="book-dialog" aria-labelledby="vendor-title">
+ <div class="modal-head">
+  <h2 id="vendor-title">Поставщики</h2>
+  <button type="button" class="icon-btn" data-book-close aria-label="Закрыть"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
+ </div>
+ <div id="vendor-content">
+
+ <form id="vendor-form" autocomplete="off">
+  <p class="book-sub">Для новой карточки достаточно названия. Контакты можно добавить позже.</p>
+  <div class="fields">
+    <label class="wide">Название поставщика *<input name="name" id="vendor-name" maxlength="160" required placeholder="Компания или имя"></label>
+    <label>Контактное лицо<input name="contact" id="vendor-contact" maxlength="160" placeholder="Имя и фамилия"></label>
+    <label>Телефон<input type="tel" name="phone" id="vendor-phone" maxlength="80" placeholder="+7"></label>
+    <label class="wide">Электронная почта<input type="email" name="email" id="vendor-email" maxlength="254" placeholder="Для заявок и документов"></label>
+  </div>
+
+  <div class="book-flex book-actions">
+    <button type="button" id="vendor-reset" class="btn" hidden>Отменить правку</button>
+    <button class="btn primary" type="submit" id="vendor-save">Сохранить поставщика</button>
+    <button class="btn" type="button" data-import-prices>Загрузить прайс</button>
+  </div>
+ </form>
+ <div style="padding:0 20px 14px" id="vendor-notice-wrap" hidden><div id="vendor-notice" role="status"></div></div>
+ <section class="book-tools">
+  <div class="book-flex"><h3 id="vendor-count">Справочник</h3><button type="button" class="book-switch" id="vendor-refresh">Обновить</button></div>
+  <input id="vendor-search" type="search" aria-label="Поиск по справочнику" placeholder="Название, контакт, телефон">
+  <div id="vendor-list" class="book-view"></div>
+  <button type="button" id="vendor-more" class="book-switch" hidden>Показать ещё</button>
+ </section>
+ <section id="vendor-extra" class="book-lower"><div class="book-flex"><strong>Дополнительно</strong><button type="button" class="btn" id="vendor-chats">Telegram и MAX</button></div><p class="quiet">Подключите чат, если хотите отправлять заявки поставщику из CRM.</p></section>
+
+ </div>
+</dialog>
+<dialog id="catalog-dialog" class="book-dialog" aria-labelledby="catalog-title">
+ <div class="modal-head">
+  <h2 id="catalog-title">Материалы</h2>
+  <button type="button" class="icon-btn" data-book-close aria-label="Закрыть"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
+ </div>
+ <div id="catalog-content">
+ <div class="book-flex" style="padding:12px 20px 0"><button type="button" id="catalog-edit-toggle" class="btn">+ Ввести вручную</button><button type="button" class="btn" data-import-prices>Загрузить прайс</button></div>
+ <form id="catalog-form" autocomplete="off">
+  <p class="book-sub">Сохранённый материал можно выбирать в разных заказах. Цена из прайса служит для справки.</p>
+  <div class="fields">
+    <label class="wide">Название материала *<input name="name" id="catalog-name" maxlength="240" required placeholder="Например, профиль 40×20×2 мм"></label>
+    <label>Артикул<input id="catalog-sku" name="sku" maxlength="100"></label>
+    <label>Единица измерения *<input id="catalog-unit" name="unit" maxlength="24" list="mat-units" required value="шт"></label>
+    <div class="wide"><label for="catalog-vendor">Поставщик</label><div class="client-select"><select id="catalog-vendor" name="vendorId"></select><button type="button" class="btn" id="catalog-add-vendor">+ Поставщик</button></div></div>
+    <label class="wide">Цена по прайсу за единицу, руб.<input id="catalog-price" inputmode="decimal" name="listPrice" placeholder="Необязательно"></label>
+  </div>
+
+  <div class="book-flex book-actions">
+    <button type="button" id="catalog-reset" class="btn" hidden>Отменить правку</button>
+    <button class="btn primary" type="submit" id="catalog-save">Сохранить материал</button>
+
+  </div>
+ </form>
+ <div style="padding:0 20px 14px" id="catalog-notice-wrap" hidden><div id="catalog-notice" role="status"></div></div>
+ <section class="book-tools">
+  <div class="book-flex"><h3 id="catalog-count">Справочник</h3><button type="button" class="book-switch" id="catalog-refresh">Обновить</button></div>
+  <input id="catalog-search" type="search" aria-label="Поиск по справочнику" placeholder="Название, артикул, поставщик">
+  <div id="catalog-list" class="book-view"></div>
+  <button type="button" id="catalog-more" class="book-switch" hidden>Показать ещё</button>
+ </section>
+
+
+ </div>
+</dialog>
+<dialog id="price-dialog" class="book-dialog" aria-labelledby="price-title">
+ <div class="modal-head">
+  <h2 id="price-title">Загрузка прайса</h2>
+  <button type="button" class="icon-btn" data-book-close aria-label="Закрыть"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
+ </div>
+ <div id="price-content">
+
+ <form id="price-form" autocomplete="off">
+  <p class="book-sub">Файл читается на этом устройстве. После проверки в CRM сохранятся только выбранные данные о товарах.</p>
+  <div class="fields">
+    <div class="wide"><label for="price-vendor">Поставщик *</label><div class="client-select"><select id="price-vendor" required></select><button type="button" class="btn" id="price-add-vendor">+ Поставщик</button></div></div>
+    <label class="wide">Файл Excel или CSV до 10 МБ<input type="file" id="price-file" accept=".xlsx,.xls,.csv"></label>
+    <label id="price-sheet-wrap" hidden>Лист<select id="price-sheet"></select></label>
+    <label id="price-first-wrap" hidden>Первая строка с товарами<input id="price-first" type="number" step="1" min="1"></label>
+  </div>
+  <div id="price-review" hidden>
+   <h3 style="margin:18px 0 10px">Столбцы файла</h3>
+   <div id="price-mapping"><label>Название *<select id="price-col-0"></select></label><label>Артикул<select id="price-col-1"></select></label><label>Ед. изм.<select id="price-col-2"></select></label><label>Цена, руб. *<select id="price-col-3"></select></label></div>
+   <div id="price-count" aria-live="polite"></div>
+   <div id="price-rows"></div>
+   <label id="price-skip-label" hidden><input type="checkbox" id="price-skip"><span id="price-skip-text"></span></label>
+   <p class="quiet" style="margin-top:10px">Проверяйте цены в рублях. Совпадения по артикулу или по названию и единице без артикула обновятся у выбранного поставщика. Заказы останутся без изменений.</p>
+  </div>
+  <div class="book-flex book-actions">
+    <button type="button" class="btn" data-book-close>Закрыть</button>
+    <button class="btn primary" type="submit" id="price-save" disabled>Загрузить в CRM</button>
+
+  </div>
+ </form>
+ <div style="padding:0 20px 14px" id="price-notice-wrap" hidden><div id="price-notice" role="status"></div></div>
+
+
+ <section id="price-success" hidden><div class="book-flex"><button type="button" class="btn primary" id="price-browse">Перейти к материалам</button><button type="button" class="btn" id="price-next">Ещё один файл</button></div></section>
+ </div>
+</dialog>
+
+
 <dialog id="supplier-dialog" aria-labelledby="supplier-title">
  <div class="modal-head">
-  <h2 id="supplier-title">Поставщики</h2>
+  <h2 id="supplier-title">Telegram и MAX</h2>
   <button class="icon-btn" type="button" id="supplier-close" aria-label="Закрыть поставщиков"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
  </div>
  <div id="supplier-body">
@@ -697,7 +909,7 @@ function formError(form,text){
 }
 function pending(){
  $('refresh').disabled=loading||saving;
- $('create').disabled=$('materials-top').disabled=$('supplier-top').disabled=!data||loading||saving;
+ $('create').disabled=$('materials-top').disabled=$('supplier-top').disabled=$('catalog-top').disabled=!data||loading||saving;
  $('logout').disabled=saving;
 }
 async function request(body,telegram=false){
@@ -715,6 +927,10 @@ async function request(body,telegram=false){
  }
  const result=await res.json();
  if(telegram)return result;
+ if(['loadPurchaseBook','saveVendor','saveCatalogItem','importPriceList'].includes(body.op)){
+   if(!Array.isArray(result?.vendors)||!Array.isArray(result.catalog))throw new Error('Справочник недоступен.');
+   return result;
+ }
  if(body.op==='loadOrderMaterials'||body.op==='saveOrderMaterials'){
    if(result?.orderId!==(body.orderId||body.record?.orderId)||!Number.isSafeInteger(result.rev)||!Array.isArray(result.items))
      throw new Error('Не удалось получить материалы.');
@@ -817,7 +1033,7 @@ function navigate(){
  const orders=section==='orders';
  $('title').textContent=orders?'Заказы':'Клиенты';
  $('material-actions').hidden=$('materials-top').hidden=!orders;
- $('supplier-top').hidden=!orders||CONFIG.preview;
+ $('supplier-top').hidden=!orders;
  $('create-label').textContent=orders?'Новый заказ':'Новый клиент';
  $('search').placeholder=orders?'Заказ, машина, VIN или клиент':'Имя, телефон или почта';
  $('search').value=view[section].q;
@@ -1071,16 +1287,121 @@ function renderMaterialChoices(){
 }
 function partSelect(status,isNew,name){
  const allowed=isNew?['estimate','ordered','received']:status==='ordered'?['ordered','received','cancelled']:[status,'ordered','received','cancelled'];
- return `<select aria-label="Статус · ${esc(name)}">${options(allowed.map(k=>[k,partLabels[k]]))}</select>`;
+ return `<select data-part-status aria-label="Статус · ${esc(name)}">${options(allowed.map(k=>[k,partLabels[k]]))}</select>`;
 }
+function vendorName(id){
+ return id?purchaseBook.vendors.find(row=>row.id===id)?.name||'Поставщик из справочника':'Без поставщика';
+}
+function vendorChoices(id){
+ const choices=purchaseBook.vendors.map(v=>[v.id,v.name]);
+ if(id&&!choices.some(([key])=>key===id))choices.push([id,vendorName(id)]);
+ return join([['','Без поставщика'],...choices],([key,name])=>
+   `<option value="${esc(key)}"${key===id?' selected':''}>${esc(name)}</option>`);
+}
+function matSource(item){
+ const editable=!item||canChangeParts()&&['estimate','ordered'].includes(item.status);
+ if(!editable)return item.vendorId?
+   `<div class="mat-source"><span class="quiet" data-vendor-static="${esc(item.vendorId)}">${esc(vendorName(item.vendorId))}</span></div>`:'';
+ return `<div class="mat-source">
+   <label>Поставщик · необязательно<select data-vendor aria-label="Поставщик · ${esc(item?.name||'новая позиция')}">${vendorChoices(item?.vendorId||'')}</select></label>
+   <button type="button" class="btn" data-vendor-add aria-haspopup="dialog">+ Поставщик</button>
+   ${item?'':'<button type="button" class="btn" data-catalog-save aria-haspopup="dialog">В справочник</button>'}
+  </div>`;
+}
+function refreshMatSources(){
+ for(const field of partsForm.querySelectorAll('select[data-vendor]'))field.innerHTML=vendorChoices(field.value);
+ for(const label of partsForm.querySelectorAll('[data-vendor-static]'))label.textContent=vendorName(label.dataset.vendorStatic);
+ const byId=new Map(purchaseBook.catalog.map(item=>[item.id,item]));
+ for(const row of $('mat-new').children)updateMatPrice(row,byId);
+}
+function matName(item){
+ const {name,sku}=item;
+ const full=sku&&!name.toLowerCase().includes(sku.toLowerCase())?name+' · арт. '+sku:name;
+ return full.length<=240?full:name;
+}
+const priceText=value=>(value/100).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' руб.';
+// A quote is a display hint for an unchanged template, never part of saveOrderMaterials.
+const rowQuotes=new WeakMap();
+function updateMatPrice(row,byId){
+ const old=rowQuotes.get(row);
+ if(!old)return;
+ const item=byId?byId.get(old.id):old;
+ const note=row.querySelector('.mat-price');
+ if(!item||matName(item)!==row.querySelector('[data-name]').value.trim()||
+   item.unit!==row.querySelector('[data-unit]').value.trim()||(item.vendorId||'')!==row.querySelector('[data-vendor]').value){
+   note.hidden=true;
+   row.querySelector('[data-catalog-save]').hidden=false;
+   rowQuotes.delete(row);
+   return;
+ }
+ rowQuotes.set(row,item);
+ const quote=['По прайсу'];
+ if(item.sku)quote.push('Арт. '+item.sku);
+ if(Number.isSafeInteger(item.listPrice)){
+   const amount=row.querySelector('[data-qty]').value.trim().replace(',','.');
+   const qty=Number(amount),scaled=Math.round(qty*1000)*item.listPrice;
+   quote.push(priceText(item.listPrice)+' за '+item.unit);
+   if(/^\d+(?:\.\d{1,3})?$/.test(amount)&&qty>0&&qty!==1&&qty<=1000000&&Number.isSafeInteger(scaled))
+     quote.push('На '+qty.toLocaleString('ru-RU')+' '+item.unit+' — '+priceText(Math.round(scaled/1000)));
+ }else quote.push('Цена не указана');
+ note.hidden=false;
+ note.textContent=quote.join(' · ');
+ row.querySelector('[data-catalog-save]').hidden=true;
+}
+function applyCatalogItem(row,item){
+ row.querySelector('[data-name]').value=matName(item);
+ row.querySelector('[data-unit]').value=item.unit;
+ row.querySelector('[data-vendor]').value=item.vendorId||'';
+ rowQuotes.set(row,item);
+ updateMatPrice(row);
+ const qty=row.querySelector('[data-qty]');
+ qty.focus();qty.select();
+ partChanged();
+}
+$('mat-catalog').addEventListener('click',()=>{
+ if(saving||!parts?.base||!canChangeParts())return;
+ const ctx=parts;
+ openBook('catalog',item=>{
+   if(ctx!==parts)return;
+   refreshMatSources();
+   if(!item)return;
+   $('mat-book-note').hidden=true;
+   // Reuse an empty line but never overwrite a partly filled one.
+   const row=[...$('mat-new').children].find(r=>!r.querySelector('[data-name]').value.trim()&&
+     r.querySelector('[data-qty]').value==='1'&&r.querySelector('[data-unit]').value==='шт'&&
+     r.querySelector('[data-part-status]').value==='estimate'&&!r.querySelector('[data-vendor]').value)||addPart(false);
+   if(row)applyCatalogItem(row,item);
+ });
+});
+partsForm.addEventListener('click',e=>{
+ const target=e.target.closest('[data-vendor-add],[data-catalog-save]');
+ if(!target||saving||!parts?.base||!canChangeParts())return;
+ const ctx=parts,row=target.closest('.mat-saved,.mat-input');
+ const vendor=row.querySelector('[data-vendor]');
+ const template=target.hasAttribute('data-catalog-save');
+ const initial=template?{name:row.querySelector('[data-name]').value.trim(),unit:row.querySelector('[data-unit]').value.trim(),vendorId:vendor.value||null}:undefined;
+ openBook(template?'catalog':'vendor',selection=>{
+   if(ctx!==parts||!row.isConnected)return;
+   refreshMatSources();
+   if(!selection)return;
+   $('mat-book-note').hidden=true;
+   if(template)applyCatalogItem(row,selection);
+   else{
+     vendor.value=selection.id;
+     if(row.matches('.mat-input'))updateMatPrice(row);
+     partChanged();
+     vendor.focus();
+   }
+ },initial);
+});
 function partSummary(){
  const counts={estimate:0,ordered:0,received:0,unverified:0};
  for(const row of $('mat-lines').children){
-   const state=row.querySelector('select')?.value||row.dataset.status;
+   const state=row.querySelector('[data-part-status]')?.value||row.dataset.status;
    if(state!=='cancelled')counts[state]++;
  }
  for(const row of $('mat-new').children){
-   if(row.querySelector('[data-name]').value.trim())counts[row.querySelector('select').value]++;
+   if(row.querySelector('[data-name]').value.trim())counts[row.querySelector('[data-part-status]').value]++;
  }
  $('mat-total').textContent=Object.entries(counts).filter(([key,n])=>key!=='unverified'||n).map(([key,n])=>partLabels[key]+' '+n).join('   ·   ');
 }
@@ -1100,8 +1421,11 @@ function addPart(focus=true){
    <label>Ед. изм.<input data-unit list="mat-units" maxlength="24" value="шт"></label>
    <label>Статус${partSelect('estimate',true,'новая позиция')}</label>
    <button type="button" class="btn" aria-label="Убрать строку" data-remove><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
+   ${matSource()}
+   <div class="mat-price" hidden></div>
  </div>`);
  if(focus)root.lastElementChild.querySelector('input').focus();
+ return root.lastElementChild;
 }
 function showParts(result){
  const editable=canChangeParts();
@@ -1110,17 +1434,19 @@ function showParts(result){
    const mutable=editable&&m.status!=='received';
    return `<div class="mat-saved" data-status="${m.status}">
     <strong>${esc(m.name)}</strong><span>${esc(m.quantity.toLocaleString('ru-RU'))} ${esc(m.unit)}</span>
-    ${mutable?partSelect(m.status,false,m.name):`<span class="status ${m.status==='received'?'completed':''}">${partLabels[m.status]}</span>`}</div>`;
+    ${mutable?partSelect(m.status,false,m.name):`<span class="status ${m.status==='received'?'completed':''}">${partLabels[m.status]}</span>`}
+    ${matSource(m)}</div>`;
  });
  $('mat-new').replaceChildren();
  if(editable&&!result.items.length)addPart(false);
  $('mat-check').hidden=!result.items.some(m=>m.status==='unverified');
  $('mat-preview').hidden=$('mat-retry').hidden=true;
- $('mat-save').hidden=$('mat-add').hidden=$('material-text').hidden=!editable;
- $('mat-help').textContent=editable?'Сначала сохраните в CRM позиции «К заказу». Сохранение ничего не отправляет. После подтверждения поставщика выберите «Заказано».':'Заказ закрыт. Доступен только просмотр.';
+ $('mat-save').hidden=$('mat-add').hidden=$('mat-catalog').hidden=$('material-text').hidden=!editable;
+ $('mat-help').textContent=editable?'Сохранение ничего не отправляет. Если договорились с поставщиком, выберите «Заказано», а после доставки — «Получено».':'Заказ закрыт. Доступен только просмотр.';
  partSummary();
- if(!CONFIG.preview)loadTelegram();
- else $('mat-help').textContent+=' В демонстрации переписка отключена.';
+ $('tg-jump').hidden=!!CONFIG.preview;
+ $('tg-jump').querySelector('span').textContent=editable?'Отправить через Telegram или MAX':'История отправки в Telegram и MAX';
+ if(!CONFIG.preview&&!$('tg-box').hidden)void loadTelegram();
 }
 async function openMaterials(order){
  if(!partsDialog.open)partsDialog.showModal();
@@ -1129,6 +1455,8 @@ async function openMaterials(order){
  $('mat-chat').hidden=!!CONFIG.preview;
  updateChatBadge($('mat-chat-count'),order.id);
  $('tg-box').hidden=$('tg-jump').hidden=true;
+ $('tg-jump').setAttribute('aria-expanded','false');
+ $('mat-book-note').hidden=$('mat-catalog').hidden=true;
  edits.set(partsForm,ctx);
  $('material-picker').hidden=true;
  $('material-detail').hidden=false;
@@ -1142,8 +1470,12 @@ async function openMaterials(order){
  partMessage();
  partsDialog.scrollTop=0;
  try{
-   const next=await request({op:'loadOrderMaterials',orderId:order.id});
+   const [next,bookOK]=await Promise.all([
+     request({op:'loadOrderMaterials',orderId:order.id}),
+     loadPurchaseBook().then(()=>true,()=>false)
+   ]);
    if(ctx!==parts)return;
+   $('mat-book-note').hidden=bookOK;
    // Refresh the selected vehicle if the list changed while this dialog opened.
    if(next.rev!==data.rev){
      const current=await request({op:'load'});
@@ -1164,34 +1496,45 @@ async function openMaterials(order){
 function readParts(){
  const changes=[],all=[];
  for(const [i,row] of [...$('mat-lines').children].entries()){
-   const prev=parts.base[i],status=row.querySelector('select')?.value||prev.status;
-   const line={...prev,status};
+   const prev=parts.base[i],status=row.querySelector('[data-part-status]')?.value||prev.status;
+   const vendor=row.querySelector('[data-vendor]');
+   const vendorId=vendor&&status!=='cancelled'?vendor.value:prev.vendorId||'';
+   const line={id:prev.id,name:prev.name,quantity:prev.quantity,unit:prev.unit,status};
+   if(vendorId||prev.vendorId)line.vendorId=vendorId||null;
    all.push(line);
-   if(status!==prev.status)changes.push(line);
+   if(status!==prev.status||vendorId!==(prev.vendorId||''))changes.push(line);
  }
  for(const row of $('mat-new').children){
    const name=row.querySelector('[data-name]').value.trim(),unit=row.querySelector('[data-unit]').value.trim();
    const amount=row.querySelector('[data-qty]').value.trim().replace(',','.');
-   const status=row.querySelector('select').value;
-   if(!name&&unit==='шт'&&amount==='1'&&status==='estimate')continue;
+   const status=row.querySelector('[data-part-status]').value;
+   const vendorId=row.querySelector('[data-vendor]').value;
+   if(!name&&unit==='шт'&&amount==='1'&&status==='estimate'&&!vendorId)continue;
    if(!name||!unit)throw new Error('Заполните название материала и единицу измерения.');
    const quantity=Number(amount);
    if(!/^\d+(?:\.\d{1,3})?$/.test(amount)||quantity<=0||quantity>1000000||Math.abs(quantity*1000-Math.round(quantity*1000))>=1e-7)
      throw new Error('Для «'+name+'» укажите количество больше нуля до 1 000 000, максимум три знака после запятой.');
    const line={id:row.dataset.id,name,unit,quantity,status};
+   if(vendorId)line.vendorId=vendorId;
    all.push(line);changes.push(line);
  }
  return {changes,all};
 }
-function previewParts(){
+function previewParts(changeVendor=false){
  try{
    if(parts.draft)resetTelegram();
-   const selected=readParts().all.filter(m=>m.status==='estimate');
-   if(!selected.length)throw new Error('Добавьте позиции со статусом «К заказу». Заказанные и полученные позиции в заявку не входят.');
+   const items=readParts().all.filter(m=>m.status==='estimate');
+   if(!items.length)throw new Error('Добавьте позиции со статусом «К заказу». Заказанные и полученные позиции в заявку не входят.');
+   const vendors=[...new Set(items.map(m=>m.vendorId||''))];
+   const filter=$('mat-letter-vendor');
+   if(!changeVendor)filter.innerHTML=options(vendors.map(id=>[id,vendorName(id)]));
+   $('mat-letter-filter').hidden=vendors.length<2;
+   const selected=items.filter(m=>(m.vendorId||'')===filter.value);
    $('mat-letter').value=['Здравствуйте! Просьба подтвердить наличие и срок поставки материалов по заявке № '+orderNumber(parts.order)+'.',
     ...selected.map((m,i)=>(i+1)+'. '+m.name+' — '+m.quantity.toLocaleString('ru-RU')+' '+m.unit)].join('\n');
    $('mat-preview').hidden=false;partMessage();
-   $('mat-letter').focus();$('mat-letter').select();
+   if(!changeVendor&&vendors.length>1)filter.focus();
+   else{$('mat-letter').focus();$('mat-letter').select();}
  }catch(e){partMessage(e.message);}
 }
 async function saveParts(event){
@@ -1199,7 +1542,7 @@ async function saveParts(event){
  if(saving||!parts?.base||!canChangeParts())return;
  let items;
  try{items=readParts().changes;}catch(e){partMessage(e.message);return;}
- if(!items.length){partMessage('Добавьте материал или измените статус позиции.');return;}
+ if(!items.length){partMessage('Добавьте материал или измените поставщика либо статус позиции.');return;}
  if(items.length>50){partMessage('Сохраните не более 50 изменений за один раз.');return;}
  if(items.some(m=>m.status==='cancelled')&&!confirm('Отменённые позиции перестанут отображаться в списке. Подтвердить отмену?'))return;
  const record={orderId:parts.order.id,items},signature=JSON.stringify(record);
@@ -1224,7 +1567,7 @@ async function saveParts(event){
        install(await request({op:'load'}));
        const latest=data.orders.find(o=>o.id===record.orderId);
        if(!latest||closedOrder(latest)){
-         $('mat-save').hidden=$('material-text').hidden=$('mat-preview').hidden=$('mat-add').hidden=true;
+         $('mat-save').hidden=$('material-text').hidden=$('mat-preview').hidden=$('mat-add').hidden=$('mat-catalog').hidden=true;
          partMessage('Этот заказ уже закрыт. Изменения не сохранены. Вы можете скопировать свой ввод перед выходом.');
        }else if(JSON.stringify(parts.order)!==JSON.stringify(latest)){
          $('mat-retry').hidden=false;
@@ -1262,9 +1605,15 @@ $('mat-new').addEventListener('click',e=>{
  const button=e.target.closest('[data-remove]');
  if(button){button.closest('.mat-input').remove();partChanged();}
 });
-partsForm.addEventListener('input',e=>{if(e.target.id!=='mat-search'&&!e.target.closest('#tg-box'))partChanged();});
+partsForm.addEventListener('input',e=>{
+ const row=e.target.closest('.mat-saved,.mat-input');
+ if(!row)return;
+ updateMatPrice(row);
+ partChanged();
+});
 partsForm.addEventListener('submit',saveParts);
-$('material-text').addEventListener('click',previewParts);
+$('material-text').addEventListener('click',()=>previewParts());
+$('mat-letter-vendor').addEventListener('change',()=>previewParts(true));
 $('mat-copy').addEventListener('click',async()=>{
  const ctx=parts;
  try{
@@ -1333,14 +1682,25 @@ function telegramSelection(){
  if(!book)return;
  const used=new Set(book.deliveries.filter(d=>channelId(d)===channel&&d.supplierId===supplier&&d.state!=='failed').flatMap(d=>d.itemIds));
  const available=items.filter(m=>!used.has(m.id));
+ let others=false;
  if(eligible&&supplier){
-   $('tg-lines').innerHTML=join(available,(m,i)=>`<label>
-    <input type="checkbox" value="${esc(m.id)}" ${i<50?'checked':''}>
-    <span>${esc(m.name)}</span><small>${esc(m.quantity.toLocaleString('ru-RU'))} ${esc(m.unit)}</small>
-   </label>`);
+   const recipient=book.suppliers.find(s=>s.id===supplier&&channelId(s)===channel);
+   const plain=s=>s.trim().replace(/\s+/g,' ').toLowerCase();
+   let count=0;
+   $('tg-lines').innerHTML=join(available,m=>{
+     const vendor=m.vendorId&&purchaseBook.vendors.find(v=>v.id===m.vendorId);
+     const matches=!m.vendorId||!!($('mat-book-note').hidden&&vendor&&recipient&&plain(vendor.name)===plain(recipient.name));
+     if(!matches)others=true;
+     const checked=matches&&++count<=50;
+     return `<label>
+      <input type="checkbox" value="${esc(m.id)}" ${checked?'checked':''}>
+      <span>${esc(m.name)}<span class="item-vendor${matches?'':' other-vendor'}">${esc(vendorName(m.vendorId))}</span></span>
+      <small>${esc(m.quantity.toLocaleString('ru-RU'))} ${esc(m.unit)}</small>
+     </label>`;
+   });
  }
  $('tg-prepare').hidden=!eligible||!supplier||!available.length;
- $('tg-prepare').disabled=!eligible||!supplier||!available.length;
+ $('tg-prepare').disabled=!eligible||!supplier||!tgIds().length;
  $('tg-hint').textContent=!open?'История отправки по закрытому заказу.':
    !channelActive(book,channel)?service+' отключён. Владелец может подключить его в настройках CRM.':
    !hasContacts?'Нет подтверждённых поставщиков для '+service+'. Нажмите «+ Поставщик», чтобы пригласить контакт.':
@@ -1348,7 +1708,8 @@ function telegramSelection(){
    !items.length?'Добавьте и сохраните позиции «К заказу», чтобы отправить заявку.':
    !supplier?'Выберите поставщика и отметьте нужные позиции. Перед отправкой вы увидите текст заявки.':
    !available.length?'Все позиции уже запрашивали у этого поставщика. Проверьте историю ниже.':
-   'Отметьте до 50 позиций.'+(available.length<items.length?' Ранее запрошенные у этого поставщика позиции скрыты.':'');
+   'Отметьте до 50 позиций.'+(others?' Позиции других поставщиков можно выбрать вручную.':'')+
+   (available.length<items.length?' Ранее запрошенные у этого поставщика позиции скрыты.':'');
 }
 function telegramHistory(){
  $('tg-history').innerHTML=join(parts.book.deliveries,d=>{
@@ -1361,9 +1722,9 @@ function telegramHistory(){
  $('tg-history').scrollTop=0;
 }
 async function loadTelegram(){
+ if(CONFIG.preview||!parts?.base||$('tg-box').hidden)return;
  const ctx=parts,seq=ctx.tgSeq=(ctx.tgSeq||0)+1;
  const last=ctx.selectedSupplier;
- $('tg-box').hidden=$('tg-jump').hidden=false;
  $('tg-setup').hidden=!CONFIG.ownerView;
  $('tg-compose').hidden=true;
  $('tg-hint').textContent='Загружаем поставщиков…';
@@ -1430,7 +1791,22 @@ async function telegramAction(send){
    partsForm.inert=false;saving=false;pending();
  }
 }
-$('tg-jump').addEventListener('click',()=>$('tg-box').scrollIntoView({block:'start'}));
+$('tg-jump').addEventListener('click',()=>{
+ if(CONFIG.preview||saving||!parts?.base)return;
+ const open=$('tg-box').hidden;
+ $('tg-box').hidden=!open;
+ $('tg-jump').setAttribute('aria-expanded',String(open));
+ if(open){
+   const ctx=parts;
+   void loadTelegram().then(()=>{
+     if(ctx===parts&&!$('tg-box').hidden)$('tg-jump').scrollIntoView({block:'start'});
+   });
+ }else{
+   parts.tgSeq++;
+   parts.book=null;
+   resetTelegram();
+ }
+});
 $('tg-refresh').addEventListener('click',loadTelegram);
 for(const button of $('tg-compose').querySelectorAll('[data-channel]')){
  button.addEventListener('click',()=>{if(!saving)selectChannel(button.dataset.channel);});
@@ -1443,6 +1819,427 @@ $('tg-lines').addEventListener('change',resetTelegram);
 $('tg-edit').addEventListener('click',()=>{resetTelegram();$('tg-supplier').focus();});
 $('tg-prepare').addEventListener('click',()=>telegramAction(false));
 $('tg-send').addEventListener('click',()=>telegramAction(true));
+
+// Manual supplier and material records are separate from chats and order revisions.
+let purchaseBook={vendors:[],catalog:[]},bookSeq=0,priceJob=null;
+const bookForms=new Map();
+async function saveOrLoadBook(body){
+ const seq=++bookSeq;
+ const result=await request(body);
+ if(seq===bookSeq)purchaseBook={vendors:result.vendors,catalog:result.catalog};
+ return result;
+}
+const loadPurchaseBook=()=>saveOrLoadBook({op:'loadPurchaseBook'});
+const bookRows=k=>k==='vendor'?purchaseBook.vendors:purchaseBook.catalog;
+const sortedBook=rows=>[...rows].sort((a,b)=>a.name.localeCompare(b.name,'ru',{numeric:true}));
+function bookNotice(k,text='',tone='error'){
+ const wrap=$(k+'-notice-wrap');
+ wrap.hidden=!text;
+ message($(k+'-notice'),text,tone);
+ if(text)wrap.scrollIntoView({block:'nearest'});
+}
+function listVendors(node,id){
+ node.innerHTML=options([['',node.required?'Выберите поставщика':'Без поставщика'],...sortedBook(purchaseBook.vendors).map(v=>[v.id,v.name])]);
+ node.value=id||'';
+}
+function parseQuote(value){
+ if(typeof value==='number')return Number.isFinite(value)&&value>=0&&value<=1e10?Math.round((value+Number.EPSILON)*100):NaN;
+ const text=String(value??'').trim().replace(/\s*(?:\u20bd|руб(?:лей|ля)?\.?|р\.|rub)\s*$/iu,'').trim();
+ if(!text)return null;
+ if(!/^(?:\d+|\d{1,3}(?:[\s\u00a0]\d{3})+)(?:[.,]\d{1,2})?$/.test(text))return NaN;
+ const [rub,cop='']=text.replace(/\s/g,'').split(/[.,]/);
+ const cents=Number(rub)*100+Number(cop.padEnd(2,'0'));
+ return Number.isSafeInteger(cents)&&cents<=1e12?cents:NaN;
+}
+function resetBookForm(k,row={}){
+ const ctx=bookForms.get(k),f=$(k+'-form');
+ f.reset();
+ ctx.id=row.id||uuid();ctx.version=row.version||0;ctx.dirty=false;
+ for(const input of f.querySelectorAll('input[name]')){
+   input.value=input.name==='listPrice'?(row.listPrice==null?'':(row.listPrice/100).toFixed(2).replace('.',',')):
+     row[input.name]??(input.name==='unit'?'шт':'');
+ }
+ if(k==='catalog')listVendors($('catalog-vendor'),row.vendorId);
+ $(k+'-reset').hidden=!ctx.version;
+ $(k+'-save').textContent=ctx.version?'Сохранить изменения':k==='vendor'?'Сохранить поставщика':'Сохранить материал';
+ bookNotice(k);
+}
+function catalogEditor(show){
+ $('catalog-form').hidden=!show;
+ $('catalog-edit-toggle').textContent=show?'К списку материалов':'+ Ввести вручную';
+}
+function displayBook(k){
+ const ctx=bookForms.get(k);
+ if(!ctx)return;
+ const q=normalize($(k+'-search').value);
+ const names=new Map(purchaseBook.vendors.map(v=>[v.id,v.name]));
+ const vendor=k==='vendor';
+ const all=bookRows(k),rows=sortedBook(all.filter(r=>!q||[r.name,r.sku,r.contact,r.phone,r.email,names.get(r.vendorId)].some(x=>normalize(x).includes(q))));
+ $(k+'-count').textContent=(vendor?'Поставщики':'Материалы')+' · '+rows.length;
+ $(k+'-list').innerHTML=join(rows.slice(0,ctx.limit),r=>{
+   const tel=(r.phone||'').split(/доб|ext|x/iu)[0].replace(/[^\d+]/g,'');
+   const details=vendor?[esc(r.contact),tel?`<a href="tel:${esc(tel)}">${esc(r.phone)}</a>`:'',r.email?`<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>`:'']:
+     [r.sku?'Арт. '+esc(r.sku):'',esc(r.unit),esc(names.get(r.vendorId)),r.listPrice==null?'':`<span class="book-price">По прайсу ${esc(priceText(r.listPrice))}</span>`];
+   return `<article class="book-entry" data-book-id="${esc(r.id)}">
+     <div><strong>${esc(r.name)}</strong><small>${details.filter(Boolean).join(' · ')}</small></div>
+     <div class="book-secondary">
+      ${ctx.callback?'<button type="button" class="btn book-use" data-book-op="use">Выбрать</button>':''}
+      <button type="button" class="btn" data-book-op="edit">Изменить</button>
+      ${vendor&&!ctx.callback?'<button type="button" class="btn" data-book-op="prices">Прайс</button>':''}
+     </div></article>`;
+ })||`<p class="quiet">${q?'Совпадений нет.':vendor?'Добавьте первого поставщика.':'Введите материал вручную или загрузите прайс.'}</p>`;
+ $(k+'-more').hidden=rows.length<=ctx.limit;
+}
+async function refreshBook(k){
+ const ctx=bookForms.get(k);
+ if(!ctx||ctx.saving)return;
+ $(k+'-refresh').disabled=true;
+ try{
+   await loadPurchaseBook();
+   if(ctx!==bookForms.get(k))return;
+   if(k==='catalog')listVendors($('catalog-vendor'),$('catalog-vendor').value);
+   displayBook(k);
+ }catch{if(ctx===bookForms.get(k))bookNotice(k,'Не удалось загрузить список. Нажмите «Обновить».');}
+ finally{if(ctx===bookForms.get(k))$(k+'-refresh').disabled=false;}
+}
+function openBook(k,callback=null,initial=null){
+ if(!data||saving||bookForms.has(k))return;
+ bookForms.set(k,{callback,limit:40});
+ const dialog=$(k+'-dialog');
+ $(k+'-search').value='';
+ if(k==='vendor')$('vendor-extra').hidden=CONFIG.preview;
+ resetBookForm(k,initial||{});
+ if(k==='catalog')catalogEditor(!callback||!!initial);
+ $(k+'-list').innerHTML='<p class="quiet">Загружаем справочник…</p>';
+ $(k+'-more').hidden=true;
+ dialog.showModal();
+ dialog.scrollTop=0;
+ $(k+'-'+(k==='catalog'&&callback&&!initial?'search':'name')).focus({preventScroll:true});
+ void refreshBook(k);
+}
+function abandonBook(ctx){
+ return !ctx.dirty||confirm('Закрыть несохранённые изменения в справочнике?');
+}
+function closeBook(k,result=null){
+ const ctx=bookForms.get(k);
+ if(!ctx||ctx.saving||!abandonBook(ctx))return;
+ bookForms.delete(k);
+ $(k+'-dialog').close();
+ $(k+'-form').reset();
+ $(k+'-list').replaceChildren();
+ ctx.callback?.(result);
+}
+async function saveBook(k,event){
+ event.preventDefault();
+ const ctx=bookForms.get(k);
+ if(!ctx||ctx.saving)return;
+ const f=$(k+'-form'),vendor=k==='vendor';
+ const record={id:ctx.id,version:ctx.version};
+ for(const [key,value] of new FormData(f))record[key]=value.trim();
+ if(!record.name||!vendor&&!record.unit){bookNotice(k,'Заполните обязательные поля.');return;}
+ if(!vendor){
+   record.listPrice=parseQuote(record.listPrice);
+   if(Number.isNaN(record.listPrice)){bookNotice(k,'Введите цену в рублях, например 1250,50.');return;}
+ }
+ ctx.saving=true;
+ $(k+'-content').inert=true;
+ try{
+   const next=await saveOrLoadBook({op:vendor?'saveVendor':'saveCatalogItem',record});
+   const saved=(vendor?next.vendors:next.catalog).find(r=>r.id===ctx.id);
+   if(!saved)throw new Error();
+   ctx.dirty=ctx.saving=false;
+   if(ctx.callback){closeBook(k,saved);return;}
+   resetBookForm(k);
+   ctx.last=saved;
+   $(k+'-search').value='';
+   displayBook(k);
+   bookNotice(k,'Сохранено в справочнике · '+saved.name,'success');
+ }catch(e){
+   if(e.status===409)await loadPurchaseBook().then(()=>displayBook(k),()=>{});
+   bookNotice(k,e.status===409?'Такая запись уже есть или была изменена. Проверьте обновлённый список и откройте нужную запись.':
+     e.status===400?(vendor?'Проверьте название, телефон и электронную почту.':'Проверьте название, артикул, единицу и цену.'):'Не удалось сохранить. Проверьте соединение и список перед повтором.');
+ }finally{ctx.saving=false;$(k+'-content').inert=false;}
+}
+for(const k of ['vendor','catalog']){
+ const d=$(k+'-dialog'),form=$(k+'-form');
+ d.addEventListener('cancel',e=>{e.preventDefault();closeBook(k);});
+ d.querySelector('[data-book-close]').addEventListener('click',()=>closeBook(k));
+ form.addEventListener('input',()=>{bookForms.get(k).dirty=true;bookNotice(k);});
+ form.addEventListener('submit',e=>saveBook(k,e));
+ $(k+'-reset').addEventListener('click',()=>{if(abandonBook(bookForms.get(k)))resetBookForm(k);});
+ $(k+'-refresh').addEventListener('click',()=>refreshBook(k));
+ $(k+'-search').addEventListener('input',()=>{bookForms.get(k).limit=40;displayBook(k);$(k+'-list').scrollTop=0;});
+ $(k+'-more').addEventListener('click',()=>{bookForms.get(k).limit+=60;displayBook(k);});
+ $(k+'-list').addEventListener('click',e=>{
+   const button=e.target.closest('[data-book-op]');
+   if(!button)return;
+   const ctx=bookForms.get(k),row=bookRows(k).find(r=>r.id===button.closest('[data-book-id]').dataset.bookId);
+   if(!row)return;
+   if(button.dataset.bookOp==='use')return closeBook(k,row);
+   if(button.dataset.bookOp==='prices')return openPrices(row.id);
+   if(!abandonBook(ctx))return;
+   if(k==='catalog')catalogEditor(true);
+   resetBookForm(k,row);
+   $(k+'-name').focus();d.scrollTop=0;
+ });
+ d.querySelector('[data-import-prices]').addEventListener('click',()=>{
+   const ctx=bookForms.get(k);
+   if(k==='vendor'&&ctx.dirty){bookNotice(k,'Сначала сохраните карточку поставщика.');return;}
+   openPrices(k==='catalog'?$('catalog-vendor').value:ctx.version?ctx.id:ctx.last?.id);
+ });
+}
+$('catalog-edit-toggle').addEventListener('click',()=>{
+ const show=$('catalog-form').hidden;
+ if(!show){
+   if(!abandonBook(bookForms.get('catalog')))return;
+   resetBookForm('catalog');
+ }
+ catalogEditor(show);
+ $(show?'catalog-name':'catalog-search').focus();
+});
+$('vendor-chats').addEventListener('click',()=>{
+ const ctx=bookForms.get('vendor');
+ openSuppliers(null,$('vendor-name').value.trim()||ctx.last?.name||'');
+});
+$('catalog-add-vendor').addEventListener('click',()=>{
+ openBook('vendor',selection=>{
+   listVendors($('catalog-vendor'),selection?.id||$('catalog-vendor').value);
+   if(selection)bookForms.get('catalog').dirty=true;
+   displayBook('catalog');
+ });
+});
+
+
+// File contents stay inside the local reader until the manager confirms a mapped list.
+const priceDialog=$('price-dialog');
+const priceColumns=[0,1,2,3].map(i=>$('price-col-'+i));
+function columnLetter(index){
+ return (index<26?'':String.fromCharCode(64+Math.floor(index/26)))+String.fromCharCode(65+index%26);
+}
+function detectPriceColumns(rows){
+ const rules=[/^(наименован|названи|номенклатур(?!ныйномер)|материал|продукци|товар|описани|издели|наим|name|product|itemname|description)/,
+   /^(артикул|арт$|код|номенклатурныйномер|sku|article|partnumber|barcode|code)/,
+   /^(едизм|единиц|ед$|изм$|unit|uom)/,/^(цена|стоимость|розничн|оптовая|прайс|price|руб|цзашт)/];
+ let best={score:0,cols:[-1,-1,-1,-1],n:0};
+ for(const row of rows.slice(0,40)){
+   const labels=row.values.map(normalize);
+   const cols=rules.map(pattern=>labels.findIndex(v=>pattern.test(v)));
+   const score=cols.filter(v=>v>=0).length+(cols[0]>=0&&cols[3]>=0?5:0);
+   if(score>best.score&&score>=2)best={score,cols,n:row.n};
+ }
+ return best;
+}
+function prepareSheet(job,{rows,sheets,index,error}){
+ job.rows=rows||[];job.payload=null;
+ $('price-sheet-wrap').hidden=!sheets||sheets.length<2;
+ $('price-sheet').innerHTML=options((sheets||[]).map((s,i)=>[i,s]));
+ $('price-sheet').value=String(index||0);
+ $('price-save').disabled=true;
+ $('price-first-wrap').hidden=$('price-review').hidden=true;
+ if(error||!job.rows.length){bookNotice('price',error||'На листе нет данных. Выберите другой лист или файл.');return;}
+ const detected=detectPriceColumns(rows),headers=rows.find(row=>row.n===detected.n)?.values||[];
+ const count=rows.reduce((n,r)=>Math.max(n,r.values.length),0);
+ const labels=Array.from({length:count},(_,i)=>{
+   const sample=headers[i]||rows.slice(0,10).find(row=>row.values[i])?.values[i]||'';
+   return [i,columnLetter(i)+(sample?' · '+sample.slice(0,52):'')];
+ });
+ priceColumns.forEach((select,i)=>{
+   select.innerHTML=options([[-1,i===2?'шт по умолчанию':i===1?'Без артикула':'Выберите'],...labels]);
+   select.value=String(detected.cols[i]);
+ });
+ $('price-first').max=String(rows.at(-1).n);
+ $('price-first').value=String(detected.n+1);
+ $('price-first-wrap').hidden=$('price-review').hidden=false;
+ bookNotice('price');
+ rebuildPrices();
+}
+function mappedPrice(row,cols){
+ const [n,s,u,p]=cols;
+ const text=column=>String(row.values[column]??'').trim();
+ const name=text(n),sku=text(s),unit=text(u)||'шт';
+ const listPrice=parseQuote(row.raw[p]??text(p));
+ const bad=!name?'Нет названия':name.length>240||sku.length>100||unit.length>24?'Длинное поле':
+   [name,sku,unit].some(v=>v==='#ОШИБКА'||/[\p{Cc}\p{Cf}\u2028\u2029]/u.test(v))?'Проверьте текст':
+   /^(?:итого|всего)(?:\s|$|:)/iu.test(name)?'Строка итогов':
+   !sku&&!text(u)&&!text(p)?'Возможно, это заголовок раздела':
+   Number.isNaN(listPrice)?'Проверьте цену':null;
+ return {value:{name,sku,unit,listPrice},bad,n:row.n,original:text(p)};
+}
+function allowPrices(){
+ const job=priceJob;
+ $('price-save').disabled=!job?.payload?.length||job.saving||!$('price-vendor').value||
+   !$('price-skip-label').hidden&&!$('price-skip').checked;
+}
+function rebuildPrices(){
+ const job=priceJob;
+ if(!job?.rows?.length)return;
+ const cols=priceColumns.map(node=>Number(node.value)),assigned=cols.filter(i=>i>=0);
+ const start=$('price-first').valueAsNumber;
+ const rows=job.rows.filter(r=>r.n>=start);
+ const issue=cols[0]<0||cols[3]<0?'Выберите столбцы названия и цены.':
+   assigned.length!==new Set(assigned).size?'Для каждого поля выберите отдельный столбец.':
+   !Number.isInteger(start)||start<1||!rows.length?'Укажите первую строку с товарами.':
+   rows.length>5000?'В файле больше 5 000 позиций. Разделите его на части.':'';
+ $('price-skip').checked=false;
+ $('price-skip-label').hidden=true;
+ $('price-rows').replaceChildren();
+ $('price-rows').hidden=true;
+ $('price-save').disabled=true;
+ job.payload=null;
+ $('price-count').textContent=issue;
+ if(issue)return;
+ const mapped=rows.map(r=>mappedPrice(r,cols)),valid=[],skipped=[],seen=new Map();
+ let conflict='',repeated=0,noPrice=0;
+ const norm=v=>v.normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
+ for(const entry of mapped){
+   if(entry.bad){skipped.push(entry);continue;}
+   const item=entry.value;
+   const key=JSON.stringify(item.sku?[norm(item.sku)]:[norm(item.name),norm(item.unit)]);
+   if(seen.has(key)){
+     const prior=seen.get(key);
+     if(JSON.stringify(prior.value)!==JSON.stringify(item)){
+       conflict=conflict||'Разные данные у одной позиции в строках '+prior.n+' и '+entry.n+'. Исправьте файл.';
+       entry.bad='Конфликт строк';skipped.push(entry);
+     }else repeated++;
+     continue;
+   }
+   seen.set(key,entry);
+   if(item.listPrice===null)noPrice++;
+   valid.push(entry);
+ }
+ $('price-count').textContent=conflict||['К загрузке '+valid.length,noPrice?'Без цены '+noPrice:'',repeated?'Дубли '+repeated:'',
+   skipped.length?'Проверьте '+skipped.length+' стр.':''].filter(Boolean).join(' · ');
+ if(noPrice)$('price-count').textContent+=' · Пустая цена сохранит прежнее значение.';
+ if(skipped.length&&!conflict&&valid.length){
+   $('price-skip-label').hidden=false;
+   $('price-skip-text').textContent='Пропустить отмеченные строки ('+skipped.length+') и загрузить остальные';
+ }
+ const sample=[...skipped.slice(0,25),...valid.slice(0,25)];
+ $('price-rows').hidden=!sample.length;
+ $('price-rows').innerHTML=`<table><thead><tr><th>Стр.</th><th>Артикул</th><th>Название</th><th>Ед.</th><th>Цена, руб.</th></tr></thead><tbody>${join(sample,r=>{
+   const v=r.value;
+   return `<tr class="${r.bad?'price-error':''}"><td>${r.n}</td><td>${esc(v.sku.slice(0,100))}</td><td>${esc(v.name.slice(0,240))}${r.bad?'<br><b>'+esc(r.bad)+'</b>':''}</td><td>${esc(v.unit.slice(0,24))}</td><td>${esc(r.bad?r.original.slice(0,36):v.listPrice===null?'—':(v.listPrice/100).toLocaleString('ru-RU',{minimumFractionDigits:2}))}</td></tr>`;
+ })}</tbody></table>`;
+ if(sample.length<skipped.length+valid.length)$('price-count').textContent+=' · Показаны первые строки для проверки.';
+ if(!conflict)job.payload=valid.map(entry=>entry.value);
+ allowPrices();
+}
+function stopReading(job){
+ clearTimeout(job.timer);
+ job.worker?.terminate();
+ job.worker=null;
+}
+function readSheet(job,payload){
+ $('price-save').disabled=true;
+ $('price-review').hidden=$('price-first-wrap').hidden=true;
+ $('price-sheet').disabled=true;
+ job.payload=null;job.rows=[];
+ bookNotice('price','Читаем файл…','');
+ const fail=()=>{
+   if(job!==priceJob)return;
+   stopReading(job);$('price-sheet-wrap').hidden=true;
+   bookNotice('price','Не удалось прочитать файл. Проверьте формат и размер или сохраните таблицу в CSV.');
+ };
+ try{
+   if(!job.worker)job.worker=new Worker('/assets/price-reader-v1.js');
+   job.timer=setTimeout(fail,25000);
+   job.worker.onerror=fail;
+   job.worker.onmessage=({data})=>{
+     if(job!==priceJob)return;
+     clearTimeout(job.timer);
+     $('price-sheet').disabled=false;
+     prepareSheet(job,data);
+   };
+   job.worker.postMessage(payload,payload.buffer?[payload.buffer]:[]);
+ }catch{fail();}
+}
+function openPrices(id){
+ if(priceJob||saving||!data)return;
+ const job=priceJob={};
+ $('price-form').reset();
+ $('price-file').value='';
+ $('price-form').hidden=false;
+ $('price-sheet-wrap').hidden=$('price-first-wrap').hidden=$('price-review').hidden=$('price-success').hidden=true;
+ $('price-save').disabled=true;
+ $('price-add-vendor').hidden=bookForms.has('vendor');
+ bookNotice('price');
+ listVendors($('price-vendor'),id);
+ priceDialog.showModal();priceDialog.scrollTop=0;
+ loadPurchaseBook().then(()=>{
+   if(job!==priceJob||job.saving)return;
+   listVendors($('price-vendor'),$('price-vendor').value||id);
+   if(!purchaseBook.vendors.length&&bookForms.has('vendor'))bookNotice('price','Сначала закройте это окно и добавьте поставщика в справочник.');
+   allowPrices();
+ }).catch(()=>{if(job===priceJob)bookNotice('price','Не удалось обновить поставщиков. Откройте форму ещё раз.');});
+}
+function finishPrices(browse=false){
+ const job=priceJob;
+ if(!job||job.saving)return;
+ stopReading(job);
+ priceJob=null;
+ priceDialog.close();
+ $('price-file').value='';$('price-rows').replaceChildren();$('price-sheet').replaceChildren();
+ priceColumns.forEach(select=>select.replaceChildren());
+ for(const key of bookForms.keys())displayBook(key);
+ if(browse){
+   const current=bookForms.get('catalog');
+   if(current){
+     if(!current.dirty)catalogEditor(false);
+     $('catalog-search').value='';displayBook('catalog');$('catalog-search').focus();
+   }else openBook('catalog');
+ }
+}
+$('price-add-vendor').addEventListener('click',()=>openBook('vendor',row=>{
+ listVendors($('price-vendor'),row?.id||$('price-vendor').value);allowPrices();
+}));
+$('price-vendor').addEventListener('change',allowPrices);
+$('price-skip').addEventListener('change',allowPrices);
+$('price-file').addEventListener('change',async()=>{
+ const job=priceJob,file=$('price-file').files[0];
+ stopReading(job);
+ job.payload=null;job.rows=[];
+ $('price-review').hidden=$('price-sheet-wrap').hidden=$('price-first-wrap').hidden=true;
+ $('price-save').disabled=true;
+ if(!file)return;
+ if(file.size>10*1024*1024){bookNotice('price','Файл больше 10 МБ. Разделите его на части.');return;}
+ try{
+   const buffer=await file.arrayBuffer();
+   if(job===priceJob&&file===$('price-file').files[0])readSheet(job,{buffer,ext:file.name.split('.').at(-1).toLowerCase()});
+ }catch{if(job===priceJob)bookNotice('price','Не удалось открыть выбранный файл.');}
+});
+$('price-sheet').addEventListener('change',()=>readSheet(priceJob,{index:Number($('price-sheet').value)}));
+$('price-first').addEventListener('input',rebuildPrices);
+for(const select of priceColumns)select.addEventListener('change',rebuildPrices);
+$('price-form').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const job=priceJob,supplier=purchaseBook.vendors.find(v=>v.id===$('price-vendor').value);
+ if(!supplier||!job?.payload?.length||job.saving||$('price-save').disabled)return;
+ job.saving=true;$('price-content').inert=true;
+ const {id:vendorId,version}=supplier;
+ bookNotice('price','Сохраняем прайс…','');
+ try{
+   const {imported}=await saveOrLoadBook({op:'importPriceList',vendorId,version,rows:job.payload});
+   stopReading(job);job.payload=null;job.rows=[];
+   $('price-success').hidden=false;
+   $('price-form').hidden=true;
+   bookNotice('price',supplier.name+' · Добавлено '+imported.added+' · Обновлено '+imported.updated+' · Без изменений '+imported.unchanged,'success');
+ }catch(e){
+   if(e.status===409){
+     try{await loadPurchaseBook();listVendors($('price-vendor'),vendorId);}catch{}
+   }
+   bookNotice('price',({400:'Проверьте значения в выбранных столбцах.',404:'Выберите существующего поставщика.',
+     409:'Данные изменились. Сверьте поставщика и строки перед повторной загрузкой.',
+     413:'Слишком много данных. Проверьте лимиты справочника и разбейте файл на части.'})[e.status]||
+     'Не удалось подтвердить загрузку. Проверьте каталог перед повтором.');
+ }finally{$('price-content').inert=false;job.saving=false;}
+});
+priceDialog.addEventListener('cancel',e=>{e.preventDefault();finishPrices();});
+priceDialog.querySelectorAll('[data-book-close]').forEach(button=>button.addEventListener('click',()=>finishPrices()));
+$('price-browse').addEventListener('click',()=>finishPrices(true));
+$('price-next').addEventListener('click',()=>{
+ const id=$('price-vendor').value;finishPrices();openPrices(id);
+});
+
 
 // Invitation links are only returned once. Keep them inside this dialog.
 const supplierDialog=$('supplier-dialog');
@@ -1548,10 +2345,10 @@ async function updateDirectory(body){
    }
  }
 }
-function openSuppliers(parent=null){
+function openSuppliers(parent=null,name=''){
  if(CONFIG.preview||contacts||saving||!data)return;
  contacts={parent,channel:parent?.channel,links:new Map()};
- $('supplier-name').value='';
+ $('supplier-name').value=name.slice(0,120);
  $('supplier-editor').hidden=$('supplier-directory').hidden=true;
  $('supplier-choice').textContent='';
  $('supplier-done').textContent='Закрыть';
@@ -1576,7 +2373,8 @@ function closeSuppliers(){
    void loadTelegram();
  }
 }
-$('supplier-top').addEventListener('click',()=>openSuppliers());
+$('supplier-top').addEventListener('click',()=>openBook('vendor'));
+$('catalog-top').addEventListener('click',()=>openBook('catalog'));
 $('tg-add-supplier').addEventListener('click',()=>openSuppliers(parts));
 $('supplier-close').addEventListener('click',closeSuppliers);
 $('supplier-done').addEventListener('click',closeSuppliers);
@@ -1945,10 +2743,12 @@ window.addEventListener('focus',scheduleRead);
 setInterval(watchChat,12000);
 
 function openActionLink(){
- if(!data||edits.size||contacts||!['#materials','#suppliers'].includes(location.hash))return;
- const suppliers=location.hash==='#suppliers';
+ if(!data||edits.size||contacts||document.querySelector('dialog[open]')||!['#materials','#suppliers','#catalog','#prices'].includes(location.hash))return;
+ const action=location.hash;
  history.replaceState(history.state,'','#orders');
- if(suppliers)openSuppliers();
+ if(action==='#suppliers')openBook('vendor');
+ else if(action==='#catalog')openBook('catalog');
+ else if(action==='#prices')openPrices();
  else openMaterials();
 }
 window.addEventListener('hashchange',()=>{
@@ -1956,7 +2756,7 @@ window.addEventListener('hashchange',()=>{
  openActionLink();
 });
 window.addEventListener('beforeunload',event=>{
- if([...edits.values()].some(e=>e.dirty)||hasReplyDrafts()||chat?.busy){event.preventDefault();event.returnValue=true;}
+ if([...edits.values()].some(e=>e.dirty)||hasReplyDrafts()||chat?.busy||[...bookForms.values()].some(c=>c.dirty||c.saving)||priceJob?.saving){event.preventDefault();event.returnValue=true;}
 });
 window.addEventListener('pageshow',e=>{if(e.persisted){document.body.hidden=true;edits.clear();location.reload();}});
 $('account').textContent=CURRENT_USER.name;

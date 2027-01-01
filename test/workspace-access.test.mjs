@@ -433,6 +433,31 @@ test('Материалы нельзя записать от наблюдател
   assert.deepEqual((await request(api, 'manager', readMaterials(orderId))).data, { rev: rev + 1, orderId, items: [received] })
 })
 
+test('Кабинет менеджера принимает прайс больше 64 КБ только для импорта и защищает справочник', async t => {
+  const { request, store, privateValues } = await fixture(t)
+  const read = { op: 'loadPurchaseBook' }
+  const vendor = { id: 'fixture_vendor_01', version: 0, name: 'Учебный поставщик' }
+  const created = await request(managerApi, 'manager', { op: 'saveVendor', record: vendor })
+  const rows = Array.from({ length: 800 }, (_, i) => ({
+    sku: 'TEST-' + i, name: 'Учебная деталь', unit: 'шт', listPrice: 100 + i
+  }))
+  const body = { op: 'importPriceList', vendorId: vendor.id, version: created.data.vendors[0].version, rows }
+  assert.ok(Buffer.byteLength(JSON.stringify(body)) > 65536)
+  await request(managerApi, 'manager', { ...body, op: 'saveCatalogItem' }, 413)
+  await request(managerApi, 'viewer', body, 403)
+  const imported = await request(managerApi, 'manager', body)
+  assert.deepEqual(imported.data.imported, { added: rows.length, updated: 0, unchanged: 0 })
+  const { data, text } = await request(managerApi, 'editor', read)
+  assertNoSecrets(text, privateValues)
+  assert.deepEqual(data.vendors, [{ ...vendor, version: 2, contact: '', phone: '', email: '' }])
+  assert.equal(data.catalog.length, rows.length)
+  assert.deepEqual(data.catalog[0], { ...rows[0], id: data.catalog[0].id, version: 1, vendorId: vendor.id })
+  assert.equal(data.catalog.at(-1).listPrice, rows.at(-1).listPrice)
+  await request(managerApi, 'viewer', read, 403)
+  await request(managerApi, null, read, 401)
+  assert.equal(await store.get(WORKSPACE_KEY), null)
+})
+
 test('Заказ материалов в режиме демонстрации виден в демо владельца и не меняет живую базу', async t => {
   const { request, orderId, first, rev } = await materialFixture(t)
   const demo = '/api/preview-manager'

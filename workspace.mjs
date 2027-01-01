@@ -1,5 +1,6 @@
 import {isDeepStrictEqual} from 'node:util'
 import {createHash} from 'node:crypto'
+import {purchaseBookRequest,verifyMaterialVendors,exportPurchaseBook} from './purchase-book.mjs'
 
 // Operational records share one versioned document in the existing private store.
 // Store encryption, authentication, sessions and HTTP CSRF checks remain in panel/server.
@@ -221,26 +222,48 @@ function materialRecord(raw,state){
     status:raw.status,note:text(raw.note??'',2000),importMode:previous?.importMode??'both',
     sourceEstimateId:previous?.sourceEstimateId??null}
   if(previous?.managerRequest)item.managerRequest=true
+  if(previous?.vendorId)item.vendorId=previous.vendorId
   if(item.unitPrice!==null)materialAmount(item)
   if(estimatedQuantity!==null&&estimatedUnitPrice!==null)materialAmount(item,true)
   return item
 }
-function managerMaterials(state,orderId){
+function setMaterialVendor(row,raw){
+  if(Object.hasOwn(raw,'vendorId')){
+    if(raw.vendorId)row.vendorId=raw.vendorId
+    else delete row.vendorId
+  }
+  return row
+}
+function purchasedMaterial(raw,state){
+  check(object(raw))
+  const {vendorId,...fields}=raw
+  if(Object.hasOwn(raw,'vendorId')){
+    // Attaching a supplier never supplies a price or clears a private note.
+    const previous=state.materials.find(row=>row.id===raw.id)
+    if(previous){
+      if(!Object.hasOwn(raw,'unitPrice'))fields.unitPrice=previous.unitPrice
+      if(!Object.hasOwn(raw,'note'))fields.note=previous.note
+    }
+  }
+  return setMaterialVendor(materialRecord(fields,state),raw)
+}
+function managerMaterials(state,orderId,includeVendor=true){
   check(state.orders.some(order=>order.id===orderId),404)
   const items=state.materials.filter(row=>row.orderId===orderId&&actualMaterial(row))
     .map(row=>{
       const item=pick(row,managerFields.materials)
+      if(includeVendor&&row.vendorId)item.vendorId=row.vendorId
       // Historical purchases pending verification are not new requests.
       if(row.importMode==='actual_only'&&!row.managerRequest&&row.status==='estimate')item.status='unverified'
       return item
     })
   return {rev:state.rev,orderId,items}
 }
-// Use precisely the same filtered projection as the manager's material form.
+// The manual contact book is independent of messenger recipients.
 export async function readTelegramMaterials(store,orderId){
   check(idOK(orderId))
   const state=stateOf(await store.get(WORKSPACE_KEY))
-  const list=managerMaterials(state,orderId)
+  const list=managerMaterials(state,orderId,false)
   const order=state.orders.find(row=>row.id===orderId)
   return {...list,active:activeOrder(order),number:order.number||order.id.slice(0,8).toUpperCase()}
 }
@@ -251,6 +274,7 @@ function saveOrderMaterials(state,{orderId,items},actor,at){
   // Match against the entire collection, including hidden and cancelled records.
   const existing=new Map(state.materials.map(row=>[row.id,row]))
   const archived=state.materials.some(row=>row.orderId===orderId&&row.importMode==='estimate_only'&&row.status!=='cancelled')
+  let costsChanged=false
   for(const item of items){
     const previous=existing.get(item.id)
     if(previous){
@@ -258,11 +282,17 @@ function saveOrderMaterials(state,{orderId,items},actor,at){
       check(['name','quantity','unit'].every(key=>previous[key]===item[key]),403)
       const allowed=previous.status==='estimate'?['ordered','received','cancelled']:
         previous.status==='ordered'?['received','cancelled']:[]
-      check(allowed.includes(item.status),409)
-      put(state,'materials',{...previous,status:item.status},actor,at)
+      const updated=setMaterialVendor({...previous,status:item.status},item)
+      const vendorChanged=updated.vendorId!==previous.vendorId
+      if(vendorChanged)check(previous.status==='ordered'||previous.status==='estimate'&&
+        (previous.importMode!=='actual_only'||previous.managerRequest),409)
+      if(previous.status===item.status)check(vendorChanged,409)
+      else {check(allowed.includes(item.status),409);costsChanged=true}
+      put(state,'materials',updated,actor,at)
     }else{
       check(['estimate','ordered','received'].includes(item.status))
-      const row=materialRecord({...item,orderId},state)
+      const row=purchasedMaterial({...item,orderId},state)
+      costsChanged=true
       row.managerRequest=true
       // The archived plan already covers this order. A new purchase must not
       // create another budget line, nor silently link to an individual estimate.
@@ -272,7 +302,7 @@ function saveOrderMaterials(state,{orderId,items},actor,at){
   }
   // put reopens itemized reviews, including the no-materials attestation.
   // Earlier orders can have a confirmation without an itemized review.
-  if(!order.costReview){
+  if(costsChanged&&!order.costReview){
     order.costsComplete=false
     order.updatedAt=at
     order.updatedBy=actor
@@ -809,6 +839,10 @@ export function workspaceView(raw,user,{month}={}){
 
 export async function workspaceRequest(store,user,body){
   check(roleOf(user),403)
+  if(['loadPurchaseBook','saveVendor','saveCatalogItem','importPriceList'].includes(body?.op)){
+    check(writable(user),403)
+    return purchaseBookRequest(store,body)
+  }
   const manager=roleOf(user)==='manager'
   if(body?.op==='loadOrderMaterials'){
     check(manager,403)
@@ -820,7 +854,7 @@ export async function workspaceRequest(store,user,body){
     check(manager&&shape(body.record,['orderId','items']),403)
     const {orderId,items}=body.record
     check(idOK(orderId)&&Array.isArray(items)&&items.length>0&&items.length<=50)
-    check(items.every(item=>shape(item,managerFields.materials)),403)
+    check(items.every(item=>shape(item,[...managerFields.materials,'vendorId'])),403)
     check(items.every(item=>idOK(item.id))&&new Set(items.map(item=>item.id)).size===items.length)
   }else if(manager&&body?.op!=='load'){
     check(body?.op==='upsertClient'||body?.op==='upsertOrder',403)
@@ -836,11 +870,13 @@ export async function workspaceRequest(store,user,body){
     check(user.role==='owner',403);check(shape(body,['op']))
     const state=stateOf(await store.get(WORKSPACE_KEY))
     const {receipts,...data}=state
+    const book=await exportPurchaseBook(store)
+    if(book)data.purchaseBook=book
     return {format:'sts-workspace-v1',exportedAt:nowSeconds(),data:clone(data)}
   }
   check(writable(user),403)
   const operations={upsertClient:['clients',clientRecord],upsertOrder:['orders',orderRecord],moveOrder:['orders',movedOrderRecord],
-    upsertMaterial:['materials',materialRecord],upsertPayment:['payments',paymentRecord]}
+    upsertMaterial:['materials',purchasedMaterial],upsertPayment:['payments',paymentRecord]}
   const isScenario=body?.op==='saveScenario'
   const isImport=body?.op==='importLegacy'
   const isAddendum=body?.op==='importLegacyAddendum'
@@ -852,6 +888,8 @@ export async function workspaceRequest(store,user,body){
   check(shape(body,isScenario?['op','rev','nonce','scenario']:isImport||isAddendum?['op','rev','nonce','payload']:
     isPurchase?['op','rev','nonce','sourceId','id']:['op','rev','nonce','record'])&&count(body.rev)&&idOK(body.nonce))
   if(isPurchase)check(idOK(body.sourceId)&&idOK(body.id))
+  if(isManagerMaterials||body.op==='upsertMaterial')
+    await verifyMaterialVendors(store,isManagerMaterials?body.record.items:[body.record])
   const at=nowSeconds()
   const addendum=isAddendum?legacyAddendumInput(body.payload):null
   const saved=await atomic(store,state=>{
