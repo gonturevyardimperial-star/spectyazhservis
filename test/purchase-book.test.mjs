@@ -122,6 +122,27 @@ test('Материал имеет собственную версию, арти�
   }
 })
 
+test('Ручные материалы принадлежат конкретному поставщику и доступны обеим ролям после обновления прайса',async()=>{
+  const f=fixture()
+  await f.send(vendor(base))
+  await f.send(vendor(second),owner)
+  const manual={...item,sku:'М-01',listPrice:null}
+  await f.send(article(manual))
+  await f.send(article({...manual,id:'fixture_other_item',vendorId:otherId,listPrice:0}),owner)
+  await f.send(article({...item,id:'fixture_extra',name:'Ручная позиция'}))
+  const list=await f.send(load,owner)
+  assert.deepEqual(list,await f.send(load))
+  assert.deepEqual(list.catalog.map(r=>[r.vendorId,r.listPrice]),[[vendorId,null],[otherId,0],[vendorId,item.listPrice]])
+  const file=price([{...quote,sku:'М-01',listPrice:27500}],list.vendors.find(v=>v.id===vendorId).version)
+  const result=await f.send(file)
+  assert.deepEqual(result.imported,{added:0,updated:1,unchanged:0})
+  const saved=await f.send(load)
+  assert.equal(saved.catalog[0].id,manual.id)
+  assert.equal(saved.catalog[0].listPrice,27500)
+  assert.deepEqual(saved.catalog.slice(1),list.catalog.slice(1))
+  assert.equal(await f.store.get(WORKSPACE_KEY),null)
+})
+
 test('Прайс обновляется по артикулу или названию с единицей, пустая ячейка не стирает ручную цену',async()=>{
   const f=fixture()
   await f.send(vendor(base))

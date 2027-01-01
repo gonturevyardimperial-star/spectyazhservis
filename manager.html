@@ -415,7 +415,7 @@ form,.history{padding:21px 24px 24px}
 .book-entry>div:first-child{min-width:0;flex:1 1 232px}
 .book-entry strong,.book-entry small{display:block}
 .book-entry small{color:var(--quiet);font-size:14px;margin-top:3px}
-.book-entry button{min-height:40px}
+.book-entry button{min-height:44px}
 .book-entry .book-use{background:var(--good);color:var(--ok);border-color:var(--ok)}
 .book-entry .book-secondary{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .book-entry .book-secondary button{padding:7px 12px}
@@ -430,6 +430,8 @@ form,.history{padding:21px 24px 24px}
 .book-view:empty{display:none}
 .book-dialog .book-switch{font-size:14px;color:var(--link);min-height:40px}
 .book-dialog .book-price{color:var(--ok);font-variant-numeric:tabular-nums;font-weight:650}
+#catalog-scope{padding:12px 20px;background:var(--sub);border-bottom:1px solid var(--line);font-size:15px}
+#catalog-scope strong{color:var(--ink)}
 #price-dialog{width:min(850px,calc(100% - 20px))}
 #price-file{border-style:dashed;background:var(--sub);padding:15px}
 #price-file::file-selector-button{border:1px solid var(--edge);background:var(--paper);color:var(--ink);border-radius:8px;padding:8px 11px;margin-right:10px;cursor:pointer}
@@ -728,6 +730,7 @@ form,.history{padding:21px 24px 24px}
   <div class="book-flex book-actions">
     <button type="button" id="vendor-reset" class="btn" hidden>Отменить правку</button>
     <button class="btn primary" type="submit" id="vendor-save">Сохранить поставщика</button>
+    <button class="btn" type="button" id="vendor-material" hidden>+ Материал</button>
     <button class="btn" type="button" data-import-prices>Загрузить прайс</button>
   </div>
  </form>
@@ -748,14 +751,15 @@ form,.history{padding:21px 24px 24px}
   <button type="button" class="icon-btn" data-book-close aria-label="Закрыть"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
  </div>
  <div id="catalog-content">
- <div class="book-flex" style="padding:12px 20px 0"><button type="button" id="catalog-edit-toggle" class="btn">+ Ввести вручную</button><button type="button" class="btn" data-import-prices>Загрузить прайс</button></div>
+ <div id="catalog-scope" hidden>Поставщик · <strong id="catalog-scope-name"></strong></div>
+ <div class="book-flex" style="padding:12px 20px 0"><button type="button" id="catalog-edit-toggle" class="btn">+ Ввести вручную</button><button type="button" class="btn" data-import-prices>Загрузить прайс</button><button type="button" class="btn" id="catalog-back" hidden>К поставщику</button></div>
  <form id="catalog-form" autocomplete="off">
   <p class="book-sub">Сохранённый материал можно выбирать в разных заказах. Цена из прайса служит для справки.</p>
   <div class="fields">
     <label class="wide">Название материала *<input name="name" id="catalog-name" maxlength="240" required placeholder="Например, профиль 40×20×2 мм"></label>
     <label>Артикул<input id="catalog-sku" name="sku" maxlength="100"></label>
     <label>Единица измерения *<input id="catalog-unit" name="unit" maxlength="24" list="mat-units" required value="шт"></label>
-    <div class="wide"><label for="catalog-vendor">Поставщик</label><div class="client-select"><select id="catalog-vendor" name="vendorId"></select><button type="button" class="btn" id="catalog-add-vendor">+ Поставщик</button></div></div>
+    <div class="wide" id="catalog-vendor-field"><label for="catalog-vendor">Поставщик</label><div class="client-select"><select id="catalog-vendor" name="vendorId"></select><button type="button" class="btn" id="catalog-add-vendor">+ Поставщик</button></div></div>
     <label class="wide">Цена по прайсу за единицу, руб.<input id="catalog-price" inputmode="decimal" name="listPrice" placeholder="Необязательно"></label>
   </div>
 
@@ -1859,7 +1863,8 @@ function resetBookForm(k,row={}){
    input.value=input.name==='listPrice'?(row.listPrice==null?'':(row.listPrice/100).toFixed(2).replace('.',',')):
      row[input.name]??(input.name==='unit'?'шт':'');
  }
- if(k==='catalog')listVendors($('catalog-vendor'),row.vendorId);
+ if(k==='catalog')listVendors($('catalog-vendor'),ctx.vendorId||row.vendorId);
+ else $('vendor-material').hidden=!!ctx.callback||!ctx.version;
  $(k+'-reset').hidden=!ctx.version;
  $(k+'-save').textContent=ctx.version?'Сохранить изменения':k==='vendor'?'Сохранить поставщика':'Сохранить материал';
  bookNotice(k);
@@ -1874,20 +1879,29 @@ function displayBook(k){
  const q=normalize($(k+'-search').value);
  const names=new Map(purchaseBook.vendors.map(v=>[v.id,v.name]));
  const vendor=k==='vendor';
- const all=bookRows(k),rows=sortedBook(all.filter(r=>!q||[r.name,r.sku,r.contact,r.phone,r.email,names.get(r.vendorId)].some(x=>normalize(x).includes(q))));
+ const counts=new Map();
+ if(vendor)for(const item of purchaseBook.catalog)counts.set(item.vendorId,(counts.get(item.vendorId)||0)+1);
+ if(ctx.vendorId)$('catalog-scope-name').textContent=names.get(ctx.vendorId)||'';
+ const all=ctx.vendorId?bookRows(k).filter(r=>r.vendorId===ctx.vendorId):bookRows(k);
+ const rows=sortedBook(all.filter(r=>!q||[r.name,r.sku,r.contact,r.phone,r.email,!ctx.vendorId&&names.get(r.vendorId)].some(x=>x&&normalize(x).includes(q))));
+ // Keep a newly saved entry visible even when the directory spans many pages.
+ const lastIndex=ctx.last&&rows.findIndex(row=>row.id===ctx.last.id);
+ if(lastIndex>0)rows.unshift(...rows.splice(lastIndex,1));
  $(k+'-count').textContent=(vendor?'Поставщики':'Материалы')+' · '+rows.length;
  $(k+'-list').innerHTML=join(rows.slice(0,ctx.limit),r=>{
    const tel=(r.phone||'').split(/доб|ext|x/iu)[0].replace(/[^\d+]/g,'');
    const details=vendor?[esc(r.contact),tel?`<a href="tel:${esc(tel)}">${esc(r.phone)}</a>`:'',r.email?`<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>`:'']:
-     [r.sku?'Арт. '+esc(r.sku):'',esc(r.unit),esc(names.get(r.vendorId)),r.listPrice==null?'':`<span class="book-price">По прайсу ${esc(priceText(r.listPrice))}</span>`];
+     [r.sku?'Арт. '+esc(r.sku):'',esc(r.unit),ctx.vendorId?'':esc(names.get(r.vendorId)),r.listPrice==null?'':`<span class="book-price">По прайсу ${esc(priceText(r.listPrice))}</span>`];
+   if(vendor&&!ctx.callback)details.push('Материалов · '+(counts.get(r.id)||0));
    return `<article class="book-entry" data-book-id="${esc(r.id)}">
      <div><strong>${esc(r.name)}</strong><small>${details.filter(Boolean).join(' · ')}</small></div>
      <div class="book-secondary">
       ${ctx.callback?'<button type="button" class="btn book-use" data-book-op="use">Выбрать</button>':''}
+      ${vendor&&!ctx.callback?`<button type="button" class="btn book-use" data-book-op="material" aria-label="Добавить материал · ${esc(r.name)}">+ Материал</button>`:''}
       <button type="button" class="btn" data-book-op="edit">Изменить</button>
       ${vendor&&!ctx.callback?'<button type="button" class="btn" data-book-op="prices">Прайс</button>':''}
      </div></article>`;
- })||`<p class="quiet">${q?'Совпадений нет.':vendor?'Добавьте первого поставщика.':'Введите материал вручную или загрузите прайс.'}</p>`;
+ })||`<p class="quiet">${q?'Совпадений нет.':vendor?'Добавьте первого поставщика.':ctx.vendorId?'У этого поставщика пока нет материалов.':'Введите материал вручную или загрузите прайс.'}</p>`;
  $(k+'-more').hidden=rows.length<=ctx.limit;
 }
 async function refreshBook(k){
@@ -1902,14 +1916,22 @@ async function refreshBook(k){
  }catch{if(ctx===bookForms.get(k))bookNotice(k,'Не удалось загрузить список. Нажмите «Обновить».');}
  finally{if(ctx===bookForms.get(k))$(k+'-refresh').disabled=false;}
 }
-function openBook(k,callback=null,initial=null){
+function openBook(k,callback=null,initial=null,vendorId=null){
  if(!data||saving||bookForms.has(k))return;
- bookForms.set(k,{callback,limit:40});
+ bookForms.set(k,{callback,limit:40,vendorId});
  const dialog=$(k+'-dialog');
  $(k+'-search').value='';
  if(k==='vendor')$('vendor-extra').hidden=CONFIG.preview;
  resetBookForm(k,initial||{});
- if(k==='catalog')catalogEditor(!callback||!!initial);
+ if(k==='catalog'){
+   const scoped=!!vendorId;
+   $('catalog-title').textContent=scoped?'Материалы поставщика':'Материалы';
+   $('catalog-scope').hidden=$('catalog-back').hidden=!scoped;
+   $('catalog-scope-name').textContent=purchaseBook.vendors.find(row=>row.id===vendorId)?.name||'';
+   $('catalog-vendor-field').hidden=dialog.querySelector('[data-import-prices]').hidden=scoped;
+   $('catalog-search').placeholder=scoped?'Название или артикул':'Название, артикул, поставщик';
+   catalogEditor(!callback||!!initial);
+ }
  $(k+'-list').innerHTML='<p class="quiet">Загружаем справочник…</p>';
  $(k+'-more').hidden=true;
  dialog.showModal();
@@ -1927,8 +1949,23 @@ function closeBook(k,result=null){
  $(k+'-dialog').close();
  $(k+'-form').reset();
  $(k+'-list').replaceChildren();
+ if(ctx.vendorId){
+   const parent=bookForms.get('vendor');
+   const updated=purchaseBook.vendors.find(row=>row.id===ctx.vendorId);
+   // A material save advances the supplier version. Keep drafts in other cards intact.
+   if(updated&&parent?.id===ctx.vendorId&&!parent.dirty)resetBookForm('vendor',updated);
+   displayBook('vendor');
+ }
  ctx.callback?.(result);
 }
+function openVendorMaterials(id){
+ const parent=bookForms.get('vendor');
+ if(!id||!parent||parent.callback||parent.saving)return;
+ if(parent.id===id&&parent.dirty){bookNotice('vendor','Сначала сохраните изменения поставщика.');return;}
+ openBook('catalog',null,null,id);
+}
+$('vendor-material').addEventListener('click',()=>openVendorMaterials(bookForms.get('vendor').id));
+$('catalog-back').addEventListener('click',()=>closeBook('catalog'));
 async function saveBook(k,event){
  event.preventDefault();
  const ctx=bookForms.get(k);
@@ -1938,6 +1975,7 @@ async function saveBook(k,event){
  for(const [key,value] of new FormData(f))record[key]=value.trim();
  if(!record.name||!vendor&&!record.unit){bookNotice(k,'Заполните обязательные поля.');return;}
  if(!vendor){
+   if(ctx.vendorId)record.vendorId=ctx.vendorId;
    record.listPrice=parseQuote(record.listPrice);
    if(Number.isNaN(record.listPrice)){bookNotice(k,'Введите цену в рублях, например 1250,50.');return;}
  }
@@ -1953,7 +1991,9 @@ async function saveBook(k,event){
    ctx.last=saved;
    $(k+'-search').value='';
    displayBook(k);
-   bookNotice(k,'Сохранено в справочнике · '+saved.name,'success');
+   bookNotice(k,(ctx.vendorId?'Материал сохранён · ':'Сохранено в справочнике · ')+saved.name,'success');
+   $(k+'-list').scrollTop=0;
+   if(vendor)$(k+'-list').firstElementChild?.scrollIntoView({block:'nearest'});
  }catch(e){
    if(e.status===409)await loadPurchaseBook().then(()=>displayBook(k),()=>{});
    bookNotice(k,e.status===409?'Такая запись уже есть или была изменена. Проверьте обновлённый список и откройте нужную запись.':
@@ -1976,6 +2016,7 @@ for(const k of ['vendor','catalog']){
    const ctx=bookForms.get(k),row=bookRows(k).find(r=>r.id===button.closest('[data-book-id]').dataset.bookId);
    if(!row)return;
    if(button.dataset.bookOp==='use')return closeBook(k,row);
+   if(button.dataset.bookOp==='material')return openVendorMaterials(row.id);
    if(button.dataset.bookOp==='prices')return openPrices(row.id);
    if(!abandonBook(ctx))return;
    if(k==='catalog')catalogEditor(true);

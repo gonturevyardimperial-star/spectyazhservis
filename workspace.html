@@ -893,6 +893,10 @@ button.vehicle-item:focus-visible{outline:3px solid var(--blue);outline-offset:-
 .book-items .supplier-item{margin-top:8px;font-size:14px}
 .book-items .supplier-identity{flex-basis:160px}
 .book-items .button{min-height:40px;padding:7px 12px}
+#vendor-list .supplier-actions .button{min-height:44px}
+#vendor-list [data-add-for-vendor]{color:var(--blue);background:var(--bluebg);border-color:transparent}
+#vendor-list [data-add-for-vendor]:hover{border-color:var(--blue)}
+#book-feedback{scroll-margin-top:94px}
 #book-dialog{width:min(590px,calc(100% - 24px))}
 #supplier-services{border-top:1px solid var(--line)}
 #supplier-services summary{cursor:pointer;padding:16px 22px;font-weight:650;color:var(--blue)}
@@ -3379,20 +3383,25 @@ function bookSearch(rows,text){
   const needle=text.trim().toLowerCase();
   return needle?rows.filter(row=>[row.name,row.sku,row.contact,row.phone,row.email,bookVendor(row.vendorId)].some(s=>s?.toLowerCase().includes(needle))):rows;
 }
-function renderBookList(key){
+function renderBookList(key,recentId){
   if(!state.purchaseBook||!ownerBook())return;
   const vendors=key==='vendors',prefix=vendors?'vendor':'catalog';
   const all=state.purchaseBook[key],rows=bookSearch(all,$(prefix+'-search').value);
   $(prefix+'-count').textContent=fmt(all.length);
-  const columns=rows.slice(0,100).map(row=>{
+  const recent=recentId&&rows.find(row=>row.id===recentId);
+  const visible=recent?[recent,...rows.slice(0,100).filter(row=>row!==recent)]:rows;
+  const columns=visible.slice(0,100).map(row=>{
     const details=vendors?[row.contact,row.phone,row.email].filter(Boolean).join(' · '):catalogDetail(row);
+    const add=vendors?'<button class="button" type="button" data-add-for-vendor="'+esc(row.id)+'" aria-haspopup="dialog" aria-label="+ Материал · '+esc(row.name)+'">+ Материал</button>':'';
+    const edit='<button class="button" type="button" data-book-edit="'+key+'" data-book-id="'+esc(row.id)+'" aria-label="Изменить · '+esc(row.name)+'">Изменить</button>';
     return '<div class="supplier-item" role="listitem"><div class="supplier-identity"><b>'+esc(row.name)+'</b><small>'+esc(details)+'</small></div>'+
-      '<button class="button" type="button" data-book-edit="'+key+'" data-book-id="'+esc(row.id)+'" aria-label="Изменить · '+esc(row.name)+'">Изменить</button></div>';
+      (vendors?'<div class="supplier-actions">'+add+edit+'</div>':edit)+'</div>';
   });
   const note=all.length?'Совпадений нет.':vendors?'Добавьте поставщика. Достаточно названия.':'Добавьте материал вручную или загрузите прайс.';
   if(!rows.length)columns.push('<p class="small muted">'+note+'</p>');
   if(rows.length>100)columns.push('<p class="small muted">Первые 100 из '+fmt(rows.length)+'. Уточните поиск.</p>');
   $(prefix+'-list').innerHTML=columns.join('');
+  if(recent)$(prefix+'-list').scrollTop=0;
 }
 function vendorOptions(selected){
   const rows=state.purchaseBook?.vendors||[];
@@ -3439,13 +3448,13 @@ function applyCatalogItem(id){
   $('material-template-hint').textContent=catalogDetail(item)+' · Цена заказа и количество не изменились.';
   markDirty($('material-form'));
 }
-function setPurchaseBook(data){
+function setPurchaseBook(data,recentCatalogId){
   if(!Array.isArray(data?.vendors)||!Array.isArray(data?.catalog))throw new Error('Справочник недоступен. Обновите данные.');
   const sortByName=(a,b)=>a.name.localeCompare(b.name,'ru');
   state.purchaseBook={vendors:data.vendors.sort(sortByName),catalog:data.catalog.sort(sortByName)};
   state.vendorIndex=new Map(data.vendors.map(v=>[v.id,v]));
   renderBookList('vendors');
-  renderBookList('catalog');
+  renderBookList('catalog',recentCatalogId);
   for(const label of document.querySelectorAll('[data-vendor-label]'))label.textContent='Поставщик · '+(bookVendor(label.dataset.vendorLabel)||'не найден');
   if($('material-dialog').open)materialBookFields();
   for(const button of document.querySelectorAll('[data-book-new]'))button.disabled=!canEdit();
@@ -3470,15 +3479,17 @@ async function loadPurchaseBook(){
     $('book-refresh').disabled=false;
   }
 }
-function openBookEditor(key,id){
+function openBookEditor(key,id,selectedVendor=''){
   if(!ownerBook()||!canEdit()||!state.purchaseBook||!['vendors','catalog'].includes(key))return;
+  if(selectedVendor&&!state.vendorIndex.has(selectedVendor))return;
   const item=state.purchaseBook[key].find(row=>row.id===id);
   if(id&&!item)return;
   const vendor=key==='vendors',form=$('book-form'),fromMaterial=$('material-dialog').open;
   clearForm(form,'book-editor-feedback');
   state.bookDraft={key,id:item?.id||uuid(),version:item?.version||0,fromMaterial};
   $('book-title').textContent=vendor?(item?'Изменить поставщика':'Новый поставщик'):(item?'Изменить материал':'Новый материал');
-  $('book-hint').textContent=vendor?'Обязательно только название. Контакты будут видны менеджеру.':'Шаблон и цена прайса доступны менеджеру. Расходы по заказам не изменятся.';
+  $('book-hint').textContent=vendor?'Обязательно только название. Контакты будут видны менеджеру.':
+    selectedVendor?'Поставщик уже выбран. Для сохранения достаточно названия и единицы измерения.':'Шаблон и цена прайса доступны менеджеру. Расходы по заказам не изменятся.';
   $('book-name-label').textContent=vendor?'Компания или имя поставщика *':'Название материала *';
   $('book-name').maxLength=vendor?160:240;
   $('book-save').textContent=item?'Сохранить':vendor?'Добавить поставщика':'Добавить в каталог';
@@ -3493,7 +3504,7 @@ function openBookEditor(key,id){
     $('book-unit').value=item?.unit||(fromMaterial?$('material-unit').value:'шт');
     $('book-sku').value=item?.sku||'';
     $('book-list-price').value=toInput(item?.listPrice);
-    const vendorId=item?.vendorId||(fromMaterial?$('material-vendor').value:'');
+    const vendorId=item?.vendorId||selectedVendor||(fromMaterial?$('material-vendor').value:'');
     $('book-vendor').innerHTML=vendorOptions(vendorId);
     $('book-vendor').value=vendorId;
   }
@@ -3523,8 +3534,9 @@ async function saveBookEntry(event){
     const data=await request(workApi,{op:vendor?'saveVendor':'saveCatalogItem',record});
     if(!data?.[draft.key]?.some(row=>row.id===record.id&&row.version>record.version))throw new Error();
     $(vendor?'vendor-search':'catalog-search').value='';
-    setPurchaseBook(data);
-    const result=(vendor?'Поставщик «':'Материал «')+record.name+'» сохранён.';
+    setPurchaseBook(data,vendor?null:record.id);
+    const result=(vendor?'Поставщик «':'Материал «')+record.name+'» сохранён.'+
+      (record.vendorId?' Поставщик — «'+bookVendor(record.vendorId)+'».':'');
     if(draft.fromMaterial&&$('material-dialog').open){
       if(vendor){
         $('material-vendor').value=record.id;
@@ -3541,6 +3553,7 @@ async function saveBookEntry(event){
       feedback('material-book-feedback',result+' Сохраните позицию, чтобы обновить заказ.','success');
     }else feedback('book-feedback',result,'success');
     $('book-dialog').close();
+    if(!draft.fromMaterial&&!vendor)$('book-feedback').scrollIntoView({block:'nearest'});
   }catch(error){
     const duplicate=vendor?'Такое название уже есть.':record.sku?'Такой артикул уже есть у выбранного поставщика.':'В каталоге уже есть такой материал с этой единицей и поставщиком.';
     message(({400:vendor?'Проверьте название, телефон и электронную почту.':'Проверьте название, артикул, единицу и цену прайса.',
@@ -3565,6 +3578,8 @@ $('vendor-search').addEventListener('input',()=>renderBookList('vendors'));
 $('catalog-search').addEventListener('input',()=>renderBookList('catalog'));
 for(const button of document.querySelectorAll('[data-book-new]'))button.addEventListener('click',()=>openBookEditor(button.dataset.bookNew));
 $('purchase-book').addEventListener('click',event=>{
+  const add=event.target.closest('button[data-add-for-vendor]');
+  if(add)return openBookEditor('catalog',null,add.dataset.addForVendor);
   const button=event.target.closest('button[data-book-edit]');
   if(button)openBookEditor(button.dataset.bookEdit,button.dataset.bookId);
 });
