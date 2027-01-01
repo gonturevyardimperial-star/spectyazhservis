@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#142f45">
+<title>CRM менеджера · Спецтяжсервис</title>
+<style>
+:root{color-scheme:light;--bg:#f4f4ef;--paper:#fff;--line:#dce3e6;--ink:#142f45;--quiet:#526779;--nav:#142f45;--sun:#ffbf36;--sub:#f4f7f8;--edge:#bfccd5;--link:#115886;--hover:#edf6fb;--error:#ac3529;--bad:#fff1ec;--ok:#16705a;--good:#ddf6eb;--warn:#815219;--wait:#fff0ce;--tint:#e2eefc}
+@media(prefers-color-scheme:dark){
+ :root{color-scheme:dark;--bg:#0d202f;--paper:#172f42;--line:#2e4b60;--ink:#f0f7fa;--quiet:#b0c6d6;--nav:#10283a;--sub:#1d394d;--edge:#466479;--link:#90d3ff;--hover:#244358;--error:#ffb19b;--bad:#512e30;--good:#143f3c;--ok:#89e3be;--wait:#493e27;--warn:#ffdc94;--tint:#254764}
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:var(--ink);background:var(--bg);font:15px/1.45 system-ui,-apple-system,Arial,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit;min-width:0}
+button,a{cursor:pointer;touch-action:manipulation}
+button{border:0;background:none;font-weight:650}
+button:disabled{opacity:.55;cursor:default}
+a{color:var(--link)}
+button,a,input,select,textarea{outline-offset:3px}
+:focus-visible{outline:3px solid #1485b6}
+button:active:not(:disabled){transform:translateY(1px)}
+h1,h2,h3,p{margin:0}
+svg.icon{display:inline-block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrap{width:min(1200px,94%);margin:auto}
+header{background:var(--nav);color:white;box-shadow:0 2px 6px #142f451c}
+.bar,.brand,nav,.person,.actions,.btn,.top,.heading,.tools,.search,.contact,.row-name,.pager,.modal-head,.modal-actions,.client-select,.link-row,.status,.summary{display:flex;align-items:center}
+.bar{gap:clamp(16px,4vw,70px)}
+.brand{gap:12px;font-size:19px;font-weight:800;letter-spacing:-.7px}
+.logo{display:flex;align-items:center;gap:4px;transform:skew(-9deg);color:#142f45;background:var(--sun);border-radius:5px;font-weight:950;padding:4px 10px 4px 7px;font-size:20px;letter-spacing:-1px}
+.logo:after{content:"";width:4px;height:16px;background:#142f45;box-shadow:6px 0 #142f45;transform:skew(-8deg)}
+nav{gap:16px}
+nav a,.icon-btn{display:flex;align-items:center;justify-content:center;gap:9px;color:#c1d3df;font-weight:700;text-decoration:none}
+nav a{min-height:74px;padding:4px 13px 0;border-bottom:4px solid transparent;font-size:16px}
+nav a:hover,.icon-btn:hover{color:white;background:#ffffff0e}
+nav a[aria-current]{color:white;border-color:var(--sun)}
+nav a[aria-current] svg{color:var(--sun)}
+.person{margin-left:auto;gap:12px;min-width:0}
+.person div{min-width:0}
+.person strong{max-width:175px}
+.person small{display:block;color:#bbcdd9;font-size:12px}
+.icon-btn{width:44px;height:44px;flex:none;border-radius:8px}
+.top{justify-content:space-between;margin:28px 0 22px;gap:16px}
+.heading{gap:18px}
+.heading svg.truck{width:135px;height:auto;flex:none}
+h1{font-size:clamp(30px,3vw,38px);letter-spacing:-1.3px;line-height:1.22}
+#sync{font-size:13px;color:var(--quiet);margin-top:4px}
+.actions,.tools{gap:10px}
+.btn{justify-content:center;gap:9px;min-height:45px;padding:10px 16px;border:1px solid var(--edge);background:var(--paper);border-radius:10px;text-decoration:none;font-weight:700}
+.btn:hover,.row:hover,.link-row:hover{background:var(--hover)}
+.btn.primary{background:var(--sun);color:#102b40;border:2px solid #142f45;box-shadow:0 3px #142f45;padding:10px 19px}
+.btn.primary:hover{background:#ffce57}
+.btn.icon-only{padding:10px;width:46px;flex:none}
+.btn.subtle{background:none;border-color:transparent;color:var(--link)}
+.panel{border:1px solid var(--line);border-radius:17px;background:var(--paper);box-shadow:0 3px 0 #152c3e0a;overflow:hidden}
+.tools{padding:20px 20px 16px}
+input,select,textarea{width:100%;display:block;background:var(--paper);padding:10px 12px;border:1px solid var(--edge);border-radius:9px;min-height:45px;font-weight:450;font-size:16px;max-width:100%}
+textarea{resize:vertical;min-height:96px}
+input:disabled,select:disabled{background:var(--sub);opacity:1}
+input::placeholder,textarea::placeholder{color:var(--quiet);opacity:.85}
+.search{flex:1;position:relative}
+#quick-status{display:none}
+.search svg{position:absolute;left:13px;color:var(--quiet)}
+.search input{padding-left:42px}
+.tools select{width:auto;max-width:32%}
+.filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 20px 17px}
+.filters button{display:inline-flex;align-items:center;gap:8px;font-size:14px;padding:7px 12px;color:var(--quiet);border-radius:9px;background:var(--sub);min-height:38px}
+.filters button span{font-variant-numeric:tabular-nums;font-weight:500;opacity:.86}
+.filters button[aria-pressed=true]{color:white;background:#1a455e}
+.filters button[aria-pressed=true] span{color:#ffdc8d}
+.filters button:hover{box-shadow:inset 0 0 0 1px var(--edge)}
+.grid{display:grid;grid-template-columns:1.12fr 1.03fr 1.06fr minmax(145px,.8fr) minmax(109px,.58fr) 18px;gap:14px;align-items:center;padding:15px 20px;width:100%;text-align:left}
+.grid.clients{grid-template-columns:minmax(0,1.3fr) 1fr 1.1fr minmax(80px,.5fr) 18px}
+.grid>*{min-width:0}
+.columns{background:var(--sub);color:var(--quiet);font-size:12px;font-weight:700;letter-spacing:.045em;text-transform:uppercase;padding-block:12px;border-block:1px solid var(--line)}
+.row{font-size:15px;font-weight:500;min-height:81px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row-name,.contact{gap:12px}
+.row-name>span,.contact>span{min-width:0}
+.cut,.row strong,.row small,.row .main,.person strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row strong{font-weight:730}
+.row small,.quiet,.summary,.pager{font-size:13px;color:var(--quiet)}
+.row small{margin-top:4px}
+.ref{color:var(--link);font-weight:700;margin-right:6px}
+.status{background:var(--sub);color:var(--quiet);border-radius:7px;padding:5px 9px;width:fit-content;font-size:13px;gap:7px;font-weight:680;line-height:1.25}
+.status:before{content:'';height:7px;width:7px;border-radius:100%;background:currentColor;flex:none}
+.status.in_progress{background:var(--tint);color:var(--link)}
+.status.waiting_parts{background:var(--wait);color:var(--warn)}
+.status.ready,.status.completed{background:var(--good);color:var(--ok)}
+.status.cancelled,.overdue,.overdue small{color:var(--error)}
+.chev{color:var(--quiet)}
+.avatar{font-weight:800;width:40px;height:40px;flex:none;border-radius:11px;display:grid;place-items:center;background:var(--tint);color:var(--link)}
+.pager{border-top:1px solid var(--line);padding:13px 20px;gap:10px}
+#count{margin-right:auto}
+.pager .btn{min-height:38px;font-size:14px;padding:7px 13px}
+.empty{text-align:center;padding:45px 20px}
+.empty h2{font-size:20px;margin-bottom:8px}
+.empty button{margin:20px auto 0}
+.note{padding:12px 16px;background:var(--wait);color:var(--warn);border-radius:10px;margin:12px 0;font-size:14px;overflow-wrap:anywhere}
+.note a{color:inherit;font-weight:700}
+.error{color:var(--error);background:var(--bad)}
+.success{background:var(--good);color:var(--ok)}
+main{padding-bottom:max(28px,env(safe-area-inset-bottom))}
+dialog{width:min(690px,calc(100% - 24px));max-width:100%;max-height:calc(100dvh - 26px);padding:0;background:var(--paper);color:var(--ink);border:2px solid var(--nav);border-radius:18px;box-shadow:0 5px var(--nav),0 25px 90px #0e253960}
+dialog::backdrop{background:#10253991;backdrop-filter:blur(3px)}
+body:has(dialog[open]){overflow:hidden}
+.modal-head{padding:14px 22px 14px 24px;gap:12px;background:var(--nav);color:white;justify-content:space-between}
+.modal-head h2{font-size:21px;letter-spacing:-.35px;overflow-wrap:anywhere}
+.modal-head h2:before{content:"";display:inline-block;background:var(--sun);width:5px;height:18px;box-shadow:8px 0 var(--sun);margin-right:19px;transform:skew(-12deg)}
+.modal-head .icon-btn{color:white}
+form,.history{padding:21px 24px 24px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.fields>label,.fields>div{min-width:0;font-size:14px;font-weight:650}
+.fields label{display:block}
+.fields input,.fields select,.fields textarea,.client-select{margin-top:6px}
+.client-select{gap:9px}
+.client-select select{flex:1;margin:0}
+.client-select .btn{padding-inline:13px}
+.wide{grid-column:1/-1}
+.modal-actions{gap:9px;justify-content:flex-end;margin-top:22px;flex-wrap:wrap}
+.modal-actions .quiet{margin-right:auto}
+#client-dialog{width:min(560px,calc(100% - 24px))}
+.history{border-top:1px solid var(--line);padding-top:16px}
+.summary{justify-content:space-between;margin-bottom:10px}
+.summary h3{color:var(--ink);font-size:16px}
+.link-row{font-weight:600;justify-content:space-between;text-align:left;width:100%;border-top:1px solid var(--line);padding:12px 0;gap:10px}
+.link-row span:first-child{min-width:0;flex:1}
+.contact-info{margin-top:8px;font-weight:500;color:var(--quiet);overflow-wrap:anywhere;font-size:14px}
+.contact-info a{margin-right:12px}
+@media(max-width:980px){
+ .brand{font-size:16px}.bar{gap:12px}nav{gap:5px}.grid{gap:9px;padding-inline:14px}
+ .grid.orders{grid-template-columns:1.1fr 1fr 1fr 136px 100px 16px}
+ .person{gap:6px}.row{font-size:14px}.filters{gap:6px}.filters button{padding-inline:10px}
+}
+@media(max-width:790px){
+ .wrap{width:calc(100% - 28px)}.bar{flex-wrap:wrap;justify-content:space-between;padding-top:10px;gap:6px 12px}
+ nav{order:3;flex:1 0 100%;gap:8px}nav a{min-height:49px;flex:1}
+ .brand{font-size:17px;gap:9px}.logo{font-size:17px}
+ .person{flex:1;justify-content:flex-end}.person strong{font-size:14px}
+ .top{margin:21px 0 18px}.heading{gap:9px}.heading svg.truck{width:91px}
+ .tools{padding:14px;flex-wrap:wrap}.search{flex-basis:100%}.tools select{width:100%;max-width:100%}
+ .filters{display:none}
+ #quick-status{display:block}
+ .tools{gap:9px}
+ .tools select{flex:1 1 0;min-width:0;font-size:14px;padding-inline:8px}
+ .columns{display:none}.row,.grid.orders.row,.grid.clients.row{grid-template-columns:minmax(0,1fr) auto;gap:9px 10px;padding:15px 14px;align-items:start;border-top:1px solid var(--line);border-bottom:0;font-size:15px}
+ .row svg.chev{display:none}
+ .vehicle{grid-area:1/1}.phase{grid-area:1/2;max-width:150px;text-align:right}.phase .status{margin-left:auto}
+ .who{grid-area:2/1}.date{grid-area:2/2;text-align:right}.job{grid-area:3/1/4/-1;color:var(--quiet);font-size:14px}
+ .job .main,.job small{display:inline;font-size:14px;white-space:normal;overflow-wrap:anywhere}
+ .job small:before{content:" · "}
+ .clients .contact{grid-area:1/1}.clients .phone{grid-row:2}.clients .mail{grid-column:1/-1}.clients .jobs{grid-area:1/2;text-align:right}
+ .clients .jobs:after{content:' зак.'}
+ .pager{padding:12px 14px;flex-wrap:wrap}.pager .btn{min-height:42px}
+}
+@media(max-width:565px){
+ .wrap{width:calc(100% - 20px)}.brand span:last-child{display:none}.heading svg.truck{display:none}
+ .top{gap:5px}.actions{gap:6px}.btn.primary{font-size:14px;gap:5px;padding:9px 11px}.actions .btn.icon-only{border:0;background:transparent;width:38px;padding:6px}
+ .heading{min-width:0}.heading h1{font-size:28px}#sync{font-size:12px}
+ .fields{grid-template-columns:minmax(0,1fr);gap:13px}
+ .row .vehicle strong,.row .who .main,.row .job,.row .date,.row .phase small,.link-row{white-space:normal;overflow-wrap:anywhere}
+ .link-row .status{max-width:118px}
+ form,.history{padding:17px 14px 20px}.modal-head{padding:9px 10px 9px 15px}
+ .modal-head h2{font-size:19px}.client-select .btn{padding-inline:10px;font-size:14px}
+ .modal-actions .quiet{width:100%}.modal-actions .btn{flex:1 0 auto}
+ dialog,#client-dialog{width:100%;max-height:100dvh}
+ .row .ref{display:block}
+}
+@media(max-width:370px){
+ .actions .btn.primary svg{display:none}.row .status{font-size:12px}.row .phase{max-width:113px}
+ .filters button{padding:6px 8px;gap:5px}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<defs>
+ <symbol id="orders-icon" viewBox="0 0 24 24"><path d="M7 4H4v17h16V4h-3M8 3h8v4H8zM8 12h8m-8 4h5"/></symbol>
+ <symbol id="clients-icon" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.7"/><path d="M2 21v-2a7 6 0 0 1 14 0v2zm14-17a4 4 0 0 1 0 8m2 2q4 1 4 7"/></symbol>
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+ <symbol id="cross" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+ <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+ <g id="tyre"><circle r="10" fill="#243f57"/><circle r="5" fill="#dee8e9"/><circle r="1.7" fill="#7792a5"/></g>
+</defs>
+</svg>
+<header><div class="wrap bar">
+ <div class="brand"><span class="logo">СТС</span><span>Спецтяжсервис</span></div>
+ <nav aria-label="Разделы">
+  <a id="nav-orders" href="#orders"><svg class="icon" aria-hidden="true"><use href="#orders-icon"/></svg>Заказы</a>
+  <a id="nav-clients" href="#clients"><svg class="icon" aria-hidden="true"><use href="#clients-icon"/></svg>Клиенты</a>
+ </nav>
+ <div class="person"><div><strong id="account"></strong><small>Кабинет менеджера</small></div>
+  <button class="icon-btn" id="logout" title="Выйти" aria-label="Выйти"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H4v16h7m4-13 5 5-5 5m5-5H9"/></svg></button>
+ </div>
+</div></header>
+<main class="wrap">
+ <p id="mode" class="note" hidden></p>
+ <div class="top">
+  <div class="heading">
+   <svg class="truck" viewBox="0 0 170 82" aria-hidden="true">
+    <g stroke="#142f45" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+     <ellipse cx="85" cy="72" rx="79" ry="5" fill="#68859c" opacity=".22" stroke="none"/>
+     <path d="m44 57 21-39 17-6 22 17-6 5-18-10-12 26" fill="#ffb629"/>
+     <path d="M80 21 99 32l1 7" fill="none"/><circle cx="72" cy="23" r="4" fill="#ffed99"/>
+     <path d="M42 54h112v10H42z" fill="#658199"/>
+     <path d="M27 21h29v39H12V40Z" fill="#ffbf36"/>
+     <path d="m28 26-9 14h30V26Z" fill="#d2f3ff"/><path d="M36 26v14m-1 6h6" fill="none"/>
+     <path d="M8 55h19v10H8Z" fill="#dfe8ed"/><path d="M12 45h10v6H12z" fill="#fff6c1"/>
+     <path d="M73 40h84l6 14H73Z" fill="#4fc9b0"/><path d="M79 47h73m-52-5v10m29-10v10" stroke="#1b665f" stroke-width="2"/>
+     <path d="M58 56h18v8H58z" fill="#adc4ca"/><path d="M27 21h17v-6H27Z" fill="#ff8c35"/>
+     <use href="#tyre" x="36" y="63"/><use href="#tyre" x="113" y="63"/><use href="#tyre" x="139" y="63"/>
+     <path d="M122 11v12m-6-6h12m14 7v7m-3.5-3.5h7" stroke="#e89917" stroke-width="3"/>
+    </g>
+   </svg>
+   <div><h1 id="title">Заказы</h1><p id="sync" role="status">Загрузка…</p></div>
+  </div>
+  <div class="actions">
+   <button id="refresh" class="btn icon-only" title="Обновить" aria-label="Обновить"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 7m2-14v7h-7"/></svg></button>
+   <button class="btn primary" id="create" disabled><svg class="icon" aria-hidden="true"><use href="#plus"/></svg><span id="create-label">Новый заказ</span></button>
+  </div>
+ </div>
+ <p class="note" role="status" id="notice" hidden></p>
+ <section class="panel" aria-labelledby="title" id="panel" hidden>
+  <div class="tools">
+   <label class="search"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+    <input id="search" type="search" aria-label="Поиск" autocomplete="off"></label>
+   <select id="direction" aria-label="Направление"></select>
+   <select id="quick-status" aria-label="Статус и срок"></select>
+  </div>
+  <div class="filters" id="filters" aria-label="Фильтр заказов"></div>
+  <div class="grid columns" aria-hidden="true" id="columns"></div>
+  <div id="rows"></div>
+  <div class="pager"><span id="count" aria-live="polite"></span>
+   <button class="btn" id="prev">Назад</button><button class="btn" id="next">Далее</button>
+  </div>
+ </section>
+</main>
+<dialog id="order-dialog" aria-labelledby="order-title">
+ <div class="modal-head"><h2 id="order-title">Новый заказ</h2><button class="icon-btn" data-close aria-label="Закрыть заказ"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button></div>
+ <form id="order-form" autocomplete="off">
+  <div class="fields">
+   <label>Направление<select name="direction" required></select></label>
+   <label>Статус<select name="status" required></select></label>
+   <div class="wide">
+    <label for="customer" id="customer-label">Клиент *</label>
+    <div class="client-select"><select id="customer" name="clientId" required></select><button type="button" class="btn" id="add-client">+ Новый клиент</button></div>
+    <div class="contact-info" id="contact"></div>
+   </div>
+   <label class="wide">Автомобиль или объект работ *<input name="vehicle" placeholder="Марка и модель" maxlength="240" required></label>
+   <label>Госномер<input name="plate" maxlength="40"></label>
+   <label>VIN<input name="vin" maxlength="40"></label>
+   <label class="wide">Что нужно сделать<textarea name="workDescription" maxlength="5000" rows="3" placeholder="Перечислите работы и требования клиента"></textarea></label>
+   <label>Этап работ<input name="stage" maxlength="80" placeholder="Например, сборка" list="stages"></label>
+   <label>Срок выполнения<input type="date" name="dueDate" min="2000-01-01" max="2099-12-31"></label>
+   <label id="completion" hidden>Дата завершения *<input type="date" name="completedDate" min="2000-01-01" max="2099-12-31"></label>
+  </div>
+  <div class="note error" role="alert" hidden></div>
+  <button type="button" class="btn" data-reload hidden>Открыть сохранённую версию</button>
+  <div class="modal-actions"><span class="quiet">* Обязательные поля</span>
+   <button type="button" class="btn" data-close>Отмена</button><button type="submit" class="btn primary">Сохранить заказ</button>
+  </div>
+ </form>
+ <datalist id="stages"><option>Приёмка</option><option>Ожидание деталей</option><option>В очереди на сварку</option><option>Сварка</option><option>Покраска</option><option>Сборка</option><option>Электромонтаж</option><option>Проверка</option><option>Выдача</option></datalist>
+</dialog>
+<dialog id="client-dialog" aria-labelledby="client-title">
+ <div class="modal-head"><h2 id="client-title">Новый клиент</h2><button class="icon-btn" data-close aria-label="Закрыть клиента"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button></div>
+ <form id="client-form" autocomplete="off">
+  <div class="fields">
+   <label class="wide">Имя или организация *<input name="name" maxlength="160" required></label>
+   <label>Телефон<input name="phone" type="tel" maxlength="80" placeholder="+7"></label>
+   <label>Электронная почта<input type="email" name="email" maxlength="254"></label>
+  </div>
+  <div class="contact-info" id="call"></div>
+  <div class="note error" role="alert" hidden></div>
+  <button type="button" class="btn" data-reload hidden>Открыть сохранённую версию</button>
+  <div class="modal-actions"><button type="button" class="btn" data-close>Отмена</button><button type="submit" class="btn primary">Сохранить клиента</button></div>
+ </form>
+ <section class="history" id="history" hidden>
+  <div class="summary"><h3>Заказы клиента</h3><button class="btn" id="add-order">+ Новый заказ</button></div>
+  <div id="related"></div>
+ </section>
+</dialog>
+<script>
+'use strict';
+const CURRENT_USER=__WORKSPACE_USER__;
+const CONFIG=__WORKSPACE_CONFIG__;
+const $=id=>document.getElementById(id);
+const esc=value=>String(value??'').replace(/[<>&"']/g,x=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[x]));
+const uuid=()=>crypto.randomUUID();
+const field=(form,key)=>form.elements.namedItem(key);
+const orderForm=$('order-form'),clientForm=$('client-form');
+const headers={'Content-Type':'application/json','X-Panel':'sts','X-Sts-User':CURRENT_USER.id};
+const states={draft:'Черновик',in_progress:'В работе',waiting_parts:'Ждёт детали',ready:'К выдаче',completed:'Завершён',cancelled:'Отменён'};
+const filters={all:'Все',in_progress:'В работе',waiting_parts:'Ждут детали',ready:'К выдаче',overdue:'Просрочены',draft:'Черновики',completed:'Завершены',cancelled:'Отменены'};
+const view={orders:{page:0,q:''},clients:{page:0,q:''}};
+const edits=new Map();
+const pageSize=30;
+let data,people=new Map(),jobs=new Map(),dirs=new Map(),section='orders',filter='all',loading=false,saving=false;
+const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const normalize=x=>String(x??'').trim().toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]/g,'').replace(/^a(?=\d)/,'а');
+const shortDate=iso=>iso?iso.split('-').reverse().join('.'):'—';
+const join=(list,render)=>list.map(render).join('');
+const options=rows=>join(rows,([value,label])=>`<option value="${esc(value)}">${esc(label)}</option>`);
+const arrow='<svg class="icon chev" aria-hidden="true"><use href="#arrow"/></svg>';
+function orderNumber(row){
+ if(row.number)return row.number;
+ const i=CONFIG.preview?data.directions.findIndex(d=>row.id==='demo_order_'+d.id):-1;
+ return i<0?row.id.slice(0,8).toUpperCase():'Т'+(101+i);
+}
+function message(node,text='',className='error'){
+ node.textContent=text;node.className='note '+className;node.hidden=!text;
+}
+function formError(form,text){
+ const node=form.querySelector('[role=alert]');
+ message(node,text);
+ if(text)node.scrollIntoView({block:'nearest'});
+}
+function pending(){
+ $('refresh').disabled=loading||saving;
+ $('create').disabled=!data||loading||saving;
+ $('logout').disabled=saving;
+}
+async function request(body){
+ const res=await fetch(CONFIG.workspaceApi||'/api/workspace',{method:'POST',headers,body:JSON.stringify(body),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});
+ if(res.status===401){
+   edits.clear();
+   document.body.hidden=true;
+   location.reload();
+   throw new Error('Войдите заново.');
+ }
+ if(!res.ok){
+   const msg={400:'Проверьте поля и даты.',403:'Нет доступа к этому действию.',409:'Записи изменились.',413:'Слишком много данных для сохранения.'};
+   throw Object.assign(new Error(msg[res.status]||'Сервис временно недоступен. Повторите попытку.'),{status:res.status});
+ }
+ const result=await res.json();
+ if(result?.role!=='manager'||!Number.isSafeInteger(result.rev)||!['clients','orders','directions'].every(k=>Array.isArray(result[k])))throw new Error('Не удалось загрузить список.');
+ return result;
+}
+function install(next){
+ data=next;
+ people=new Map(data.clients.map(c=>[c.id,c]));
+ jobs=new Map(data.clients.map(c=>[c.id,[]]));
+ for(const row of data.orders)jobs.get(row.clientId)?.push(row);
+ dirs=new Map(data.directions.map(d=>[d.id,d.name]));
+ const current=$('direction').value;
+ $('direction').innerHTML=options([['','Все направления'],...dirs]);
+ if(dirs.has(current))$('direction').value=current;
+ $('sync').textContent='Обновлено в '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+ $('panel').hidden=false;
+ render();
+}
+function problem(error){
+ return error.status?error.message:'Нет связи с CRM. Проверьте подключение и повторите попытку.';
+}
+async function load(manual=false){
+ if(loading||saving||edits.size)return;
+ loading=true;pending();
+ if(manual)message($('notice'));
+ try{
+   const next=await request({op:'load'});
+   if(!edits.size&&(!data||next.rev>=data.rev))install(next);
+   if($('notice').classList.contains('error'))message($('notice'));
+ }catch(error){
+   $('sync').textContent='Нет обновлений';
+   message($('notice'),problem(error)+(data?' Показаны последние загруженные данные.':''));
+ }finally{loading=false;pending();}
+}
+function badge(status){
+ return `<span class="status ${esc(status)}">${esc(states[status])}</span>`;
+}
+function orderRow(row,overdue){
+ const client=people.get(row.clientId);
+ const date=row.status==='completed'?row.completedDate:row.dueDate;
+ const dateLabel=row.status==='completed'?'Завершён':overdue?'Просрочен':'Срок';
+ return `<button type="button" class="row grid orders" data-order="${esc(row.id)}">
+   <span class="vehicle"><strong>${esc(row.vehicle)}</strong><small><span class="ref">№ ${esc(orderNumber(row))}</span>${esc(row.plate)}</small></span>
+   <span class="who"><span class="main">${esc(client?.name||'Без клиента')}</span><small>${esc(client?.phone)}</small></span>
+   <span class="job"><span class="main">${esc(dirs.get(row.direction))}</span>${row.workDescription?`<small>${esc(row.workDescription)}</small>`:''}</span>
+   <span class="phase">${badge(row.status)}${row.stage?`<small>${esc(row.stage)}</small>`:''}</span>
+   <span class="date ${overdue?'overdue':''}">${shortDate(date)}<small>${date?dateLabel:'Без даты'}</small></span>${arrow}</button>`;
+}
+function clientRow(c){
+ const initials=c.name.trim().split(/\s+/).slice(0,2).map(s=>s.slice(0,1)).join('').toUpperCase();
+ return `<button type="button" class="row grid clients" data-client="${esc(c.id)}">
+  <span class="contact"><span class="avatar">${esc(initials)}</span><strong>${esc(c.name)}</strong></span>
+  <span class="phone cut">${esc(c.phone||'—')}</span><span class="mail cut">${esc(c.email||'—')}</span>
+  <span class="jobs">${jobs.get(c.id).length}</span>${arrow}</button>`;
+}
+function render(){
+ if(!data)return;
+ const isOrders=section==='orders',state=view[section],q=normalize(state.q),dir=$('direction').value,now=today();
+ const late=row=>row.dueDate&&row.dueDate<now&&!['completed','cancelled'].includes(row.status);
+ const matches=(...parts)=>!q||normalize(parts.join(' ')).includes(q);
+ const contacts=c=>c?[c.name,c.phone,c.email]:[];
+ let list;
+ if(isOrders){
+   const scoped=data.orders.filter(o=>(!dir||o.direction===dir)&&matches(orderNumber(o),o.vehicle,o.plate,o.vin,o.workDescription,o.stage,...contacts(people.get(o.clientId))));
+   const test=(row,key)=>key==='all'||(key==='overdue'?late(row):row.status===key);
+   const counts=Object.entries(filters).map(([key,text])=>[key,text,scoped.filter(o=>test(o,key)).length]);
+   $('quick-status').innerHTML=options(counts.map(([key,text,n])=>[key,(key==='all'?'Все статусы':text)+' · '+n]));
+   $('quick-status').value=filter;
+   $('filters').innerHTML=join(counts,([key,text,n])=>
+    `<button type="button" data-filter="${key}" aria-pressed="${key===filter}">${text}<span>${n}</span></button>`);
+   list=scoped.filter(o=>test(o,filter)).reverse();
+ }else{
+   list=data.clients.filter(c=>matches(...contacts(c))).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+ }
+ state.page=Math.max(0,Math.min(state.page,Math.ceil(list.length/pageSize)-1));
+ const start=state.page*pageSize;
+ $('rows').innerHTML=join(list.slice(start,start+pageSize),o=>isOrders?orderRow(o,late(o)):clientRow(o));
+ if(!list.length){
+   const limited=state.q||(isOrders&&(dir||filter!=='all'));
+   $('rows').innerHTML=`<div class="empty"><h2>${limited?'Совпадений нет':isOrders?'Пока нет заказов':'Пока нет клиентов'}</h2>
+    <p class="quiet">${limited?'Попробуйте другой запрос или сбросьте фильтры.':'Добавьте первую запись.'}</p>
+    <button class="btn" type="button" id="empty-action">${limited?'Сбросить фильтры':$('create-label').textContent}</button></div>`;
+ }
+ $('count').textContent=(isOrders?'Заказы':'Клиенты')+' · '+(list.length?`${start+1}–${Math.min(start+pageSize,list.length)} из ${list.length}`:'0');
+ $('prev').hidden=$('next').hidden=list.length<=pageSize;
+ $('prev').disabled=!start;$('next').disabled=start+pageSize>=list.length;
+}
+function navigate(){
+ section=location.hash==='#clients'?'clients':'orders';
+ for(const key of Object.keys(view)){
+   const tab=$('nav-'+key);
+   if(key===section)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');
+ }
+ const orders=section==='orders';
+ $('title').textContent=orders?'Заказы':'Клиенты';
+ $('create-label').textContent=orders?'Новый заказ':'Новый клиент';
+ $('search').placeholder=orders?'Заказ, машина, VIN или клиент':'Имя, телефон или почта';
+ $('search').value=view[section].q;
+ $('direction').hidden=$('quick-status').hidden=$('filters').hidden=!orders;
+ $('columns').className='grid columns '+section;
+ $('columns').innerHTML=join(orders?['Машина и заказ','Клиент','Работы','Статус и этап','Дата']:['Клиент','Телефон','Почта','Заказы'],s=>'<span>'+s+'</span>');
+ render();
+}
+
+function links(client){
+ const phone=String(client?.phone||'').replace(/[^\d+]/g,'');
+ const email=client?.email;
+ return (phone?`<a href="tel:${esc(phone)}">${esc(client.phone)}</a>`:'')+
+   (email?`<a href="mailto:${encodeURIComponent(email)}">${esc(email)}</a>`:'');
+}
+function setClientOptions(selected){
+ const list=[...data.clients].sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+ $('customer').innerHTML=options([['','Выберите клиента'],...list.map(c=>[c.id,c.name+(c.phone?' · '+c.phone:'')])]);
+ $('customer').value=selected||'';
+ $('contact').innerHTML=links(people.get(selected));
+}
+function syncOrderFields(){
+ const resale=field(orderForm,'direction').value==='resale',done=field(orderForm,'status').value==='completed';
+ $('customer').required=!resale;
+ $('customer-label').textContent=resale?'Покупатель (можно выбрать позже)':'Клиент *';
+ $('completion').hidden=!done;
+ field(orderForm,'completedDate').required=done;
+}
+function begin(form,record){
+ const ctx={id:record?.id||uuid(),base:record,rev:data.rev,dirty:false};
+ edits.set(form,ctx);
+ form.reset();
+ formError(form,'');
+ form.querySelector('[data-reload]').hidden=true;
+ for(const el of form.elements)if(el.name)el.value=record?.[el.name]??'';
+ return ctx;
+}
+function show(form){
+ const dialog=form.closest('dialog');
+ if(!dialog.open)dialog.showModal();
+ dialog.scrollTop=0;
+}
+function openOrder(id,customer){
+ const o=id?data.orders.find(row=>row.id===id):null;
+ if(id&&!o)return;
+ const direction=field(orderForm,'direction');
+ direction.innerHTML=options([...dirs]);
+ field(orderForm,'status').innerHTML=options(Object.entries(states));
+ begin(orderForm,o);
+ $('order-title').textContent=o?'Заказ № '+orderNumber(o):'Новый заказ';
+ direction.value=o?.direction||($('direction').value&&section==='orders'?$('direction').value:data.directions[0].id);
+ direction.disabled=!!o;
+ field(orderForm,'status').value=o?.status||'draft';
+ setClientOptions(o?.clientId||customer);
+ syncOrderFields();
+ show(orderForm);
+}
+function openClient(id){
+ const c=people.get(id);
+ if(id&&!c)return;
+ begin(clientForm,c);
+ $('client-title').textContent=c?'Карточка клиента':'Новый клиент';
+ $('call').innerHTML=links(c);
+ $('history').hidden=!c;
+ const list=jobs.get(id)||[];
+ $('related').innerHTML=join([...list].reverse(),o=>`<button type="button" class="link-row" data-order="${esc(o.id)}">
+   <span class="cut">№ ${esc(orderNumber(o))} · ${esc(o.vehicle)}</span>${badge(o.status)}${arrow}</button>`)||'<p class="quiet">У клиента ещё нет заказов.</p>';
+ show(clientForm);
+}
+function closeForm(form,discard=false){
+ const ctx=edits.get(form);
+ if(!ctx||(!discard&&(saving||ctx.dirty&&!confirm('Закрыть карточку без сохранения изменений?'))))return false;
+ edits.delete(form);
+ form.closest('dialog').close();
+ return true;
+}
+function currentRecord(form,id){
+ return form===orderForm?data.orders.find(o=>o.id===id):people.get(id);
+}
+function read(form,ctx){
+ const get=key=>field(form,key).value.trim();
+ if(form===clientForm){
+   if(!get('name'))throw new Error('Укажите имя или организацию.');
+   return {id:ctx.id,name:get('name'),phone:get('phone'),email:get('email')};
+ }
+ const status=get('status');
+ if(!get('vehicle'))throw new Error('Укажите автомобиль или объект работ.');
+ return {id:ctx.id,direction:get('direction'),status,clientId:get('clientId')||null,vehicle:get('vehicle'),plate:get('plate'),
+   vin:get('vin'),workDescription:get('workDescription'),stage:get('stage'),dueDate:get('dueDate')||null,
+   completedDate:status==='completed'?get('completedDate'):null};
+}
+function conflict(form,ctx){
+ // A global revision may have changed because of another order. Compare only
+ // the visible record; the server always merges the private fields atomically.
+ if(JSON.stringify(currentRecord(form,ctx.id)??null)===JSON.stringify(ctx.base??null)){
+   ctx.rev=data.rev;
+   ctx.pending=null;
+   if(form===orderForm)setClientOptions($('customer').value);
+   return false;
+ }
+ form.querySelector('[data-reload]').hidden=false;
+ formError(form,'Карточку изменили в другом окне. Ваш ввод остался в форме. Скопируйте нужные данные и откройте сохранённую версию.');
+ return true;
+}
+async function submit(event){
+ event.preventDefault();
+ const form=event.currentTarget,ctx=edits.get(form);
+ if(saving||!ctx||!form.reportValidity())return;
+ formError(form,'');
+ let record;
+ try{record=read(form,ctx);}catch(e){formError(form,e.message);return;}
+ if(ctx.rev!==data.rev&&conflict(form,ctx))return;
+ const op=form===clientForm?'upsertClient':'upsertOrder';
+ const signature=JSON.stringify(record);
+ if(ctx.pending?.signature!==signature)ctx.pending={signature,body:{op,record,rev:ctx.rev,nonce:uuid()}};
+ const button=form.querySelector('button[type=submit]'),label=button.textContent;
+ saving=true;pending();button.textContent='Сохранение…';form.inert=true;
+ try{
+   const next=await request(ctx.pending.body);
+   if(!ctx.base&&form===orderForm){
+     filter='all';$('direction').value='';view.orders={page:0,q:''};
+     if(section==='orders')$('search').value='';
+   }
+   install(next);
+   closeForm(form,true);
+   const saved=currentRecord(form,ctx.id);
+   if(form===clientForm&&edits.has(orderForm)){
+     const parent=edits.get(orderForm);
+     // The parent could have changed while a new client was being entered.
+     const stale=conflict(orderForm,parent);
+     setClientOptions(ctx.id);
+     parent.dirty=true;
+     if(!stale)field(orderForm,'vehicle').focus();
+   }else{
+     const text=form===clientForm?'Клиент «'+saved.name+'» сохранён.':'Заказ № '+orderNumber(saved)+' сохранён.';
+     message($('notice'),text,'success');
+     window.scrollTo(0,0);
+   }
+ }catch(e){
+   if(e.status===409){
+     try{
+       install(await request({op:'load'}));
+       if(!conflict(form,ctx))formError(form,'Список обновился. Проверьте внесённые данные и повторите сохранение.');
+     }catch(loadError){formError(form,problem(loadError));}
+   }else formError(form,problem(e));
+ }finally{
+   saving=false;pending();form.inert=false;button.textContent=label;
+ }
+}
+for(const form of [clientForm,orderForm]){
+ const dialog=form.closest('dialog');
+ form.addEventListener('submit',submit);
+ form.addEventListener('input',()=>{edits.get(form).dirty=true;});
+ dialog.addEventListener('cancel',e=>{e.preventDefault();closeForm(form);});
+ for(const btn of dialog.querySelectorAll('[data-close]'))btn.addEventListener('click',()=>closeForm(form));
+ form.querySelector('[data-reload]').addEventListener('click',()=>{
+   const ctx=edits.get(form);
+   if(!ctx||saving||!confirm('Заменить ваш ввод последней сохранённой версией?'))return;
+   if(form===clientForm)openClient(ctx.id);else openOrder(ctx.id);
+ });
+}
+field(orderForm,'direction').addEventListener('change',syncOrderFields);
+field(orderForm,'status').addEventListener('change',syncOrderFields);
+$('customer').addEventListener('change',()=>{$('contact').innerHTML=links(people.get($('customer').value));});
+$('add-client').addEventListener('click',()=>openClient());
+$('add-order').addEventListener('click',()=>{
+ const customer=edits.get(clientForm).id;
+ if(closeForm(clientForm))openOrder(null,customer);
+});
+$('related').addEventListener('click',e=>{
+ const item=e.target.closest('[data-order]');
+ if(item&&closeForm(clientForm))openOrder(item.dataset.order);
+});
+$('create').addEventListener('click',()=>section==='clients'?openClient():openOrder());
+$('rows').addEventListener('click',e=>{
+ const btn=e.target.closest('button');
+ if(!btn)return;
+ if(btn.dataset.client)openClient(btn.dataset.client);
+ if(btn.dataset.order)openOrder(btn.dataset.order);
+ if(btn.id==='empty-action'){
+   if(view[section].q||(section==='orders'&&(filter!=='all'||$('direction').value))){
+     if(section==='orders'){filter='all';$('direction').value='';}
+     view[section]={page:0,q:''};navigate();
+   }else $('create').click();
+ }
+});
+$('filters').addEventListener('click',e=>{
+ const btn=e.target.closest('[data-filter]');
+ if(!btn)return;
+ filter=btn.dataset.filter;view.orders.page=0;render();
+ $('filters').querySelector('[aria-pressed=true]').focus({preventScroll:true});
+});
+$('direction').addEventListener('change',()=>{view.orders.page=0;render();});
+$('quick-status').addEventListener('change',e=>{filter=e.target.value;view.orders.page=0;render();});
+$('search').addEventListener('input',e=>{view[section]={q:e.target.value,page:0};render();});
+for(const key of ['prev','next'])$(key).addEventListener('click',()=>{
+ view[section].page+=key==='next'?1:-1;render();window.scrollTo(0,0);
+});
+$('refresh').addEventListener('click',()=>load(true));
+$('logout').addEventListener('click',async()=>{
+ if(saving||!confirm('Выйти из CRM?'))return;
+ try{
+   const res=await fetch('/api/logout',{method:'POST',headers,body:'{}',cache:'no-store',redirect:'error'});
+   if(res.ok||res.status===401){document.body.hidden=true;location.replace('/manager');}else throw new Error();
+ }catch{message($('notice'),'Не удалось выйти. Проверьте подключение и повторите попытку.');}
+});
+window.addEventListener('hashchange',navigate);
+window.addEventListener('beforeunload',event=>{
+ if([...edits.values()].some(e=>e.dirty)){event.preventDefault();event.returnValue=true;}
+});
+window.addEventListener('pageshow',e=>{if(e.persisted){document.body.hidden=true;edits.clear();location.reload();}});
+$('account').textContent=CURRENT_USER.name;
+if(CONFIG.preview)message($('mode'),'Учебный кабинет. Вы работаете с вымышленными данными.','');
+if(CONFIG.ownerView)message($('mode'),'Вы вошли как владелец. Здесь показан кабинет менеджера с рабочими данными. Для сотрудника используйте отдельный логин.','');
+navigate();
+load();
+setInterval(()=>{if(!document.hidden)load();},60000);
+</script>
+</body>
+</html>

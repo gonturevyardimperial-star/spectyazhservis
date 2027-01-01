@@ -61,7 +61,7 @@ const input=(rev,data=payload(),nonce='addendum_import_nonce')=>({op:'importLega
 async function fixture(){
   const store=memoryStore()
   await workspaceRequest(store,owner,{op:'importLegacy',rev:0,nonce:'addendum_primary_nonce',payload:primary()})
-  await workspaceRequest(store,manager,{op:'upsertPayment',rev:1,nonce:'addendum_payment_nonce',
+  await workspaceRequest(store,owner,{op:'upsertPayment',rev:1,nonce:'addendum_payment_nonce',
     record:{id:'addendum_payment_01',orderId:'addendum_order_001',amount:5000,date:'2026-12-15',type:'payment',note:'После первичного переноса'}})
   await workspaceRequest(store,owner,{op:'saveScenario',rev:2,nonce:'addendum_scenario_nonce',scenario:{
     month:'2026-12',goal:200000,fixedCosts:30000,otherCosts:0,tax:{mode:'none',rateBps:null,amount:null},
@@ -135,7 +135,12 @@ test('Private addendum provenance is retained in owner export and never in staff
     }
     if(role!=='owner'){
       assert.equal(Object.hasOwn(view,'scenario'),false);assert.equal(Object.hasOwn(view,'summary'),false)
-      assert.equal(Object.hasOwn(view.migration,'addenda'),false)
+      if(role==='viewer')assert.equal(Object.hasOwn(view.migration,'addenda'),false)
+      else{
+        for(const key of ['migration','materials','payments'])assert.equal(Object.hasOwn(view,key),false)
+        for(const line of body.payload.notes)assert.equal(serialized.includes(line.text),false)
+        assert.equal(serialized.includes(body.payload.clients[0].note),false)
+      }
       await assert.rejects(workspaceRequest(store,{id:'fixture_'+role,role},{op:'export'}),rejects(403))
     }
   }
@@ -152,12 +157,14 @@ test('Concurrent receipt replay adds each purchase once and durable source repla
   assert.equal(a.summary.costing[1].estimated.total,30000)
   assert.equal(a.summary.costing[1].actual.total,null)
   await workspaceRequest(store,manager,{op:'upsertClient',rev:a.rev,nonce:'addendum_client_edit_nonce',
-    record:{id:'addendum_prospect_01',name:'Уточнённый вымышленный клиент',note:'Сохранить правку менеджера'}})
+    record:{id:'addendum_prospect_01',name:'Уточнённый вымышленный клиент'}})
   const edited=await store.get(WORKSPACE_KEY)
   edited.receipts=[];await store.setJSON(WORKSPACE_KEY,edited)
   const replay=await workspaceRequest(store,owner,body)
   assert.equal(replay.rev,edited.rev)
-  assert.equal(replay.clients.find(row=>row.id==='addendum_prospect_01').name,'Уточнённый вымышленный клиент')
+  const prospect=replay.clients.find(row=>row.id==='addendum_prospect_01')
+  assert.equal(prospect.name,'Уточнённый вымышленный клиент')
+  assert.equal(prospect.note,body.payload.clients[0].note)
   assert.equal(replay.materials.filter(row=>row.id==='addendum_purchase_02').length,1)
   assert.equal(replay.summary.costing[1].actual.known,12340)
   const replayed=await store.get(WORKSPACE_KEY)
@@ -235,8 +242,10 @@ test('New pending or unpriced purchases reopen the owner review without rewritin
   let view=await workspaceRequest(store,owner,{op:'load'})
   for(const order of view.orders){
     const {number,reviewNotes,openingPaid,createdAt,createdBy,updatedAt,updatedBy,...record}=order
-    await assert.rejects(workspaceRequest(store,manager,{op:'upsertOrder',rev:view.rev,nonce:'complete_'+order.id,
-      record:{...record,actualLabor:1000,actualOther:2000,costsComplete:true}}),rejects(400))
+    const direct={op:'upsertOrder',rev:view.rev,nonce:'complete_'+order.id,
+      record:{...record,actualLabor:1000,actualOther:2000,costsComplete:true}}
+    await assert.rejects(workspaceRequest(store,manager,direct),rejects(403))
+    await assert.rejects(workspaceRequest(store,owner,direct),rejects(400))
     view=await workspaceRequest(store,owner,{op:'reviewCosts',rev:view.rev,nonce:'review_'+order.id,
       record:{orderId:order.id,materialsComplete:true,noMaterials:true,confirm:true,
         items:[{kind:'labor',name:'Работы',amount:1000},{kind:'other',name:'Доставка',amount:2000}]}})

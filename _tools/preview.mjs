@@ -45,7 +45,7 @@ const server=http.createServer(async(req,res)=>{
    res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});res.end(html);return
   }
   if(req.method==='GET'&&['/','/owner','/manager','/viewer','/preview/owner','/preview/manager','/preview/viewer'].includes(url.pathname)){
-   let html=readFileSync(new URL('../workspace.html',import.meta.url),'utf8')
+   let html=readFileSync(new URL(role==='manager'?'../manager.html':'../workspace.html',import.meta.url),'utf8')
     .replace('__WORKSPACE_USER__',()=>literal(actors[role]))
     .replace('__WORKSPACE_CONFIG__',()=>literal({preview:true,legacyAvailable:false,agentAvailable:false,activated:false}))
    if(theme!=='system'){

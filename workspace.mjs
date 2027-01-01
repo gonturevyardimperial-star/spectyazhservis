@@ -34,6 +34,12 @@ const clone = value=>structuredClone(value)
 const nowSeconds = ()=>Math.floor(Date.now()/1000)
 const roleOf = user=>user?.role==='owner'?'owner':['editor','manager'].includes(user?.role)?'manager':user?.role==='viewer'?'viewer':null
 const writable = user=>['owner','manager'].includes(roleOf(user))
+// Managers can only exchange these operational fields. Order numbers are read-only.
+const managerFields={
+  clients:['id','name','phone','email'],
+  orders:['id','direction','clientId','vehicle','plate','vin','workDescription','status','stage','dueDate','completedDate']
+}
+const pick=(record,keys)=>Object.fromEntries(keys.map(key=>[key,record[key]]))
 const dateOK = value=>typeof value==='string'&&/^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value)&&new Date(value+'T12:00:00Z').toISOString().slice(0,10)===value
 const monthOK = value=>typeof value==='string'&&/^20\d{2}-(0[1-9]|1[0-2])$/.test(value)
 const monthNow = ()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit'}).format(new Date())
@@ -168,6 +174,27 @@ function orderRecord(raw,state){
   }
   applyProduction(record,raw,previous,state)
   return record
+}
+function managerRecord(key,raw,state){
+  const previous=state[key].find(row=>row.id===raw.id)
+  const fields=previous?{...pick(previous,managerFields[key]),...raw}:{...raw}
+  if(key==='clients'){
+    const client=clientRecord(fields)
+    if(previous)client.note=previous.note
+    return {...previous,...client}
+  }
+  check(!previous||fields.direction===previous.direction,403)
+  // Recover the hidden fields from the same atomic revision. A manager can never
+  // submit these values, including zeroes or blank placeholders from an old UI.
+  const approved=previous?pick(previous,['price','estimatedLabor','actualLabor','estimatedOther','actualOther',
+    'costsComplete','materialsComplete','purchasePrice','purchaseDate']):{costsComplete:false,materialsComplete:false}
+  if(fields.stage===undefined)delete fields.stage
+  if(fields.status!=='completed'&&!Object.hasOwn(raw,'completedDate'))fields.completedDate=null
+  const order=orderRecord({...fields,...approved},state)
+  // The validator decides whether a station, queue entry and stage still apply.
+  // Keep any other private metadata already attached to this order.
+  const {station,queueRank,stage,...retained}=previous??{}
+  return {...retained,...order}
 }
 function materialRecord(raw,state){
   check(shape(raw,['id','orderId','name','quantity','unit','unitPrice','estimatedQuantity','estimatedUnitPrice','status','note'])&&idOK(raw.id)&&idOK(raw.orderId))
@@ -683,6 +710,11 @@ export function workspaceView(raw,user,{month}={}){
   check(roleOf(user),403)
   const state=stateOf(raw),role=roleOf(user)
   check(month===undefined||monthOK(month))
+  if(role==='manager')return {
+    rev:state.rev,role,canEdit:true,directions:DIRECTIONS.map(({id,name})=>({id,name})),
+    clients:state.clients.map(row=>pick(row,managerFields.clients)),
+    orders:state.orders.map(row=>({...pick(row,managerFields.orders),number:row.number??null,stage:row.stage??''}))
+  }
   const result={rev:state.rev,role,canEdit:writable(user),directions:clone(DIRECTIONS),
     clients:clone(state.clients),orders:clone(state.orders),
     materials:state.materials.map(row=>({...clone(row),amount:materialAmount(row),estimatedAmount:materialAmount(row,true)})),
@@ -722,6 +754,13 @@ export function workspaceView(raw,user,{month}={}){
 
 export async function workspaceRequest(store,user,body){
   check(roleOf(user),403)
+  const manager=roleOf(user)==='manager'
+  if(manager&&body?.op!=='load'){
+    check(body?.op==='upsertClient'||body?.op==='upsertOrder',403)
+    const key=body.op==='upsertClient'?'clients':'orders'
+    check(shape(body.record,managerFields[key]),403)
+    check(idOK(body.record.id))
+  }
   if(body?.op==='load'){
     check(shape(body,['op','month'])&&(body.month===undefined||monthOK(body.month)))
     return workspaceView(await store.get(WORKSPACE_KEY),user,{month:body.month})
@@ -773,7 +812,8 @@ export async function workspaceRequest(store,user,body){
     else if(isScenario)state.scenario=scenarioRecord(body.scenario)
     else {
       const [key,validate]=operations[body.op]
-      put(state,key,validate(body.record,state),user.id,at)
+      const record=manager?managerRecord(key,body.record,state):validate(body.record,state)
+      put(state,key,record,user.id,at)
     }
     // Validate derived values before committing, regardless of the caller's role.
     // A manager cannot save a row that makes the owner's view unrenderable.
@@ -790,7 +830,7 @@ export async function workspaceRequest(store,user,body){
 }
 
 export async function readOrderForSupply(store,user,orderId){
-  check(writable(user),403);check(idOK(orderId))
+  check(roleOf(user)==='owner',403);check(idOK(orderId))
   const state=stateOf(await store.get(WORKSPACE_KEY))
   const row=state.orders.find(x=>x.id===orderId)
   check(row,404);check(row.status!=='cancelled',409)

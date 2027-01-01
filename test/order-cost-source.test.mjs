@@ -97,7 +97,17 @@ test('Only the live owner view receives the private breakdown, never exports, pr
     return response.json()
   }
   assert.deepEqual((await request('owner')).summary.costing[0].source,source)
-  for(const role of ['manager','viewer','editor'])assert.equal((await request(role)).summary,undefined)
+  assert.equal((await request('viewer')).summary,undefined)
+  for(const role of ['manager','editor','owner']){
+    const limited=await request(role,'/api/manager')
+    assert.equal(limited.role,'manager')
+    assert.equal(limited.orders[0].number,'А927')
+    for(const key of ['summary','materials','scenario'])assert.equal(Object.hasOwn(limited,key),false)
+    for(const key of ['estimatedLabor','estimatedOther','actualLabor','actualOther'])
+      assert.equal(Object.hasOwn(limited.orders[0],key),false)
+    assert.equal(JSON.stringify(limited).includes(asOf),false)
+    if(role!=='owner')assert.deepEqual(await request(role),limited)
+  }
   assert.equal((await request('owner','/api/preview-owner')).summary.costing[0].source,undefined)
   assert.ok(!JSON.stringify(await request('owner','/api/workspace','export')).includes(asOf))
   assert.equal(network.mock.callCount(),0)

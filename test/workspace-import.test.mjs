@@ -86,8 +86,12 @@ test('Owner imports one atomic snapshot, preserving budgets, opening balances an
   assert.deepEqual(saved.legacyImport.source,input.source)
   assert.deepEqual(saved.legacyImport.orderSources[0].source.startedDate,'2026-12-01')
   const staff=await workspaceRequest(store,manager,{op:'load'})
-  assert.equal(staff.orders[0].number,'ТЕСТ-1');assert.equal(staff.orders[0].openingPaid,40000)
-  assert.equal(Object.hasOwn(staff.migration,'totals'),false)
+  assert.equal(staff.orders[0].number,'ТЕСТ-1')
+  for(const key of ['openingPaid','price','reviewNotes','estimatedLabor'])assert.equal(Object.hasOwn(staff.orders[0],key),false)
+  for(const key of ['migration','materials','payments'])assert.equal(Object.hasOwn(staff,key),false)
+  const viewer=await workspaceRequest(store,{id:'readonly_fixture',role:'viewer'},{op:'load'})
+  assert.equal(viewer.orders[0].openingPaid,40000)
+  assert.equal(Object.hasOwn(viewer.migration,'totals'),false)
   for(const secret of ['private_snapshot_marker','private_material_source','orderSources','legacyImport','receipts','estimatedCost']){
     assert.equal(JSON.stringify(staff).includes(secret),false,secret)
   }
@@ -110,7 +114,8 @@ test('Repeated import is idempotent even after edits; changed payload and a new 
   const store=memoryStore(),input=request(payload())
   const [a,b]=await Promise.all([workspaceRequest(store,owner,input),workspaceRequest(store,owner,input)])
   assert.equal(a.rev,1);assert.equal(b.rev,1)
-  const row=editableOrder(a.orders[0]);row.workDescription='Уточнённые учебные работы'
+  const {number,...row}=(await workspaceRequest(store,manager,{op:'load'})).orders[0]
+  row.workDescription='Уточнённые учебные работы'
   await workspaceRequest(store,manager,{op:'upsertOrder',rev:1,nonce:'after_import_edit',record:row})
   const replay=await workspaceRequest(store,owner,input)
   assert.equal(replay.rev,2);assert.equal(replay.orders[0].workDescription,row.workDescription)
@@ -150,27 +155,38 @@ test('Bad totals, missing links, duplicate identifiers and inconsistent historic
 
 test('Ordinary edits preserve import metadata and cannot set it, including accounting mode',async()=>{
   const store=memoryStore(),first=await workspaceRequest(store,owner,request(payload()))
-  const record=editableOrder(first.orders[0]);record.workDescription='Изменённая работа'
-  const edited=await workspaceRequest(store,manager,{op:'upsertOrder',rev:1,nonce:'preserve_import_notes',record})
+  const {number,...record}=(await workspaceRequest(store,manager,{op:'load'})).orders[0]
+  record.workDescription='Изменённая работа'
+  const staff=await workspaceRequest(store,manager,{op:'upsertOrder',rev:1,nonce:'preserve_import_notes',record})
+  assert.equal(staff.orders[0].number,number)
+  assert.equal(Object.hasOwn(staff.orders[0],'reviewNotes'),false)
+  const edited=await workspaceRequest(store,owner,{op:'load'})
+  assert.equal(edited.orders[0].workDescription,record.workDescription)
   assert.equal(edited.orders[0].number,'ТЕСТ-1');assert.equal(edited.orders[0].openingPaid,40000)
   assert.deepEqual(edited.orders[0].reviewNotes,first.orders[0].reviewNotes)
   const sourceBefore=(await store.get(WORKSPACE_KEY)).legacyImport
   for(const key of ['number','openingPaid','reviewNotes','source']){
-    await assert.rejects(workspaceRequest(store,manager,{op:'upsertOrder',rev:2,nonce:'forge_import_'+key,record:{...record,[key]:first.orders[0][key]??{}}}),rejects(400))
+    const forged={op:'upsertOrder',rev:2,nonce:'forge_import_'+key,record:{...record,[key]:first.orders[0][key]??{}}}
+    await assert.rejects(workspaceRequest(store,manager,forged),rejects(403))
+    await assert.rejects(workspaceRequest(store,owner,{...forged,record:{...editableOrder(edited.orders[0]),...forged.record}}),rejects(400))
   }
   const material=editableMaterial(edited.materials[0]);material.note='Уточнённое примечание'
-  const updated=await workspaceRequest(store,manager,{op:'upsertMaterial',rev:2,nonce:'preserve_material_mode',record:material})
+  const update={op:'upsertMaterial',rev:2,nonce:'preserve_material_mode',record:material}
+  await assert.rejects(workspaceRequest(store,manager,update),rejects(403))
+  const updated=await workspaceRequest(store,owner,update)
   assert.equal(updated.materials[0].importMode,'estimate_only')
-  await assert.rejects(workspaceRequest(store,manager,{op:'upsertMaterial',rev:3,nonce:'forge_material_mode',record:{...material,importMode:'both'}}),rejects(400))
+  await assert.rejects(workspaceRequest(store,owner,{op:'upsertMaterial',rev:3,nonce:'forge_material_mode',record:{...material,importMode:'both'}}),rejects(400))
   assert.deepEqual((await store.get(WORKSPACE_KEY)).legacyImport,sourceBefore)
 })
 
 test('Opening balances support later refunds without fabricating dated historical transactions',async()=>{
   const store=memoryStore();await workspaceRequest(store,owner,request(payload()))
   const refund={id:'new_refund_test',orderId:'import_order_001',date:'2026-12-20',type:'refund',amount:30000,note:'Учебный возврат'}
-  const state=await workspaceRequest(store,manager,{op:'upsertPayment',rev:1,nonce:'refund_from_opening',record:refund})
+  const update={op:'upsertPayment',rev:1,nonce:'refund_from_opening',record:refund}
+  await assert.rejects(workspaceRequest(store,manager,update),rejects(403))
+  const state=await workspaceRequest(store,owner,update)
   assert.equal(state.orders[0].openingPaid,40000);assert.equal(state.payments.length,1)
-  await assert.rejects(workspaceRequest(store,manager,{op:'upsertPayment',rev:2,nonce:'refund_over_balance',record:{...refund,amount:40001}}),rejects(400))
+  await assert.rejects(workspaceRequest(store,owner,{op:'upsertPayment',rev:2,nonce:'refund_over_balance',record:{...refund,amount:40001}}),rejects(400))
   assert.equal((await workspaceRequest(store,owner,{op:'load'})).payments[0].amount,30000)
 })
 
@@ -178,7 +194,7 @@ test('An archived estimate cannot become an ignored received or ordered purchase
   const store=memoryStore(),before=await workspaceRequest(store,owner,request(payload()))
   const record=editableMaterial(before.materials.find(row=>row.importMode==='estimate_only'))
   for(const status of ['ordered','received']){
-    await assert.rejects(workspaceRequest(store,manager,{op:'upsertMaterial',rev:before.rev,
+    await assert.rejects(workspaceRequest(store,owner,{op:'upsertMaterial',rev:before.rev,
       nonce:'archive_status_'+status,record:{...record,status,unitPrice:60000}}),rejects(409))
   }
   const unchanged=await workspaceRequest(store,owner,{op:'load'})
@@ -191,7 +207,7 @@ test('An archived estimate cannot become an ignored received or ordered purchase
 test('An actual-only imported purchase cannot acquire silently ignored estimate values',async()=>{
   const store=memoryStore(),before=await workspaceRequest(store,owner,request(payload()))
   const record=editableMaterial(before.materials.find(row=>row.importMode==='actual_only'))
-  await assert.rejects(workspaceRequest(store,manager,{op:'upsertMaterial',rev:before.rev,
+  await assert.rejects(workspaceRequest(store,owner,{op:'upsertMaterial',rev:before.rev,
     nonce:'actual_only_estimate',record:{...record,estimatedQuantity:1,estimatedUnitPrice:60000}}),rejects(400))
   assert.equal((await workspaceRequest(store,owner,{op:'load'})).rev,before.rev)
 })
@@ -200,24 +216,26 @@ test('Explicit purchase from an archived estimate preserves the budget and count
   const store=memoryStore(),before=await workspaceRequest(store,owner,request(payload()))
   const source=before.materials.find(row=>row.importMode==='estimate_only')
   const create={op:'purchaseFromLegacyEstimate',rev:before.rev,nonce:'copy_budget_nonce',sourceId:source.id,id:'new_actual_purchase_01'}
-  const created=await workspaceRequest(store,manager,create)
-  assert.equal(Object.hasOwn(created,'summary'),false)
+  const created=await workspaceRequest(store,owner,create)
+  const staff=await workspaceRequest(store,manager,{op:'load'})
+  assert.equal(Object.hasOwn(staff,'summary'),false)
+  assert.equal(Object.hasOwn(staff,'materials'),false)
   const purchase=created.materials.find(row=>row.id===create.id)
   assert.equal(purchase.importMode,'actual_only');assert.equal(purchase.sourceEstimateId,source.id)
   assert.equal(purchase.status,'ordered');assert.equal(purchase.name,source.name)
   assert.equal(purchase.quantity,source.estimatedQuantity);assert.equal(purchase.unitPrice,source.estimatedUnitPrice)
   assert.equal(purchase.estimatedQuantity,null);assert.equal(purchase.estimatedUnitPrice,null)
   assert.deepEqual(created.materials.find(row=>row.id===source.id),source)
-  assert.equal((await workspaceRequest(store,manager,create)).rev,created.rev)
+  assert.equal((await workspaceRequest(store,owner,create)).rev,created.rev)
   const record=editableOrder(created.orders.find(row=>row.id===source.orderId))
-  await workspaceRequest(store,manager,{op:'upsertOrder',rev:created.rev,nonce:'copy_confirm_costs',
+  await workspaceRequest(store,owner,{op:'upsertOrder',rev:created.rev,nonce:'copy_confirm_costs',
     record:{...record,actualLabor:0,actualOther:0,costsComplete:true}})
   const pending=await workspaceRequest(store,owner,{op:'load'})
   const pendingCost=pending.summary.costing.find(row=>row.orderId===source.orderId)
   assert.equal(pendingCost.estimated.total,90000)
   assert.equal(pendingCost.actual.total,null)
   assert.ok(pendingCost.actual.missing.includes('materialPending:'+purchase.id))
-  await workspaceRequest(store,manager,{op:'upsertMaterial',rev:pending.rev,nonce:'copy_receive_material',
+  await workspaceRequest(store,owner,{op:'upsertMaterial',rev:pending.rev,nonce:'copy_receive_material',
     record:{...editableMaterial(purchase),quantity:2,unitPrice:30000,status:'received'}})
   const received=await workspaceRequest(store,owner,{op:'load'})
   const costs=received.summary.costing.find(row=>row.orderId===source.orderId)
@@ -225,27 +243,28 @@ test('Explicit purchase from an archived estimate preserves the budget and count
   assert.equal(costs.actual.total,72345,'Existing 12345 historical purchase plus the new 60000 receipt')
   assert.equal(costs.grossProfit,77655)
   assert.equal(received.materials.find(row=>row.id===purchase.id).sourceEstimateId,source.id)
-  assert.equal((await workspaceRequest(store,manager,create)).materials.filter(row=>row.id===purchase.id).length,1)
-  await assert.rejects(workspaceRequest(store,manager,{...create,rev:received.rev,nonce:'copy_same_id_again'}),rejects(409))
-  await assert.rejects(workspaceRequest(store,manager,{...create,id:'different_copy_id'}),rejects(409))
+  assert.equal((await workspaceRequest(store,owner,create)).materials.filter(row=>row.id===purchase.id).length,1)
+  await assert.rejects(workspaceRequest(store,owner,{...create,rev:received.rev,nonce:'copy_same_id_again'}),rejects(409))
+  await assert.rejects(workspaceRequest(store,owner,{...create,id:'different_copy_id'}),rejects(409))
 })
 
 test('Copying an archive validates role, source, new identifier and order cancellation',async()=>{
   const store=memoryStore(),before=await workspaceRequest(store,owner,request(payload()))
   const create={op:'purchaseFromLegacyEstimate',rev:before.rev,nonce:'blocked_copy_nonce',sourceId:'import_budget_01',id:'blocked_purchase_01'}
-  await assert.rejects(workspaceRequest(store,{id:'readonly_fixture',role:'viewer'},create),rejects(403))
+  for(const role of ['manager','editor','viewer'])
+    await assert.rejects(workspaceRequest(store,{id:'copy_fixture_'+role,role},create),rejects(403))
   for(const [change,status] of [
     [{sourceId:'missing_archive_id'},404],
     [{sourceId:'import_purchase_01'},409],
     [{id:'import_budget_01'},409],
     [{id:'short'},400],
     [{importMode:'both'},400]
-  ])await assert.rejects(workspaceRequest(store,manager,{...create,...change}),rejects(status))
+  ])await assert.rejects(workspaceRequest(store,owner,{...create,...change}),rejects(status))
   assert.equal((await workspaceRequest(store,owner,{op:'load'})).rev,before.rev)
-  const order=editableOrder(before.orders[0])
+  const {number,...order}=(await workspaceRequest(store,manager,{op:'load'})).orders[0]
   const cancelled=await workspaceRequest(store,manager,{op:'upsertOrder',rev:before.rev,nonce:'cancel_before_copy',
     record:{...order,status:'cancelled',completedDate:null}})
-  await assert.rejects(workspaceRequest(store,manager,{...create,rev:cancelled.rev}),rejects(409))
+  await assert.rejects(workspaceRequest(store,owner,{...create,rev:cancelled.rev}),rejects(409))
   assert.equal((await workspaceRequest(store,owner,{op:'load'})).materials.length,before.materials.length)
 })
 

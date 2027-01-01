@@ -69,7 +69,7 @@ async function fixture(t,{instant=false,lookupWait=null}={}){
    for(const call of calls)assert.deepEqual(Object.keys(call.body).sort(),['auth','ticket'])
  })
  const store=memoryStore(),now=Math.floor(Date.now()/1000)
- const roles=['owner','manager','viewer','ownerTwo']
+ const roles=['owner','manager','editor','viewer','ownerTwo']
  const users=Object.fromEntries(roles.map(role=>[role,{id:'supply_user_'+role,role:role==='ownerTwo'?'owner':role,name:'Fixture '+role}]))
  const cookies=Object.fromEntries(roles.map(role=>[role,randomBytes(32).toString('base64url')]))
  await store.setJSON('auth',{users:Object.values(users),sessions:roles.map(role=>({id:users[role].id,key:digest(cookies[role]),exp:now+600}))})
@@ -91,11 +91,27 @@ async function fixture(t,{instant=false,lookupWait=null}={}){
    assert.equal(response.status,expected,path+' '+JSON.stringify(data))
    return data
  }
- const send=(extra={},role='manager',expected=200)=>request('/api/supply',role,{op:'send',orderId:order.id,text:'Найди тестовую эмаль, фасовка 5 литров.',nonce:'supply_submission_nonce_01',...extra},expected)
+ const send=(extra={},role='owner',expected=200)=>request('/api/supply',role,{op:'send',orderId:order.id,text:'Найди тестовую эмаль, фасовка 5 литров.',nonce:'supply_submission_nonce_01',...extra},expected)
  const worker=(body,expected=200)=>request('/api/research-worker',null,body,expected,{headers:{authorization:'Bearer '+workerKey}})
  const callback=(path,ticket,text,expected=200)=>request(path,null,text,expected,{text:true,headers:{authorization:'Bearer '+ticket}})
  return {store,users,save,order,request,send,worker,callback,calls,resolve,get}
 }
+
+test('Менеджер и прежний редактор не видят и не запускают заявки снабжения',async t=>{
+ const f=await fixture(t,{instant:true})
+ await f.send()
+ const before=await f.store.get(researchKey)
+ for(const role of ['manager','editor']){
+   for(const body of [{op:'list'},{op:'list',orderId:f.order.id}]){
+     const denied=await f.request('/api/supply',role,body,403)
+     assert.doesNotMatch(JSON.stringify(denied),/эмаль|supply_order_|PRIVATE_/)
+   }
+   await f.send({nonce:'restricted_supply_01'},role,403)
+ }
+ assert.deepEqual(await f.store.get(researchKey),before)
+ assert.equal(f.calls.length,1)
+ assert.equal((await f.request('/api/supply','viewer',{op:'list'})).rows.length,1)
+})
 
 test('Принятая задача снабжения имеет устойчивую квитанцию и не раскрывает владельческие отчёты',async t=>{
  const f=await fixture(t)
@@ -104,14 +120,14 @@ test('Принятая задача снабжения имеет устойчи
  const retry=await f.send()
  assert.deepEqual(retry.accepted,first.accepted)
  assert.equal((await f.store.get(researchKey)).rows.length,1)
- await f.send({text:'Совсем другая спецификация.'},'manager',409)
- await f.send({orderId:'supply_order_02'},'manager',409)
+ await f.send({text:'Совсем другая спецификация.'},'owner',409)
+ await f.send({orderId:'supply_order_02'},'owner',409)
  await f.send({},'viewer',403)
  await f.request('/api/supply',null,{op:'list'},401)
  const queue=await f.store.get(researchKey)
  queue.rows.push({id:'private_owner_report',owner:f.users.owner.id,source:'cabinet',state:'done',result:'PRIVATE_OWNER_FINANCE',text:'PRIVATE_OWNER_PLAN'})
  await f.store.setJSON(researchKey,queue)
- const publicList=await f.request('/api/supply','manager',{op:'list'})
+ const publicList=await f.request('/api/supply','owner',{op:'list'})
  assert.equal(publicList.rows.length,1)
  assert.doesNotMatch(JSON.stringify(publicList),/PRIVATE_OWNER|supplyCommit|lease|signature/)
 })
@@ -122,7 +138,7 @@ test('Старая квитанция получает jobId, а действу�
  delete previous.keys[0].jobId
  previous.rows.push({...previous.rows[0],id:'ambiguous_old_receipt',state:'done'})
  await f.store.setJSON(researchKey,previous)
- await f.send({},'manager',409)
+ await f.send({},'owner',409)
  previous.rows.pop()
  await f.store.setJSON(researchKey,previous)
  assert.deepEqual((await f.send()).accepted,first)
@@ -151,7 +167,7 @@ test('Очередь сохраняет проверенные URL именно 
  assert.equal(done.state,'done')
  assert.deepEqual(await f.worker(body),done)
  await f.worker({...body,result:'Иной результат, который не должен заменить исходный.'},409)
- const state=await workspaceRequest(f.store,f.users.manager,{op:'load'})
+ const state=await workspaceRequest(f.store,f.users.owner,{op:'load'})
  assert.equal(state.proposals.length,1)
  assert.equal(state.proposals[0].orderId,f.order.id)
  assert.deepEqual(state.proposals[0].sources,[supplier])
@@ -271,7 +287,7 @@ test('Предпросмотр записывает предложения то�
  const b=await f.request('/api/preview-owner','ownerTwo',{op:'load'})
  assert.equal(a.proposals.filter(row=>row.jobId===accepted.id).length,1)
  assert.equal(b.proposals.filter(row=>row.jobId===accepted.id).length,0)
- assert.equal((await f.request('/api/supply','manager',{op:'list'})).rows.length,0)
+ assert.equal((await f.request('/api/supply','owner',{op:'list'})).rows.length,0)
  assert.equal((await f.request(path,'ownerTwo',{op:'list'})).rows.length,0)
  assert.equal((await f.request(path,'owner',{op:'list'})).rows.length,1)
 })

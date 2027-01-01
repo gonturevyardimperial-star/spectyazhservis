@@ -113,17 +113,21 @@ test('Построчный ввод остаётся у владельца, со
     const user={role,id:'inline_'+role}
     await assert.rejects(f.submit({},user),fails(403))
     const staff=await f.load(user)
-    assert.equal(staff.orders[0].hasCostLines,true)
-    assert.equal(staff.orders[0].hasCostReview,true)
+    assert.equal(staff.orders[0].hasCostLines,role==='viewer'?true:undefined)
+    assert.equal(staff.orders[0].hasCostReview,role==='viewer'?true:undefined)
     assert.equal(staff.orders[0].costLines,undefined)
     assert.equal(staff.orders[0].costReview,undefined)
     assert.ok(!JSON.stringify(staff).includes(labor.name))
   }
   const ordinary={...order,materialsComplete:true,costsComplete:true,workDescription:'Тест'}
-  for(const fields of [{actualOther:null},{estimatedLabor:0},{estimatedOther:null},{costLines:[labor]}])
-    await assert.rejects(f.save('upsertOrder',{...ordinary,...fields},manager),fails(400))
-  await f.save('upsertOrder',ordinary,manager)
+  const {number,...visible}=(await f.load(manager)).orders[0]
+  for(const fields of [{actualOther:null},{estimatedLabor:0},{estimatedOther:null},{costLines:[labor]}]){
+    await assert.rejects(f.save('upsertOrder',{...visible,...fields},manager),fails(403))
+    await assert.rejects(f.save('upsertOrder',{...ordinary,...fields},owner),fails(400))
+  }
+  await f.save('upsertOrder',{...visible,workDescription:ordinary.workDescription},manager)
   const live=(await f.load()).orders[0]
+  assert.equal(live.workDescription,ordinary.workDescription)
   assert.equal(live.estimatedLabor,10000)
   assert.deepEqual(live.costLines,saved.orders[0].costLines)
   assert.deepEqual(live.costReview,saved.orders[0].costReview)

@@ -26,7 +26,7 @@ async function workshop({empty=false}={}){
       return {modified:true}
     }
   }
-  const send=(body,user=manager)=>workspaceRequest(store,user,body)
+  const send=(body,user=owner)=>workspaceRequest(store,user,body)
   const write=(body,user)=>send({rev:saved?.data.rev??0,nonce:'shop_nonce_'+(++sequence),...body},user)
   if(!empty)await write({op:'upsertClient',record:client})
   return {write,load:(user=owner)=>send({op:'load'},user),exportData:()=>send({op:'export'},owner),
@@ -42,7 +42,11 @@ test('Старые заказы без назначения сохраняют �
   assertFree(row(before.data,1))
   assert.equal(Object.hasOwn(row(before.data,1),'stage'),false)
   await f.save(1,{station:'weld1',stage:'  Сборка рамы  '},owner)
-  await f.save(1,{status:'in_progress'},editor)
+  const {materialsComplete,costsComplete,...edit}=order(1,{status:'in_progress'})
+  const editedByStaff=await f.write({op:'upsertOrder',record:edit},editor)
+  assert.equal(row(editedByStaff,1).status,'in_progress')
+  assertFree(row(editedByStaff,1))
+  await assert.rejects(f.write({op:'upsertOrder',record:{...edit,station:'weld2'}},editor),{status:403})
   const view=await f.load(viewer)
   assert.equal(row(view,1).station,'weld1')
   assert.equal(row(view,1).stage,'Сборка рамы')
@@ -99,10 +103,10 @@ test('Каждый сварочный пост занят до закрытия,
 test('Одновременное назначение на пост сохраняет ровно один заказ, устаревший запрос не меняет очередь',async()=>{
   const f=await workshop()
   const {rev}=await f.load()
-  const results=await Promise.allSettled([manager,owner].map((actor,i)=>f.save(i,{station:'weld3'},actor,{rev})))
+  const results=await Promise.allSettled([0,1].map(i=>f.save(i,{station:'weld3'},owner,{rev})))
   assert.equal(results.filter(r=>r.status==='fulfilled').length,1)
   assert.equal(results.find(r=>r.status==='rejected').reason.status,409)
-  await assert.rejects(f.save(3,{station:'queue'},manager,{rev}),{status:409})
+  await assert.rejects(f.save(3,{station:'queue'},owner,{rev}),{status:409})
   const view=await f.load()
   assert.equal(view.orders.length,1)
   assert.equal(view.orders[0].station,'weld3')
@@ -112,10 +116,10 @@ test('Одновременное назначение на пост сохран
 test('Порядок очереди устойчив к повторам и правкам, повторный вход ставит заказ в конец',async()=>{
   const f=await workshop()
   const request={rev:(await f.load()).rev,nonce:'shop_replay'}
-  const first=await f.save(1,{station:'queue'},manager,request)
+  const first=await f.save(1,{station:'queue'},owner,request)
   assert.equal(row(first,1).queueRank,first.rev)
   const second=await f.save(2,{station:'queue'},owner)
-  const replay=await f.save(1,{station:'queue'},manager,request)
+  const replay=await f.save(1,{station:'queue'},owner,request)
   assert.equal(replay.rev,second.rev)
   assert.equal(row(replay,1).queueRank,first.rev)
   assert.equal(row(await f.save(1,{stage:'Ждём кузов'}),1).queueRank,first.rev)
@@ -158,13 +162,20 @@ test('Перемещение меняет участок и этап, сохра
     orders:[imported],materials:[],totals:{price:250000,openingPaid:15000,estimatedCost:0,remainder:235000}}},owner)
   const before=await f.write({op:'reviewCosts',record:{orderId:imported.id,materialsComplete:true,
     noMaterials:true,confirm:true,items:[{kind:'labor',name:'Монтаж',amount:15000},{kind:'other',name:'Доставка',amount:5000}]}},owner)
-  const result=await f.move(1,'pneuma',manager)
+  await assert.rejects(f.move(1,'pneuma',manager),{status:403})
+  await f.move(1,'pneuma',owner)
+  const result=await f.load(viewer)
   assert.equal(row(result,1).hasCostReview,true)
   assert.equal(Object.hasOwn(row(result,1),'costReview'),false)
+  const staff=row(await f.load(manager),1)
+  assert.equal(staff.stage,'Монтаж пневмоподвески')
+  assertFree(staff)
+  for(const key of ['hasCostReview','costReview','price','openingPaid','reviewNotes'])
+    assert.equal(Object.hasOwn(staff,key),false)
   const after=await f.load(owner)
   assert.equal(after.rev,before.rev+1)
   assert.deepEqual(after.orders,[{...row(before,1),station:'pneuma',stage:'Монтаж пневмоподвески',
-    updatedAt:after.updatedAt,updatedBy:manager.id}])
+    updatedAt:after.updatedAt,updatedBy:owner.id}])
   assert.deepEqual(after.summary,before.summary)
 })
 
@@ -176,7 +187,7 @@ test('Для каждого разрешённого назначения сер
     platforms:'Сборка платформы',paint:'Покраска',pneuma:'Монтаж пневмоподвески',
     electrics:'Электромонтаж',towing:'Эвакуация',resale:'Подготовка к продаже'
   })){
-    const view=await f.move(1,station,editor)
+    const view=await f.move(1,station,owner)
     const moved=row(view,1)
     assert.equal(moved.station,station)
     assert.equal(moved.stage,stage)
@@ -187,7 +198,7 @@ test('Для каждого разрешённого назначения сер
   }
 })
 
-test('Перемещение отклоняет подмену полей, неизвестные цели, закрытые заказы и запись наблюдателя',async()=>{
+test('Перемещение отклоняет подмену полей, неизвестные цели, закрытые заказы и запись сотрудников',async()=>{
   const f=await workshop()
   await f.save(1,{station:'paint',stage:'Нанесение лака'})
   await f.save(2,{status:'completed',completedDate:'2026-03-04'})
@@ -196,7 +207,7 @@ test('Перемещение отклоняет подмену полей, не�
   await assert.rejects(f.move(1,'paint'),{status:409})
   for(const id of [2,3])await assert.rejects(f.move(id,'weld1'),{status:409})
   await assert.rejects(f.move(4,'weld1'),{status:404})
-  await assert.rejects(f.move(1,'weld1',viewer),{status:403})
+  for(const user of [viewer,editor,manager])await assert.rejects(f.move(1,'weld1',user),{status:403})
   for(const station of ['','welding','weld5','site','constructor',null,42,['paint']]){
     await assert.rejects(f.move(1,station),{status:400})
   }
@@ -213,7 +224,7 @@ test('Один пост получает только один заказ, пр�
   await f.save(1,{station:'queue'})
   await f.save(2)
   const before=await f.move(2,'queue',owner)
-  const results=await Promise.allSettled([manager,owner].map((actor,i)=>f.move(i+1,'weld3',actor,{rev:before.rev})))
+  const results=await Promise.allSettled([1,2].map(id=>f.move(id,'weld3',owner,{rev:before.rev})))
   assert.equal(results.filter(r=>r.status==='fulfilled').length,1)
   const failed=results.findIndex(r=>r.status==='rejected')
   assert.equal(results[failed].reason.status,409)
@@ -233,12 +244,12 @@ test('Повтор перемещения с тем же nonce не дублир
   const f=await workshop()
   const {rev}=await f.save(1)
   const request={rev,nonce:'shop_move_nonce'}
-  const enqueue=()=>f.move(1,'queue',manager,request)
+  const enqueue=()=>f.move(1,'queue',owner,request)
   const [a,b]=await Promise.all([enqueue(),enqueue()])
   assert.equal(a.rev,rev+1)
   assert.equal(b.rev,a.rev)
   assert.equal(row(b,1).queueRank,a.rev)
-  await assert.rejects(f.move(1,'weld2',manager,request),{status:409})
+  await assert.rejects(f.move(1,'weld2',owner,request),{status:409})
   const next=await f.move(1,'weld2',owner)
   const replay=await enqueue()
   assert.equal(replay.rev,next.rev)

@@ -60,15 +60,17 @@ test('Просмотр детализации и сверка доступны �
     const user={role,id:'fixture_'+role}
     await assert.rejects(f.submit({},user),status(403))
     const staff=await f.load(user)
-    assert.equal(staff.orders[0].hasCostReview,true)
+    assert.equal(staff.orders[0].hasCostReview,role==='viewer'?true:undefined)
     assert.equal(Object.hasOwn(staff.orders[0],'costReview'),false)
     assert.equal(JSON.stringify(staff).includes(items[0].name),false)
   }
+  const {number,...visible}=(await f.load(manager)).orders[0]
   for(const fields of [{actualLabor:0},{actualOther:null},{costsComplete:false},{costReview:before.orders[0].costReview}]){
-    await assert.rejects(f.save('upsertOrder',{...reviewedOrder,...fields},manager),status(400))
+    await assert.rejects(f.save('upsertOrder',{...visible,...fields},manager),status(403))
+    await assert.rejects(f.save('upsertOrder',{...reviewedOrder,...fields},owner),status(400))
   }
   assert.equal((await f.load()).rev,before.rev)
-  await f.save('upsertOrder',{...reviewedOrder,workDescription:'Уточнение заказчика'},manager)
+  await f.save('upsertOrder',{...visible,workDescription:'Уточнение заказчика'},manager)
   const after=await f.load()
   assert.equal(after.orders[0].workDescription,'Уточнение заказчика')
   assert.deepEqual(after.orders[0].costReview,before.orders[0].costReview)

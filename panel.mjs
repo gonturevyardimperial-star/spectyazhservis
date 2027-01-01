@@ -10,6 +10,13 @@ import {productionAsset,productionPath} from './production-asset.mjs'
 const centerDoc=readFileSync(new URL('./center.html',import.meta.url),'utf8')
 const centerLogin=readFileSync(new URL('./center-login.html',import.meta.url),'utf8')
 const workspaceDoc=readFileSync(new URL('./workspace.html',import.meta.url),'utf8')
+const managerDoc=readFileSync(new URL('./manager.html',import.meta.url),'utf8')
+const isManager=user=>['manager','editor'].includes(user?.role)
+function managerPage(user,preview=false){
+ const config={workspaceApi:preview?'/api/preview-manager':'/api/manager',preview,ownerView:!preview&&user.role==='owner'}
+ return html(managerDoc.replace('__WORKSPACE_CONFIG__',()=>asLiteral(config))
+   .replace('__WORKSPACE_USER__',()=>asLiteral({...publicUser(user),role:'manager'})))
+}
 
 export async function countListings(client, secret, request = fetch) {
   // Keep the entire operation, including streamed bodies, on a single deadline.
@@ -1385,10 +1392,11 @@ export async function serve(req,context,store,config){
      return productionAsset({headers:baseHeaders})
    }
    const center=['/center','/center/','/legacy-center'].includes(path)
+   const manager=['/manager','/manager/'].includes(path)
    const workspace=['/workspace','/workspace/'].includes(path)
    const previewRole=/^\/preview\/(owner|manager|viewer)$/.exec(path)?.[1]
    const main=['/','/index.html','/sidebar','/sidebar/'].includes(path)
-   const document=!!previewRole||workspace||center||main||['/legacy','/voice','/voice/'].includes(path)
+   const document=!!previewRole||manager||workspace||center||main||['/legacy','/voice','/voice/'].includes(path)
    if(path==='/api/telegram-voice')return await receiveVoice(req,store)
    const post=req.method==='POST'
    if(document)check(['GET','HEAD'].includes(req.method),405)
@@ -1497,9 +1505,17 @@ export async function serve(req,context,store,config){
    const session=sid?digest(sid):''
    const user=loggedIn(auth,session)
    if(user)await store.touch()
+   if(manager){
+     if(!user)return html(centerLogin
+       .replace('<h1>Вход в CRM</h1>','<h1>Вход для менеджера</h1>')
+       .replace('<a href="/">Открыть основной кабинет</a>',''))
+     check(isManager(user)||user.role==='owner',403)
+     return managerPage(user)
+   }
    if(previewRole){
-     if(!user)return html(centerLogin)
+     if(!user)return html(centerLogin.replace("location.replace('/center')","location.reload()"))
      check(user.role==='owner',403)
+     if(previewRole==='manager')return managerPage(user,true)
      return html(workspaceDoc.replace('__WORKSPACE_USER__',()=>asLiteral({...publicUser(user),role:previewRole}))
        .replace('__WORKSPACE_CONFIG__',()=>asLiteral({preview:true,legacyAvailable:false,
          agentAvailable:/^[0-9a-f]{64}$/.test(process.env.RESEARCH_KEY_HASH||''),activated:false,
@@ -1511,6 +1527,7 @@ export async function serve(req,context,store,config){
        (process.env.WORKSPACE_ENABLED==='1'&&(main||path==='/center'||path==='/center/')))){
      if(!user)return html(centerLogin.replace("location.replace('/center')","location.replace('/workspace')"))
      check(['owner','manager','editor','viewer'].includes(user.role),403)
+     if(isManager(user))return managerPage(user)
      return html(workspaceDoc.replace('__WORKSPACE_USER__',()=>asLiteral(publicUser(user)))
        .replace('__WORKSPACE_CONFIG__',()=>asLiteral({legacyAvailable:user.role==='owner',
          agentAvailable:/^[0-9a-f]{64}$/.test(process.env.RESEARCH_KEY_HASH||''),
@@ -1570,6 +1587,16 @@ export async function serve(req,context,store,config){
      return expired()
    }
    check(user,401)
+   // Deny every other account route for the narrow role by default. Login and
+   // logout have separate handlers above. The server alone chooses the role.
+   if(isManager(user))check(['/api/workspace','/api/manager','/api/password'].includes(path),403)
+   if(path==='/api/manager'){
+     check(isManager(user)||user.role==='owner',403)
+     const result=await workspaceRequest(store,{id:user.id,role:'manager'},await readBody(req,65536))
+     const current=loggedIn(await store.get('auth'),session)
+     check(current?.id===user.id&&current.role===user.role,401)
+     return json(result)
+   }
    const previewAPI=/^\/api\/preview-(owner|manager|viewer)$/.exec(path)?.[1]
    if(previewAPI){
      check(user.role==='owner',403)
@@ -1769,7 +1796,7 @@ function researchResponse(d,user,b){
 const publicSupply=r=>({id:r.id,orderId:r.orderId,text:r.text,state:r.state,
  created:r.created,finishedAt:r.finishedAt,receipt:r.receipt||'',...presentReport(r)})
 async function supplyRequest(store,user,b,preview=null){
- check(['owner','manager','editor','viewer'].includes(user.role),403)
+ check(['owner','viewer'].includes(user.role),403)
  const records=preview?.store||store
  if(b.op==='list'){
    check(shape(b,['op','orderId'])&&(b.orderId===undefined||typeof b.orderId==='string'))
@@ -1778,7 +1805,7 @@ async function supplyRequest(store,user,b,preview=null){
      .filter(r=>r.source==='supply'&&(r.previewOwner||null)===(preview?.ownerId||null)&&
        (!b.orderId||r.orderId===b.orderId)).map(publicSupply)}
  }
- check(['owner','manager','editor'].includes(user.role),403)
+ check(user.role==='owner',403)
  check(b.op==='send'&&shape(b,['op','orderId','text','nonce'])&&typeof b.orderId==='string'&&
    cellLiteral(b.text,850)&&b.text.trim().length>=4&&!cellSecret(b.text)&&
    typeof b.nonce==='string'&&/^[a-zA-Z0-9_-]{16,80}$/.test(b.nonce))

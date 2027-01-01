@@ -24,7 +24,7 @@ function memoryStore(){
 function fixture(){
   const store=memoryStore();let sequence=0
   return {store,load:(user=owner,month)=>workspaceRequest(store,user,{op:'load',...(month?{month}:{})}),
-    async write(op,record,user=manager,extra={}){
+    async write(op,record,user=owner,extra={}){
       const current=await workspaceRequest(store,user,{op:'load'})
       return workspaceRequest(store,user,{op,rev:current.rev,nonce:'fixture_nonce_'+(++sequence),...(op==='saveScenario'?{scenario:record}:{record}),...extra})
     }}
@@ -57,7 +57,8 @@ test('Одна база связывает одного клиента с шес
   assert.equal(state.clients.length,1);assert.equal(state.orders.length,6)
   assert.deepEqual(new Set(state.orders.map(x=>x.direction)),new Set(DIRECTIONS.map(x=>x.id)))
   assert.ok(state.orders.every(x=>x.clientId===state.clients[0].id))
-  assert.equal(state.migration.status,'not_imported')
+  assert.equal(Object.hasOwn(state,'migration'),false)
+  assert.equal((await f.load(owner)).migration.status,'not_imported')
   assert.equal(state.rev,7)
 })
 
@@ -313,7 +314,7 @@ test('Денежный предел факта защищает любой ме�
 
 test('Шесть заказов менеджера проходят материалы, поступление, завершение и факт владельца',async()=>{
   const f=fixture()
-  await f.write('upsertClient',{id:'client_test_01',name:'Вымышленная тестовая компания'})
+  await f.write('upsertClient',{id:'client_test_01',name:'Вымышленная тестовая компания'},manager)
   await f.write('saveScenario',scenario(),owner)
   const savedPlan=(await f.load()).scenario
   // Amounts below are whole kopecks, with hand-calculated totals independent of
@@ -331,16 +332,22 @@ test('Шесть заказов менеджера проходят матери
     const record=order({id,direction,status:'in_progress',price,
       estimatedLabor:labor,actualLabor:labor,estimatedOther:other,actualOther:other,
       purchasePrice:direction==='resale'?purchase:null,purchaseDate:direction==='resale'?'2026-12-01':null})
-    const response=await f.write('upsertOrder',record)
+    const intake={id,direction,status:record.status,clientId:record.clientId,
+      vehicle:record.vehicle,workDescription:record.workDescription}
+    const response=await f.write('upsertOrder',intake,manager)
     assert.equal(Object.hasOwn(response,'summary'),false)
+    assert.ok(response.orders.every(row=>!Object.hasOwn(row,'price')))
+    await f.write('upsertOrder',record,owner)
     const item=material({id:'flow_material_'+direction,orderId:id,quantity:2.5,unitPrice:materials/2.5,status:'ordered'})
-    await f.write('upsertMaterial',item)
+    await assert.rejects(f.write('upsertMaterial',item,manager),status(403))
+    await f.write('upsertMaterial',item,owner)
     const pending=(await f.load()).summary.costing.find(x=>x.orderId===id)
     assert.equal(pending.estimated.total,cost)
     assert.equal(pending.actual.total,null)
     await f.write('upsertPayment',{id:'flow_payment_'+direction,orderId:id,amount:price/2,date:'2026-12-10',type:'payment'})
     await f.write('upsertMaterial',{...item,status:'received'})
-    await f.write('upsertOrder',{...record,status:'completed',completedDate:'2026-12-20'})
+    const closed=await f.write('upsertOrder',{...intake,status:'completed',completedDate:'2026-12-20'},manager)
+    for(const key of ['payments','materials','summary'])assert.equal(Object.hasOwn(closed,key),false)
     const completed=(await f.load()).summary.costing.find(x=>x.orderId===id)
     assert.equal(completed.actual.total,cost)
     assert.equal(completed.variance,0)
@@ -358,13 +365,13 @@ test('Шесть заказов менеджера проходят матери
 
 test('Снабжение получает только спецификацию заказа, а не клиента и финансовые показатели',async()=>{
   const f=fixture();await seed(f);await f.write('upsertMaterial',material())
-  const spec=await readOrderForSupply(f.store,manager,'order_test_01')
+  const spec=await readOrderForSupply(f.store,owner,'order_test_01')
   assert.equal(spec.workDescription,'Подготовить и окрасить кабину')
   assert.equal(spec.materials.length,1)
   assert.deepEqual(Object.keys(spec).sort(),['id','direction','directionName','vehicle','plate','vin','workDescription','materials'].sort())
   for(const key of ['price','unitPrice','clientId','phone','summary','scenario','actualLabor'])assert.equal(JSON.stringify(spec).includes('"'+key+'"'),false)
-  await assert.rejects(readOrderForSupply(f.store,viewer,'order_test_01'),status(403))
-  await assert.rejects(readOrderForSupply(f.store,manager,'order_missing'),status(404))
+  for(const user of [manager,editor,viewer])await assert.rejects(readOrderForSupply(f.store,user,'order_test_01'),status(403))
+  await assert.rejects(readOrderForSupply(f.store,owner,'order_missing'),status(404))
 })
 
 test('Проверенный отчёт агента идемпотентен, переживает параллельную правку и не становится закупкой',async()=>{
@@ -378,11 +385,17 @@ test('Проверенный отчёт агента идемпотентен, �
   ])
   assert.deepEqual(replay,first)
   assert.equal(second.orderId,'order_test_01')
-  const data=await f.load(manager)
+  const staff=await f.load(manager)
+  assert.equal(Object.hasOwn(staff,'proposals'),false)
+  assert.equal(JSON.stringify(staff).includes(report.title),false)
+  assert.equal(staff.orders[0].workDescription,'Уточнённые тестовые работы')
+  const data=await f.load(owner)
   assert.equal(data.proposals.length,2);assert.equal(data.materials.length,0);assert.equal(data.payments.length,0)
   assert.equal(data.orders[0].workDescription,'Уточнённые тестовые работы')
   assert.ok(data.proposals.every(x=>x.status==='proposal'))
-  await assert.rejects(workspaceRequest(f.store,manager,{op:'addTrustedSupplyReport',rev:data.rev,nonce:'fake_report_01',record:{...report,sourceChecked:true}}),status(400))
+  const fake={op:'addTrustedSupplyReport',rev:data.rev,nonce:'fake_report_01',record:{...report,sourceChecked:true}}
+  await assert.rejects(workspaceRequest(f.store,manager,fake),status(403))
+  await assert.rejects(workspaceRequest(f.store,owner,fake),status(400))
 })
 
 test('Сохранённые данные прежнего кабинета не изменяются; экспорт не содержит квитанции и секреты',async()=>{

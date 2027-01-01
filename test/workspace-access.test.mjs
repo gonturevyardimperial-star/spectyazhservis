@@ -6,7 +6,9 @@ import { serve } from '../panel.mjs'
 
 const origin = 'https://portal.example.invalid'
 const api = '/api/workspace'
+const managerApi = '/api/manager'
 const roles = ['owner', 'manager', 'editor', 'viewer']
+const managers = ['manager', 'editor']
 const operators = roles.filter(role => role !== 'owner')
 const digest = value => createHash('sha256').update(value).digest('hex')
 const load = { op: 'load' }
@@ -124,6 +126,28 @@ function assertExecutableHtml({ data, headers }) {
   }
 }
 
+function assertManagerPage(page) {
+  assertExecutableHtml(page)
+  assert.match(page.data, /<title>CRM менеджера · Спецтяжсервис<\/title>/)
+  const nav = page.data.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? ''
+  assert.deepEqual([...nav.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map(link => link[1]).sort(), ['#clients', '#orders'])
+  assert.match(nav, /Клиенты/)
+  assert.match(nav, /Заказы/)
+  assert.doesNotMatch(page.data, /себестоим|прибыл|план затрат|оплат[ыа]|зарплат|снабжени|закупк|смет[аыу]|₽|\/api\/(supply|accounts|center|actions)|costReview|actualLabor|purchasePrice|estimatedLabor|upsertPayment|upsertMaterial|saveScenario|saveOrderCosts|order-cost-fold|floor-dialog/iu)
+}
+
+function assertManagerView(data) {
+  const keys = (value, names) => assert.deepEqual(Object.keys(value).sort(), names.split(' ').sort())
+  keys(data, 'rev role canEdit directions clients orders')
+  assert.equal(data.role, 'manager')
+  assert.equal(data.canEdit, true)
+  for (const direction of data.directions) keys(direction, 'id name')
+  for (const client of data.clients) keys(client, 'id name phone email')
+  for (const order of data.orders) {
+    keys(order, 'id number direction clientId vehicle plate vin workDescription status stage dueDate completedDate')
+  }
+}
+
 function clientWrite(rev, suffix) {
   return {
     op: 'upsertClient',
@@ -133,19 +157,26 @@ function clientWrite(rev, suffix) {
   }
 }
 
-test('Гость получает форму входа в workspace без учётных данных и финансового снимка', async t => {
+test('Гость получает форму входа в оба кабинета без учётных данных и финансового снимка', async t => {
   const { request, users, privateValues } = await fixture(t)
-  const page = await request('/workspace', null)
-  assert.match(page.data, /autocomplete="username"/)
-  assert.match(page.data, /autocomplete="current-password"/)
-  assertNoSecrets(page.data, privateValues)
-  for (const user of Object.values(users)) {
-    assert.ok(!page.data.includes(user.id))
-    assert.ok(!page.data.includes(user.name))
+  for (const path of ['/workspace', '/manager']) {
+    const page = await request(path, null)
+    assert.match(page.data, /autocomplete="username"/)
+    assert.match(page.data, /autocomplete="current-password"/)
+    if (path === '/manager') {
+      assert.match(page.data, /Вход для менеджера/)
+      assert.match(page.data, /'\/manager','\/manager\/'[\s\S]+?includes\(location\.pathname\)[\s\S]+?location\.reload\(\)/)
+      assert.doesNotMatch(page.data, /Открыть основной кабинет/)
+    }
+    assertNoSecrets(page.data, privateValues)
+    for (const user of Object.values(users)) {
+      assert.ok(!page.data.includes(user.id))
+      assert.ok(!page.data.includes(user.name))
+    }
+    assertExecutableHtml(page)
+    const denied = await request('/api'+path, null, load, 401)
+    assertNoSecrets(denied.text, privateValues)
   }
-  assertExecutableHtml(page)
-  const denied = await request(api, null, load, 401)
-  assertNoSecrets(denied.text, privateValues)
 })
 
 test('Владелец, менеджер, редактор и наблюдатель получают workspace с публичной личностью', async t => {
@@ -176,6 +207,35 @@ test('Основной адрес, index и sidebar выдают сотрудн�
   }
 })
 
+test('Отдельный интерфейс клиентов и заказов одинаков на всех рабочих адресах менеджера', async t => {
+  const { request, privateValues } = await fixture(t)
+  process.env.WORKSPACE_ENABLED = '1'
+  for (const role of managers) {
+    for (const path of ['/manager', '/manager/', '/', '/workspace', '/workspace/', '/center', '/sidebar']) {
+      const page = await request(path, role)
+      assertManagerPage(page)
+      assert.match(page.data, /"workspaceApi":"\/api\/manager"/)
+      assertNoSecrets(page.data, privateValues)
+    }
+    for (const path of ['/preview/owner', '/preview/manager', '/preview/viewer']) {
+      await request(path, role, undefined, 403)
+    }
+    for (const path of ['/api/preview-owner', '/api/preview-manager', '/api/preview-viewer', '/api/preview-supply']) {
+      await request(path, role, load, 403)
+    }
+  }
+  for (const path of ['/manager', '/preview/manager']) {
+    const page = await request(path, 'owner')
+    assertManagerPage(page)
+    const expectedApi = path === '/manager' ? '/api/manager' : '/api/preview-manager'
+    assert.ok(page.data.includes('"workspaceApi":"' + expectedApi + '"'))
+    assertNoSecrets(page.data, privateValues)
+  }
+  assert.match((await request('/workspace', 'owner')).data, /id="order-cost-fold"/)
+  await request('/manager', 'viewer', undefined, 403)
+  await request(managerApi, 'viewer', load, 403)
+})
+
 test('Workspace API возвращает общие записи, а сценарий и финансовую сводку только владельцу', async t => {
   const { request, privateValues } = await fixture(t)
   for (const role of roles) {
@@ -185,7 +245,10 @@ test('Workspace API возвращает общие записи, а сцена�
     assert.equal(data.role, role === 'editor' ? 'manager' : role)
     assert.equal(data.canEdit, role !== 'viewer')
     assert.equal(data.directions.length, 6)
-    for (const field of ['clients', 'orders', 'materials', 'payments', 'proposals']) {
+    if (managers.includes(role)) assertManagerView(data)
+    const common = ['clients', 'orders']
+    if (!managers.includes(role)) common.push('materials', 'payments', 'proposals')
+    for (const field of common) {
       assert.deepEqual(data[field], [], role + ' ' + field)
     }
     for (const field of ['scenario', 'summary']) {
@@ -212,6 +275,59 @@ test('Менеджер и редактор записывают в общую б
   ])
 })
 
+test('Оба адреса менеджера ограничивают чтение и запись, включая ответ на повтор и режим владельца', async t => {
+  const { request } = await fixture(t)
+  const client = clientWrite(0, 'financial')
+  client.record.note = 'PRIVATE_CLIENT_NOTE'
+  await request(api, 'owner', client)
+  const order = {
+    id: 'manager_http_order', direction: 'paint', clientId: client.record.id,
+    vehicle: 'Тестовый фургон', plate: '', vin: '', status: 'draft',
+    workDescription: 'Покраска', stage: '', dueDate: null, completedDate: null
+  }
+  const base = {
+    op: 'upsertOrder', rev: 1, nonce: 'access_order_create',
+    record: { ...order, price: 98765312, estimatedLabor: 45678123, actualLabor: 3500000,
+      actualOther: 11000, estimatedOther: 12000, materialsComplete: true, costsComplete: true }
+  }
+  await request(api, 'owner', base)
+  const routes = managers.flatMap(role => [api, managerApi].map(path => [path, role]))
+  routes.push([managerApi, 'owner'])
+  let rev = 2
+  for (const [path, role] of routes) {
+    const before = await request(path, role, load)
+    assertManagerView(before.data)
+    assert.equal(before.data.rev, rev)
+    assert.equal(before.data.clients[0].name, client.record.name)
+    assert.equal(before.data.orders[0].vehicle, order.vehicle)
+    assert.doesNotMatch(before.text, /PRIVATE_CLIENT_NOTE|98765312|45678123/)
+    for (const op of ['saveOrderCosts', 'reviewCosts', 'upsertMaterial', 'upsertPayment', 'saveScenario', 'export']) {
+      await request(path, role, { op }, 403)
+    }
+    const update = {
+      op: 'upsertOrder', rev, nonce: 'access_order_update_' + rev,
+      record: { ...order, stage: 'Подготовка ' + rev }
+    }
+    await request(path, role, { ...update, record: { ...update.record, price: 0 } }, 403)
+    const saved = await request(path, role, update)
+    assertManagerView(saved.data)
+    assert.equal(saved.data.rev, ++rev)
+    assert.equal(saved.data.orders[0].stage, update.record.stage)
+    assert.deepEqual((await request(path, role, update)).data, saved.data)
+    const full = (await request(api, 'owner', load)).data
+    assert.equal(full.rev, rev)
+    assert.equal(full.clients[0].note, client.record.note)
+    assert.equal(full.orders[0].stage, update.record.stage)
+    for (const key of ['price', 'estimatedLabor', 'actualLabor', 'estimatedOther', 'actualOther', 'materialsComplete', 'costsComplete']) {
+      assert.equal(full.orders[0][key], base.record[key])
+    }
+  }
+  const preview = (await request('/api/preview-manager', 'owner', load)).data
+  assertManagerView(preview)
+  assert.ok(preview.orders.length > 0)
+  assert.ok(!preview.orders.some(row => row.id === order.id))
+})
+
 test('Наблюдатель читает операционные записи, но валидный запрос записи получает 403', async t => {
   const { request } = await fixture(t)
   await request(api, 'manager', clientWrite(0, 'initial'))
@@ -235,8 +351,8 @@ test('Прежние страницы и API не обходят огранич�
     ['/api/run', { index: null, cursor: 'fixture_cursor' }],
     ['/api/orders', { op: 'list' }],
     ['/api/tasks', { ops: [] }],
-    ['/api/accounts', {}]
-    ,['/api/workspace-sync', {op:'sync'}]
+    ['/api/accounts', {}],
+    ['/api/workspace-sync', {op:'sync'}]
   ]
   for (const role of operators) {
     for (const path of ['/legacy-center', '/legacy', '/voice']) {
@@ -250,18 +366,22 @@ test('Прежние страницы и API не обходят огранич�
 
 test('Workspace требует сессию и совпадающий X-STS-User даже при корректном JSON', async t => {
   const { request, users, store, now } = await fixture(t)
-  await request(api, 'manager', load, 401, { 'x-sts-user': null })
-  await request(api, 'manager', load, 401, { 'x-sts-user': users.owner.id })
-  await request(api, null, load, 401, { 'x-sts-user': users.manager.id })
+  for (const path of [api, managerApi]) {
+    await request(path, 'manager', load, 401, { 'x-sts-user': null })
+    await request(path, 'manager', load, 401, { 'x-sts-user': users.owner.id })
+    await request(path, null, load, 401, { 'x-sts-user': users.manager.id })
+  }
 
   const auth = await store.get('auth')
   auth.sessions.find(session => session.id === users.manager.id).exp = now - 1
   await store.setJSON('auth', auth)
   await request(api, 'manager', load, 401)
+  await request(managerApi, 'manager', load, 401)
 
   auth.sessions = auth.sessions.filter(session => session.id !== users.editor.id)
   await store.setJSON('auth', auth)
   await request(api, 'editor', load, 401)
+  await request(managerApi, 'editor', load, 401)
 })
 
 test('Сторонний Origin или Sec-Fetch-Site не позволяют читать и менять workspace', async t => {
@@ -271,11 +391,14 @@ test('Сторонний Origin или Sec-Fetch-Site не позволяют ч
     { 'sec-fetch-site': 'cross-site' },
     { 'x-panel': null }
   ]) {
-    await request(api, 'manager', load, 403, headers)
-    await request(api, 'manager', clientWrite(0, 'crossorigin'), 403, headers)
+    for (const path of [api, managerApi]) {
+      await request(path, 'manager', load, 403, headers)
+      await request(path, 'manager', clientWrite(0, 'crossorigin'), 403, headers)
+    }
   }
   assert.deepEqual((await request(api, 'owner', load)).data.clients, [])
   await request(api, 'manager', undefined, 405)
+  await request(managerApi, 'manager', undefined, 405)
 })
 
 test('Имя пользователя вставляется как безопасный литерал и не закрывает script', async t => {
