@@ -171,11 +171,78 @@ form,.history{padding:21px 24px 24px}
  .actions .btn.primary svg{display:none}.row .status{font-size:12px}.row .phase{max-width:113px}
  .filters button{padding:6px 8px;gap:5px}
 }
+/* Order materials */
+#materials-top,#order-materials{background:var(--good);color:var(--ok);border-color:var(--ok)}
+#materials-top:hover,#order-materials:hover{box-shadow:0 2px var(--ok)}
+#order-materials{width:100%;margin-bottom:17px}
+#materials-dialog{width:min(822px,calc(100% - 24px))}
+#materials-dialog .modal-head{position:sticky;top:0;z-index:2}
+#materials-form{padding-top:18px}
+#materials-dialog .modal-actions{margin-top:16px}
+#materials-dialog .modal-actions #material-text{margin-right:auto}
+#material-picker>label{display:block;font-weight:650;margin-bottom:12px}
+#material-picker input{margin-top:6px}
+#material-choices{max-height:min(480px,54dvh);overflow:auto}
+#material-choices .link-row{gap:12px;padding:12px 6px}
+#material-choices small{display:block;font-weight:450;margin-top:3px}
+#material-choices .status{flex:none}
+#material-choices .cut{white-space:normal;overflow-wrap:anywhere}
+.mat-summary{display:flex;justify-content:space-between;align-items:center;gap:14px;border-bottom:1px solid var(--line);padding:0 0 15px}
+.mat-summary h3{font-size:18px;overflow-wrap:anywhere}
+#mat-title{min-width:0}
+#mat-selected{flex:none}
+#mat-total{margin:12px 0;font-weight:650;font-size:14px;color:var(--quiet)}
+.mat-saved,.mat-input{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 120px 190px;gap:12px;margin-bottom:10px;padding:12px;border:1px solid var(--line);border-radius:11px}
+.mat-saved strong,.mat-saved>span{min-width:0;overflow-wrap:anywhere}
+.mat-saved select{font-size:15px;min-height:42px}
+.mat-saved>span:nth-child(2){font-variant-numeric:tabular-nums}
+.mat-saved:has(option:checked[value=cancelled]) strong{text-decoration:line-through;color:var(--error)}
+.mat-input{background:var(--sub);grid-template-columns:minmax(0,1fr) 105px 86px 164px 42px;gap:9px;align-items:end}
+.mat-input label{min-width:0;display:block;font-size:13px;font-weight:650;color:var(--quiet)}
+.mat-input input,.mat-input select{margin-top:4px;padding-inline:9px;color:var(--ink)}
+.mat-input .btn{min-height:45px;padding:5px;color:var(--error)}
+#mat-add{margin:12px 0;color:var(--link)}
+#mat-help{margin:14px 0 6px}
+#mat-preview{margin:15px 0 0}
+#mat-preview textarea{min-height:136px}
+#mat-preview .btn{margin-top:8px}
+#mat-result:not([hidden]){scroll-margin:88px 0}
+#mat-retry{margin:8px 0}
+@media(max-width:790px){
+ .top:has(#materials-top:not([hidden])){display:grid;grid-template-columns:1fr auto auto;gap:10px 6px}
+ .top:has(#materials-top:not([hidden])) .actions{display:contents}
+ .top:has(#materials-top:not([hidden])) .heading{grid-area:1/1}
+ .top:has(#materials-top:not([hidden])) #refresh{grid-area:1/2}
+ .top:has(#materials-top:not([hidden])) #create{grid-area:1/3}
+ #materials-top{grid-area:2/1/3/4}
+ .mat-input{grid-template-columns:1fr 1fr minmax(145px,1.3fr) 44px}
+ .mat-input label:first-child{grid-column:1/4}
+ .mat-input .btn{grid-column:4;grid-row:1}
+ .mat-input label:nth-child(4){grid-column:3/5}
+ .mat-saved{grid-template-columns:1fr 174px}
+ .mat-saved>strong{grid-column:1/3}
+}
+@media(max-width:565px){
+ #materials-dialog{width:100%}
+ .mat-summary{flex-wrap:wrap;gap:6px}
+ .mat-input{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 42px}
+ .mat-input label:nth-child(4){grid-column:1/4}
+ .mat-input label:first-child{grid-column:1/3}
+ .mat-input .btn{grid-column:3}
+ .mat-input label:nth-child(3){grid-column:2/4}
+ .mat-saved{grid-template-columns:minmax(0,1fr) minmax(125px,59%);gap:10px}
+ .mat-saved select{padding-inline:6px}
+ #materials-dialog .modal-actions .btn{width:100%}
+ #materials-dialog .modal-actions #mat-save{order:-1}
+ #material-choices .link-row{flex-wrap:wrap;gap:6px}
+ #material-choices .link-row .status{max-width:110px}
+}
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
 <defs>
+ <symbol id="part-icon" viewBox="0 0 24 24"><path d="M3 7l9-5 9 5v10l-9 5-9-5zm0 0 9 5 9-5m-9 5v10M7.5 4.5l9 5v4"/></symbol>
  <symbol id="orders-icon" viewBox="0 0 24 24"><path d="M7 4H4v17h16V4h-3M8 3h8v4H8zM8 12h8m-8 4h5"/></symbol>
  <symbol id="clients-icon" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.7"/><path d="M2 21v-2a7 6 0 0 1 14 0v2zm14-17a4 4 0 0 1 0 8m2 2q4 1 4 7"/></symbol>
  <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
@@ -217,6 +284,7 @@ form,.history{padding:21px 24px 24px}
   </div>
   <div class="actions">
    <button id="refresh" class="btn icon-only" title="Обновить" aria-label="Обновить"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 7m2-14v7h-7"/></svg></button>
+   <button class="btn" type="button" id="materials-top" disabled><svg class="icon" aria-hidden="true"><use href="#part-icon"/></svg>Заказать материалы</button>
    <button class="btn primary" id="create" disabled><svg class="icon" aria-hidden="true"><use href="#plus"/></svg><span id="create-label">Новый заказ</span></button>
   </div>
  </div>
@@ -239,6 +307,7 @@ form,.history{padding:21px 24px 24px}
 <dialog id="order-dialog" aria-labelledby="order-title">
  <div class="modal-head"><h2 id="order-title">Новый заказ</h2><button class="icon-btn" data-close aria-label="Закрыть заказ"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button></div>
  <form id="order-form" autocomplete="off">
+  <button type="button" id="order-materials" class="btn"><svg class="icon" aria-hidden="true"><use href="#part-icon"/></svg><span>Заказать материалы</span></button>
   <div class="fields">
    <label>Направление<select name="direction" required></select></label>
    <label>Статус<select name="status" required></select></label>
@@ -258,7 +327,7 @@ form,.history{padding:21px 24px 24px}
   <div class="note error" role="alert" hidden></div>
   <button type="button" class="btn" data-reload hidden>Открыть сохранённую версию</button>
   <div class="modal-actions"><span class="quiet">* Обязательные поля</span>
-   <button type="button" class="btn" data-close>Отмена</button><button type="submit" class="btn primary">Сохранить заказ</button>
+   <button type="button" class="btn" data-close>Отмена</button><button type="submit" class="btn primary">Сохранить заказ</button><button type="submit" id="order-with-materials" hidden>Сохранить и заказать материалы</button>
   </div>
  </form>
  <datalist id="stages"><option>Приёмка</option><option>Ожидание деталей</option><option>В очереди на сварку</option><option>Сварка</option><option>Покраска</option><option>Сборка</option><option>Электромонтаж</option><option>Проверка</option><option>Выдача</option></datalist>
@@ -280,6 +349,42 @@ form,.history{padding:21px 24px 24px}
   <div class="summary"><h3>Заказы клиента</h3><button class="btn" id="add-order">+ Новый заказ</button></div>
   <div id="related"></div>
  </section>
+</dialog>
+<dialog id="materials-dialog" aria-labelledby="materials-title">
+ <div class="modal-head"><h2 id="materials-title">Заказ материалов</h2>
+  <button class="icon-btn" type="button" id="mat-close" aria-label="Закрыть материалы"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
+ </div>
+ <form id="materials-form" autocomplete="off">
+  <div id="material-picker">
+   <label>Выберите заказ<input id="mat-search" type="search" placeholder="Номер, машина или клиент"></label>
+   <div id="material-choices"></div>
+  </div>
+  <div id="material-detail" hidden>
+   <div class="mat-summary">
+    <div id="mat-title"><h3 id="mat-number"></h3><span class="quiet" id="mat-vehicle"></span></div>
+    <button class="btn" type="button" id="mat-selected">Сменить заказ</button>
+   </div>
+   <p id="mat-total" aria-live="polite"></p>
+   <p class="note" id="mat-check" hidden>Проверьте старые позиции со статусом «Уточнить». В текст заявки они не входят.</p>
+   <div id="mat-lines"></div>
+   <div id="mat-new"></div>
+   <button type="button" id="mat-add" class="btn">+ Добавить позицию</button>
+   <p id="mat-help" class="quiet"></p>
+   <div id="mat-preview" hidden>
+    <label for="mat-letter">Текст для поставщика</label>
+    <textarea id="mat-letter" readonly></textarea>
+    <button class="btn" id="mat-copy" type="button">Скопировать текст</button>
+   </div>
+  </div>
+  <div id="mat-result" class="note" role="status" hidden></div>
+  <button class="btn" type="button" id="mat-retry" hidden>Обновить список</button>
+  <div class="modal-actions">
+   <button id="material-text" type="button" class="btn" hidden>Текст заявки</button>
+   <button id="mat-back" type="button" class="btn">Закрыть</button>
+   <button id="mat-save" type="submit" class="btn primary" hidden>Сохранить в CRM</button>
+  </div>
+ </form>
+ <datalist id="mat-units"><option>шт</option><option>компл.</option><option>кг</option><option>м</option><option>м²</option><option>л</option><option>уп.</option><option>лист</option></datalist>
 </dialog>
 <script>
 'use strict';
@@ -318,7 +423,7 @@ function formError(form,text){
 }
 function pending(){
  $('refresh').disabled=loading||saving;
- $('create').disabled=!data||loading||saving;
+ $('create').disabled=$('materials-top').disabled=!data||loading||saving;
  $('logout').disabled=saving;
 }
 async function request(body){
@@ -334,6 +439,11 @@ async function request(body){
    throw Object.assign(new Error(msg[res.status]||'Сервис временно недоступен. Повторите попытку.'),{status:res.status});
  }
  const result=await res.json();
+ if(body.op==='loadOrderMaterials'||body.op==='saveOrderMaterials'){
+   if(result?.orderId!==(body.orderId||body.record?.orderId)||!Number.isSafeInteger(result.rev)||!Array.isArray(result.items))
+     throw new Error('Не удалось получить материалы.');
+   return result;
+ }
  if(result?.role!=='manager'||!Number.isSafeInteger(result.rev)||!['clients','orders','directions'].every(k=>Array.isArray(result[k])))throw new Error('Не удалось загрузить список.');
  return result;
 }
@@ -361,6 +471,7 @@ async function load(manual=false){
    const next=await request({op:'load'});
    if(!edits.size&&(!data||next.rev>=data.rev))install(next);
    if($('notice').classList.contains('error'))message($('notice'));
+   if(location.hash==='#materials'&&!edits.size)openMaterialLink();
  }catch(error){
    $('sync').textContent='Нет обновлений';
    message($('notice'),problem(error)+(data?' Показаны последние загруженные данные.':''));
@@ -427,6 +538,7 @@ function navigate(){
  }
  const orders=section==='orders';
  $('title').textContent=orders?'Заказы':'Клиенты';
+ $('materials-top').hidden=!orders;
  $('create-label').textContent=orders?'Новый заказ':'Новый клиент';
  $('search').placeholder=orders?'Заказ, машина, VIN или клиент':'Имя, телефон или почта';
  $('search').value=view[section].q;
@@ -452,6 +564,9 @@ function syncOrderFields(){
  const resale=field(orderForm,'direction').value==='resale',done=field(orderForm,'status').value==='completed';
  $('customer').required=!resale;
  $('customer-label').textContent=resale?'Покупатель (можно выбрать позже)':'Клиент *';
+ const existing=edits.get(orderForm)?.base;
+ $('order-materials').hidden=!existing&&(done||field(orderForm,'status').value==='cancelled');
+ $('order-materials').querySelector('span').textContent=!existing?'Сохранить и заказать материалы':closedOrder(existing)?'Материалы заказа':'Заказать материалы';
  $('completion').hidden=!done;
  field(orderForm,'completedDate').required=done;
 }
@@ -553,7 +668,11 @@ async function submit(event){
    install(next);
    closeForm(form,true);
    const saved=currentRecord(form,ctx.id);
-   if(form===clientForm&&edits.has(orderForm)){
+   if(form===orderForm&&event.submitter===$('order-with-materials')){
+     message($('notice'),'Заказ № '+orderNumber(saved)+' сохранён.','success');
+     openOrder(saved.id);
+     openMaterials(saved);
+   }else if(form===clientForm&&edits.has(orderForm)){
      const parent=edits.get(orderForm);
      // The parent could have changed while a new client was being entered.
      const stale=conflict(orderForm,parent);
@@ -633,7 +752,255 @@ $('logout').addEventListener('click',async()=>{
    if(res.ok||res.status===401){document.body.hidden=true;location.replace('/manager');}else throw new Error();
  }catch{message($('notice'),'Не удалось выйти. Проверьте подключение и повторите попытку.');}
 });
-window.addEventListener('hashchange',navigate);
+// Item requests use a separate, order-scoped response.
+const partsDialog=$('materials-dialog'),partsForm=$('materials-form');
+const partLabels={unverified:'Уточнить',estimate:'К заказу',ordered:'Заказано',received:'Получено',cancelled:'Отменить позицию'};
+const closedOrder=o=>['completed','cancelled'].includes(o.status);
+const canChangeParts=()=>!closedOrder(parts.order);
+let parts=null;
+function partMessage(text='',tone='error'){
+ message($('mat-result'),text,tone);
+ if(text)$('mat-result').scrollIntoView({block:'nearest'});
+}
+function closeMaterials(){
+ if(!parts||saving||parts.dirty&&!confirm('Закрыть материалы без сохранения изменений?'))return;
+ edits.delete(partsForm);
+ parts=null;
+ partsDialog.close();
+}
+function chooseMaterialOrder(){
+ if(saving||parts?.dirty&&!confirm('Перейти к другому заказу без сохранения изменений?'))return;
+ parts={dirty:false};
+ edits.set(partsForm,parts);
+ $('material-picker').hidden=false;
+ $('material-detail').hidden=$('mat-save').hidden=$('material-text').hidden=$('mat-retry').hidden=true;
+ $('mat-new').replaceChildren();$('mat-lines').replaceChildren();
+ $('mat-search').value='';
+ partMessage();
+ renderMaterialChoices();
+ $('mat-search').focus();
+ partsDialog.scrollTop=0;
+}
+function renderMaterialChoices(){
+ const q=normalize($('mat-search').value);
+ const rows=data.orders.filter(o=>!closedOrder(o)&&(!q||[orderNumber(o),o.vehicle,o.plate,o.vin,people.get(o.clientId)?.name].some(s=>normalize(s).includes(q)))).reverse();
+ $('material-choices').innerHTML=join(rows,o=>`<button type="button" class="link-row" data-choose="${esc(o.id)}">
+   <span class="cut">№ ${esc(orderNumber(o))} · ${esc(o.vehicle)}<small class="quiet">${esc([o.plate,people.get(o.clientId)?.name,dirs.get(o.direction)].filter(Boolean).join(' · '))}</small></span>
+   ${badge(o.status)}${arrow}</button>`)||
+   `<p class="quiet">${q?'Не нашли заказ. Проверьте номер или название.':'Нет открытых заказов. Сначала создайте заказ.'}</p>`;
+}
+function partSelect(status,isNew,name){
+ const allowed=isNew?['estimate','ordered','received']:status==='ordered'?['ordered','received','cancelled']:[status,'ordered','received','cancelled'];
+ return `<select aria-label="Статус · ${esc(name)}">${options(allowed.map(k=>[k,partLabels[k]]))}</select>`;
+}
+function partSummary(){
+ const counts={estimate:0,ordered:0,received:0,unverified:0};
+ for(const row of $('mat-lines').children){
+   const state=row.querySelector('select')?.value||row.dataset.status;
+   if(state!=='cancelled')counts[state]++;
+ }
+ for(const row of $('mat-new').children){
+   if(row.querySelector('[data-name]').value.trim())counts[row.querySelector('select').value]++;
+ }
+ $('mat-total').textContent=Object.entries(counts).filter(([key,n])=>key!=='unverified'||n).map(([key,n])=>partLabels[key]+' '+n).join('   ·   ');
+}
+function partChanged(){
+ parts.dirty=true;
+ $('mat-preview').hidden=true;
+ partMessage();
+ partSummary();
+}
+function addPart(focus=true){
+ const root=$('mat-new');
+ if(root.children.length>=50){partMessage('За одно сохранение можно внести до 50 изменений.');return;}
+ root.insertAdjacentHTML('beforeend',`<div class="mat-input" data-id="${uuid()}">
+   <label>Материал или деталь<input data-name maxlength="240" placeholder="Название, размер, артикул"></label>
+   <label>Количество<input data-qty inputmode="decimal" value="1"></label>
+   <label>Ед. изм.<input data-unit list="mat-units" maxlength="24" value="шт"></label>
+   <label>Статус${partSelect('estimate',true,'новая позиция')}</label>
+   <button type="button" class="btn" aria-label="Убрать строку" data-remove><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
+ </div>`);
+ if(focus)root.lastElementChild.querySelector('input').focus();
+}
+function showParts(result){
+ const editable=canChangeParts();
+ Object.assign(parts,{base:result.items,rev:result.rev,pending:null,dirty:false});
+ $('mat-lines').innerHTML=join(result.items,m=>{
+   const mutable=editable&&m.status!=='received';
+   return `<div class="mat-saved" data-status="${m.status}">
+    <strong>${esc(m.name)}</strong><span>${esc(m.quantity.toLocaleString('ru-RU'))} ${esc(m.unit)}</span>
+    ${mutable?partSelect(m.status,false,m.name):`<span class="status ${m.status==='received'?'completed':''}">${partLabels[m.status]}</span>`}</div>`;
+ });
+ $('mat-new').replaceChildren();
+ if(editable&&!result.items.length)addPart(false);
+ $('mat-check').hidden=!result.items.some(m=>m.status==='unverified');
+ $('mat-preview').hidden=$('mat-retry').hidden=true;
+ $('mat-save').hidden=$('mat-add').hidden=$('material-text').hidden=!editable;
+ $('mat-help').textContent=editable?'В текст заявки входят только позиции «К заказу». Отправьте его поставщику самостоятельно, затем отметьте «Заказано». Сохранение в CRM ничего не отправляет.':'Заказ закрыт. Доступен только просмотр.';
+ partSummary();
+}
+async function openMaterials(order){
+ if(!partsDialog.open)partsDialog.showModal();
+ if(!order){chooseMaterialOrder();return;}
+ const ctx=parts={order,dirty:false};
+ edits.set(partsForm,ctx);
+ $('material-picker').hidden=true;
+ $('material-detail').hidden=false;
+ $('mat-selected').hidden=edits.has(orderForm);
+ $('mat-number').textContent='Заказ № '+orderNumber(order)+' · '+order.vehicle;
+ $('mat-vehicle').textContent=[order.plate,people.get(order.clientId)?.name,dirs.get(order.direction)].filter(Boolean).join(' · ');
+ $('mat-preview').hidden=$('mat-save').hidden=$('mat-add').hidden=$('material-text').hidden=$('mat-retry').hidden=true;
+ $('mat-new').replaceChildren();$('mat-lines').replaceChildren();
+ $('mat-check').hidden=true;
+ $('mat-total').textContent='Загружаем материалы…';$('mat-help').textContent='';
+ partMessage();
+ partsDialog.scrollTop=0;
+ try{
+   const next=await request({op:'loadOrderMaterials',orderId:order.id});
+   if(ctx!==parts)return;
+   // Refresh the selected vehicle if the list changed while this dialog opened.
+   if(next.rev!==data.rev){
+     const current=await request({op:'load'});
+     if(ctx!==parts)return;
+     install(current);
+     const updated=data.orders.find(o=>o.id===order.id);
+     if(!updated)throw new Error('Не удалось открыть заказ.');
+     if(JSON.stringify(updated)!==JSON.stringify(order))return openMaterials(updated);
+   }
+   showParts(next);
+ }catch(e){
+   if(ctx!==parts)return;
+   $('mat-total').textContent='';
+   $('mat-retry').hidden=false;
+   partMessage(problem(e));
+ }
+}
+function readParts(){
+ const changes=[],all=[];
+ for(const [i,row] of [...$('mat-lines').children].entries()){
+   const prev=parts.base[i],status=row.querySelector('select')?.value||prev.status;
+   const line={...prev,status};
+   all.push(line);
+   if(status!==prev.status)changes.push(line);
+ }
+ for(const row of $('mat-new').children){
+   const name=row.querySelector('[data-name]').value.trim(),unit=row.querySelector('[data-unit]').value.trim();
+   const amount=row.querySelector('[data-qty]').value.trim().replace(',','.');
+   const status=row.querySelector('select').value;
+   if(!name&&unit==='шт'&&amount==='1'&&status==='estimate')continue;
+   if(!name||!unit)throw new Error('Заполните название материала и единицу измерения.');
+   const quantity=Number(amount);
+   if(!/^\d+(?:\.\d{1,3})?$/.test(amount)||quantity<=0||quantity>1000000||Math.abs(quantity*1000-Math.round(quantity*1000))>=1e-7)
+     throw new Error('Для «'+name+'» укажите количество больше нуля до 1 000 000, максимум три знака после запятой.');
+   const line={id:row.dataset.id,name,unit,quantity,status};
+   all.push(line);changes.push(line);
+ }
+ return {changes,all};
+}
+function previewParts(){
+ try{
+   const selected=readParts().all.filter(m=>m.status==='estimate');
+   if(!selected.length)throw new Error('Добавьте позиции со статусом «К заказу». Заказанные и полученные позиции в заявку не входят.');
+   $('mat-letter').value=['Здравствуйте! Просьба подтвердить наличие и срок поставки материалов по заявке № '+orderNumber(parts.order)+'.',
+    ...selected.map((m,i)=>(i+1)+'. '+m.name+' — '+m.quantity.toLocaleString('ru-RU')+' '+m.unit)].join('\n');
+   $('mat-preview').hidden=false;partMessage();
+   $('mat-letter').focus();$('mat-letter').select();
+ }catch(e){partMessage(e.message);}
+}
+async function saveParts(event){
+ event.preventDefault();
+ if(saving||!parts?.base||!canChangeParts())return;
+ let items;
+ try{items=readParts().changes;}catch(e){partMessage(e.message);return;}
+ if(!items.length){partMessage('Добавьте материал или измените статус позиции.');return;}
+ if(items.length>50){partMessage('Сохраните не более 50 изменений за один раз.');return;}
+ if(items.some(m=>m.status==='cancelled')&&!confirm('Отменённые позиции перестанут отображаться в списке. Подтвердить отмену?'))return;
+ const record={orderId:parts.order.id,items},signature=JSON.stringify(record);
+ if(parts.pending?.signature!==signature)parts.pending={signature,body:{op:'saveOrderMaterials',rev:parts.rev,nonce:uuid(),record}};
+ partMessage();
+ saving=true;partsForm.inert=true;pending();$('mat-save').textContent='Сохранение…';
+ try{
+   const next=await request(parts.pending.body);
+   // Only advance the parent revision for our own isolated change. Otherwise
+   // use the ordinary order conflict check before a later parent write.
+   if(data.rev===parts.rev&&next.rev===data.rev+1){
+     data.rev=next.rev;
+     const parent=edits.get(orderForm);
+     if(parent?.rev===next.rev-1)parent.rev=next.rev;
+   }
+   showParts(next);
+   partMessage('Материалы сохранены в заказе № '+orderNumber(parts.order)+'.','success');
+ }catch(e){
+   if(e.status===409){
+     try{
+       const fresh=await request({op:'loadOrderMaterials',orderId:record.orderId});
+       install(await request({op:'load'}));
+       const latest=data.orders.find(o=>o.id===record.orderId);
+       if(!latest||closedOrder(latest)){
+         $('mat-save').hidden=$('material-text').hidden=$('mat-preview').hidden=$('mat-add').hidden=true;
+         partMessage('Этот заказ уже закрыт. Изменения не сохранены. Вы можете скопировать свой ввод перед выходом.');
+       }else if(JSON.stringify(parts.order)!==JSON.stringify(latest)){
+         $('mat-retry').hidden=false;
+         partMessage('Изменилась карточка заказа. Перед обновлением сохраните нужные данные из формы.');
+       }else if(fresh.rev!==parts.rev&&JSON.stringify(fresh.items)===JSON.stringify(parts.base)){
+         parts.rev=fresh.rev;parts.pending=null;
+         partMessage('Общая база обновилась. Список материалов не изменился. Проверьте данные и повторите сохранение.');
+       }else{
+         $('mat-retry').hidden=false;
+         partMessage('Другой сотрудник изменил материалы или закрыл заказ. Ваш ввод остался в форме. Сверьте его перед обновлением списка.');
+       }
+     }catch(loadError){partMessage(problem(loadError));}
+   }else partMessage(problem(e));
+ }finally{
+   saving=false;partsForm.inert=false;pending();$('mat-save').textContent='Сохранить в CRM';
+ }
+}
+$('materials-top').addEventListener('click',()=>openMaterials());
+$('order-materials').addEventListener('click',()=>{
+ const ctx=edits.get(orderForm);
+ if(ctx.base)openMaterials(ctx.base);
+ else orderForm.requestSubmit($('order-with-materials'));
+});
+$('material-choices').addEventListener('click',event=>{
+ const id=event.target.closest('[data-choose]')?.dataset.choose;
+ const order=id&&data.orders.find(o=>o.id===id);
+ if(order)openMaterials(order);
+});
+$('mat-search').addEventListener('input',renderMaterialChoices);
+$('mat-selected').addEventListener('click',chooseMaterialOrder);
+partsDialog.addEventListener('cancel',e=>{e.preventDefault();closeMaterials();});
+for(const id of ['mat-close','mat-back'])$(id).addEventListener('click',closeMaterials);
+$('mat-add').addEventListener('click',()=>addPart());
+$('mat-new').addEventListener('click',e=>{
+ const button=e.target.closest('[data-remove]');
+ if(button){button.closest('.mat-input').remove();partChanged();}
+});
+partsForm.addEventListener('input',e=>{if(e.target.id!=='mat-search')partChanged();});
+partsForm.addEventListener('submit',saveParts);
+$('material-text').addEventListener('click',previewParts);
+$('mat-copy').addEventListener('click',async()=>{
+ const ctx=parts;
+ try{
+   await navigator.clipboard.writeText($('mat-letter').value);
+   if(ctx===parts)partMessage('Текст скопирован. Его можно отправить поставщику.','success');
+ }catch{
+   if(ctx!==parts)return;
+   $('mat-letter').focus();$('mat-letter').select();partMessage('Выделенный текст можно скопировать вручную.','');
+ }
+});
+$('mat-retry').addEventListener('click',()=>{
+ if(!parts.dirty||confirm('Заменить ваш ввод последним сохранённым списком?'))openMaterials(data.orders.find(o=>o.id===parts.order.id));
+});
+
+
+function openMaterialLink(){
+ history.replaceState(history.state,'','#orders');
+ openMaterials();
+}
+window.addEventListener('hashchange',()=>{
+ navigate();
+ if(location.hash==='#materials'&&data&&!edits.size)openMaterialLink();
+});
 window.addEventListener('beforeunload',event=>{
  if([...edits.values()].some(e=>e.dirty)){event.preventDefault();event.returnValue=true;}
 });

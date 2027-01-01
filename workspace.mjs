@@ -37,7 +37,8 @@ const writable = user=>['owner','manager'].includes(roleOf(user))
 // Managers can only exchange these operational fields. Order numbers are read-only.
 const managerFields={
   clients:['id','name','phone','email'],
-  orders:['id','direction','clientId','vehicle','plate','vin','workDescription','status','stage','dueDate','completedDate']
+  orders:['id','direction','clientId','vehicle','plate','vin','workDescription','status','stage','dueDate','completedDate'],
+  materials:['id','name','quantity','unit','status']
 }
 const pick=(record,keys)=>Object.fromEntries(keys.map(key=>[key,record[key]]))
 const dateOK = value=>typeof value==='string'&&/^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value)&&new Date(value+'T12:00:00Z').toISOString().slice(0,10)===value
@@ -219,9 +220,55 @@ function materialRecord(raw,state){
     unit:text(raw.unit,24,true),unitPrice:raw.unitPrice??null,estimatedQuantity,estimatedUnitPrice,
     status:raw.status,note:text(raw.note??'',2000),importMode:previous?.importMode??'both',
     sourceEstimateId:previous?.sourceEstimateId??null}
+  if(previous?.managerRequest)item.managerRequest=true
   if(item.unitPrice!==null)materialAmount(item)
   if(estimatedQuantity!==null&&estimatedUnitPrice!==null)materialAmount(item,true)
   return item
+}
+function managerMaterials(state,orderId){
+  check(state.orders.some(order=>order.id===orderId),404)
+  const items=state.materials.filter(row=>row.orderId===orderId&&actualMaterial(row))
+    .map(row=>{
+      const item=pick(row,managerFields.materials)
+      // Historical purchases pending verification are not new requests.
+      if(row.importMode==='actual_only'&&!row.managerRequest&&row.status==='estimate')item.status='unverified'
+      return item
+    })
+  return {rev:state.rev,orderId,items}
+}
+function saveOrderMaterials(state,{orderId,items},actor,at){
+  const order=state.orders.find(row=>row.id===orderId)
+  check(order,404)
+  check(activeOrder(order),409)
+  // Match against the entire collection, including hidden and cancelled records.
+  const existing=new Map(state.materials.map(row=>[row.id,row]))
+  const archived=state.materials.some(row=>row.orderId===orderId&&row.importMode==='estimate_only'&&row.status!=='cancelled')
+  for(const item of items){
+    const previous=existing.get(item.id)
+    if(previous){
+      check(previous.orderId===orderId&&actualMaterial(previous),403)
+      check(['name','quantity','unit'].every(key=>previous[key]===item[key]),403)
+      const allowed=previous.status==='estimate'?['ordered','received','cancelled']:
+        previous.status==='ordered'?['received','cancelled']:[]
+      check(allowed.includes(item.status),409)
+      put(state,'materials',{...previous,status:item.status},actor,at)
+    }else{
+      check(['estimate','ordered','received'].includes(item.status))
+      const row=materialRecord({...item,orderId},state)
+      row.managerRequest=true
+      // The archived plan already covers this order. A new purchase must not
+      // create another budget line, nor silently link to an individual estimate.
+      if(archived){row.importMode='actual_only';row.estimatedQuantity=null}
+      put(state,'materials',row,actor,at)
+    }
+  }
+  // put reopens itemized reviews, including the no-materials attestation.
+  // Earlier orders can have a confirmation without an itemized review.
+  if(!order.costReview){
+    order.costsComplete=false
+    order.updatedAt=at
+    order.updatedBy=actor
+  }
 }
 function paymentRecord(raw,state){
   check(shape(raw,['id','orderId','amount','date','type','note'])&&idOK(raw.id)&&idOK(raw.orderId))
@@ -755,7 +802,19 @@ export function workspaceView(raw,user,{month}={}){
 export async function workspaceRequest(store,user,body){
   check(roleOf(user),403)
   const manager=roleOf(user)==='manager'
-  if(manager&&body?.op!=='load'){
+  if(body?.op==='loadOrderMaterials'){
+    check(manager,403)
+    check(shape(body,['op','orderId'])&&idOK(body.orderId))
+    return managerMaterials(stateOf(await store.get(WORKSPACE_KEY)),body.orderId)
+  }
+  const isManagerMaterials=body?.op==='saveOrderMaterials'
+  if(isManagerMaterials){
+    check(manager&&shape(body.record,['orderId','items']),403)
+    const {orderId,items}=body.record
+    check(idOK(orderId)&&Array.isArray(items)&&items.length>0&&items.length<=50)
+    check(items.every(item=>shape(item,managerFields.materials)),403)
+    check(items.every(item=>idOK(item.id))&&new Set(items.map(item=>item.id)).size===items.length)
+  }else if(manager&&body?.op!=='load'){
     check(body?.op==='upsertClient'||body?.op==='upsertOrder',403)
     const key=body.op==='upsertClient'?'clients':'orders'
     check(shape(body.record,managerFields[key]),403)
@@ -780,7 +839,7 @@ export async function workspaceRequest(store,user,body){
   const isPurchase=body?.op==='purchaseFromLegacyEstimate'
   const isReview=body?.op==='reviewCosts'
   const isOrderCosts=body?.op==='saveOrderCosts'
-  check(isScenario||isImport||isAddendum||isPurchase||isReview||isOrderCosts||Object.hasOwn(operations,body?.op??''))
+  check(isScenario||isImport||isAddendum||isPurchase||isReview||isOrderCosts||isManagerMaterials||Object.hasOwn(operations,body?.op??''))
   if(isScenario||isImport||isAddendum||isReview||isOrderCosts)check(user.role==='owner',403)
   check(shape(body,isScenario?['op','rev','nonce','scenario']:isImport||isAddendum?['op','rev','nonce','payload']:
     isPurchase?['op','rev','nonce','sourceId','id']:['op','rev','nonce','record'])&&count(body.rev)&&idOK(body.nonce))
@@ -809,6 +868,7 @@ export async function workspaceRequest(store,user,body){
     else if(isPurchase)purchaseFromLegacyEstimate(state,body.sourceId,body.id,user.id,at)
     else if(isReview)reviewCosts(state,body.record,user.id,at)
     else if(isOrderCosts)saveOrderCosts(state,body.record,user.id,at)
+    else if(isManagerMaterials)saveOrderMaterials(state,body.record,user.id,at)
     else if(isScenario)state.scenario=scenarioRecord(body.scenario)
     else {
       const [key,validate]=operations[body.op]
@@ -826,7 +886,7 @@ export async function workspaceRequest(store,user,body){
     rememberReceipt(state,{nonce:body.nonce,actor:user.id,request,at})
     return state
   })
-  return workspaceView(saved,user)
+  return isManagerMaterials?managerMaterials(saved,body.record.orderId):workspaceView(saved,user)
 }
 
 export async function readOrderForSupply(store,user,orderId){

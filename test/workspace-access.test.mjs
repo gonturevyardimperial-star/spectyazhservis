@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
 import { Script } from 'node:vm'
 import { serve } from '../panel.mjs'
+import { WORKSPACE_KEY } from '../workspace.mjs'
 
 const origin = 'https://portal.example.invalid'
 const api = '/api/workspace'
@@ -133,6 +134,9 @@ function assertManagerPage(page) {
   assert.deepEqual([...nav.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map(link => link[1]).sort(), ['#clients', '#orders'])
   assert.match(nav, /Клиенты/)
   assert.match(nav, /Заказы/)
+  assert.match(page.data, /Заказать материалы/)
+  assert.match(page.data, /loadOrderMaterials/)
+  assert.match(page.data, /saveOrderMaterials/)
   assert.doesNotMatch(page.data, /себестоим|прибыл|план затрат|оплат[ыа]|зарплат|снабжени|закупк|смет[аыу]|₽|\/api\/(supply|accounts|center|actions)|costReview|actualLabor|purchasePrice|estimatedLabor|upsertPayment|upsertMaterial|saveScenario|saveOrderCosts|order-cost-fold|floor-dialog/iu)
 }
 
@@ -326,6 +330,125 @@ test('Оба адреса менеджера ограничивают чтени
   assertManagerView(preview)
   assert.ok(preview.orders.length > 0)
   assert.ok(!preview.orders.some(row => row.id === order.id))
+})
+
+const readMaterials = orderId => ({ op: 'loadOrderMaterials', orderId })
+const writeMaterials = (rev, orderId, ...items) => ({
+  op: 'saveOrderMaterials', rev, nonce: 'order_items_fixture_' + rev, record: { orderId, items }
+})
+
+async function materialFixture(t) {
+  const { request, store } = await fixture(t)
+  const client = clientWrite(0, 'materials')
+  await request(api, 'owner', client)
+  const orderId = 'materials_primary'
+  const statuses = ['in_progress', 'draft', 'completed', 'cancelled']
+  for (const [index, status] of statuses.entries()) {
+    await request(api, 'owner', {
+      op: 'upsertOrder', rev: index + 1, nonce: 'materials_order_' + index,
+      record: {
+        id: index ? 'materials_' + status : orderId, vehicle: 'Тестовый фургон', direction: 'paint',
+        clientId: client.record.id, price: 78900123, costsComplete: false, materialsComplete: false,
+        status, completedDate: status === 'completed' ? '2032-03-15' : null
+      }
+    })
+  }
+  const state = await store.get(WORKSPACE_KEY)
+  const first = { id: 'manager_material_01', name: 'Эмаль', quantity: 1.25, unit: 'л', status: 'ordered' }
+  const priced = {
+    ...first, orderId, unitPrice: 6789123, estimatedQuantity: 2, estimatedUnitPrice: 8888123,
+    importMode: 'both', note: 'PRIVATE_MATERIAL_NOTE'
+  }
+  state.materials.push(priced,
+    { ...priced, id: 'manager_archived', name: 'PRIVATE_ARCHIVE', status: 'estimate', importMode: 'estimate_only' },
+    { ...priced, id: 'manager_voided', name: 'PRIVATE_CANCELLED', status: 'cancelled' },
+    { ...priced, id: 'manager_unrelated', name: 'PRIVATE_OTHER', orderId: 'materials_draft' })
+  await store.setJSON(WORKSPACE_KEY, state)
+  return { request, orderId, first, priced, rev: state.rev }
+}
+
+test('Материалы читаются по заказу и сохраняются в общей базе без доступа к ценам и примечаниям', async t => {
+  const { request, orderId, first, priced, rev } = await materialFixture(t)
+  const routes = managers.flatMap(role => [api, managerApi].map(path => [path, role]))
+  routes.push([managerApi, 'owner'])
+  const visible = { rev, orderId, items: [first] }
+  for (const [index, [path, role]] of routes.entries()) {
+    assert.deepEqual((await request(path, role, readMaterials(orderId))).data, visible)
+    const item = { id: 'manager_added_' + index, name: 'Лак ' + index, quantity: 2, unit: 'л', status: 'ordered' }
+    const save = writeMaterials(visible.rev, orderId, item)
+    visible.rev++
+    visible.items.push(item)
+    assert.deepEqual((await request(path, role, save)).data, visible)
+    assert.deepEqual((await request(path, role, save)).data, visible)
+    assertManagerView((await request(path, role, load)).data)
+  }
+  const received = { ...first, status: 'received' }
+  const cancelled = { ...visible.items.pop(), status: 'cancelled' }
+  const save = writeMaterials(visible.rev, orderId, received, cancelled)
+  visible.items[0] = received
+  visible.rev++
+  assert.deepEqual((await request(managerApi, 'manager', save)).data, visible)
+  assert.deepEqual((await request(api, 'editor', readMaterials(orderId))).data, visible)
+  const full = (await request(api, 'owner', load)).data
+  assert.equal(full.rev, visible.rev)
+  const original = full.materials.find(row => row.id === first.id)
+  assert.equal(original.status, 'received')
+  for (const key of ['unitPrice', 'estimatedQuantity', 'estimatedUnitPrice', 'note']) {
+    assert.equal(original[key], priced[key])
+  }
+  assert.equal(full.materials.find(row => row.id === cancelled.id).status, 'cancelled')
+  for (const item of visible.items.slice(1)) {
+    const added = full.materials.find(row => row.id === item.id)
+    assert.equal(added.orderId, orderId)
+    assert.equal(added.status, item.status)
+    assert.equal(added.unitPrice, null)
+  }
+})
+
+test('Материалы нельзя записать от наблюдателя, переместить между заказами или изменить скрытые данные', async t => {
+  const { request, orderId, first, rev } = await materialFixture(t)
+  const received = { ...first, status: 'received' }
+  for (const body of [readMaterials(orderId), writeMaterials(rev, orderId, received)]) {
+    await request(managerApi, null, body, 401)
+    await request(managerApi, 'manager', body, 401, { 'x-sts-user': null })
+    await request(managerApi, 'viewer', body, 403)
+    await request(api, 'viewer', body, 403)
+    await request('/api/preview-manager', 'manager', body, 403)
+  }
+  await request(managerApi, 'manager', readMaterials('materials_unknown'), 404)
+  for (const patch of [
+    { id: 'manager_archived' }, { id: 'manager_voided' }, { id: 'manager_unrelated' },
+    { name: 'Другая строка' }, { quantity: 50 }, { unit: 'шт' }, { unitPrice: 0 }, { note: 'Проба' }
+  ]) {
+    await request(managerApi, 'manager', writeMaterials(rev, orderId, { ...received, ...patch }), 403)
+  }
+  const newItem = { ...first, id: 'unused_material' }
+  for (const status of ['completed', 'cancelled']) {
+    await request(api, 'editor', writeMaterials(rev, 'materials_' + status, newItem), 409)
+  }
+  assert.deepEqual((await request(managerApi, 'owner', readMaterials(orderId))).data, { rev, orderId, items: [first] })
+  await request(managerApi, 'manager', writeMaterials(rev, orderId, received))
+  await request(api, 'editor', writeMaterials(rev + 1, orderId, { ...received, status: 'cancelled' }), 409)
+  await request(managerApi, 'owner', writeMaterials(rev, orderId, newItem), 409)
+  assert.deepEqual((await request(api, 'manager', readMaterials(orderId))).data, { rev: rev + 1, orderId, items: [received] })
+})
+
+test('Заказ материалов в режиме демонстрации виден в демо владельца и не меняет живую базу', async t => {
+  const { request, orderId, first, rev } = await materialFixture(t)
+  const demo = '/api/preview-manager'
+  const demoId = 'demo_order_platforms'
+  await request(demo, 'owner', readMaterials(orderId), 404)
+  await request(managerApi, 'owner', readMaterials(demoId), 404)
+  const before = (await request(demo, 'owner', readMaterials(demoId))).data
+  assert.equal(before.items.length, 1)
+  assert.deepEqual(Object.keys(before.items[0]).sort(), ['id', 'name', 'quantity', 'status', 'unit'])
+  const item = { ...first, id: 'demo_new_material', status: 'estimate' }
+  const saved = await request(demo, 'owner', writeMaterials(before.rev, demoId, item))
+  assert.deepEqual(saved.data, { rev: before.rev + 1, orderId: demoId, items: [...before.items, item] })
+  const previewOwner = (await request('/api/preview-owner', 'owner', load)).data
+  assert.ok(previewOwner.materials.some(row => row.id === item.id && row.orderId === demoId))
+  assert.deepEqual((await request(managerApi, 'manager', readMaterials(orderId))).data, { rev, orderId, items: [first] })
+  assert.ok(!(await request(api, 'owner', load)).data.materials.some(row => row.id === item.id))
 })
 
 test('Наблюдатель читает операционные записи, но валидный запрос записи получает 403', async t => {
